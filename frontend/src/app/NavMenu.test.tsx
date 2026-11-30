@@ -30,9 +30,10 @@ describe('navigation menu by role (lists.yaml, DISCOVERY 5.3)', () => {
 
   it('marks the entry of the current page, also for its overlay routes', async () => {
     renderRoutes(appRoutes, { role: 'EMPLOYEE', route: '/employees/100/edit' });
-    const nav = await screen.findByRole('navigation', { name: 'Navigation Menu' });
-    expect(await within(nav).findByRole('link', { name: 'Employees' })).toHaveAttribute('aria-current', 'page');
-    expect(within(nav).getByRole('link', { name: 'Hierarchy' })).not.toHaveAttribute('aria-current');
+    // the open Employee Form drawer is modal: the menu behind it is hidden from the accessibility tree
+    const nav = await screen.findByRole('navigation', { name: 'Navigation Menu', hidden: true });
+    expect(await within(nav).findByRole('link', { name: 'Employees', hidden: true })).toHaveAttribute('aria-current', 'page');
+    expect(within(nav).getByRole('link', { name: 'Hierarchy', hidden: true })).not.toHaveAttribute('aria-current');
   });
 
   it('does not mark Requests on /requests/calendar', async () => {
