@@ -106,7 +106,56 @@ _To be filled in by the slice._
 
 ### hr-crud
 
-_To be filled in by the slice._
+All routes need a Bearer token and are open to every role (ADMIN, MANAGER, EMPLOYEE): DISCOVERY 5.3 gives
+all authenticated users read and write access to employees, departments and locations, so no route
+answers 403. Package `com.hrapp.hr`.
+
+| Method and path | Legacy page | Notes |
+|---|---|---|
+| `GET /api/employees` | p2, p10, p22 | Paged. `search` over all columns incl. job title, department and manager name. Filters: `departmentId`, `jobId`, `managerId` (repeatable), `firstName`, `lastName`, `email`, `phoneNumber` (contains), `hireDateFrom/To`, `salaryMin/Max`, `drillDown=true` (p10 where clause: hides employees without a department). Sort: `employeeId` (default), `firstName`, `lastName`, `email`, `phoneNumber`, `hireDate`, `jobId`, `jobTitle`, `salary`, `commissionPct`, `managerId`, `managerName`, `departmentId`, `departmentName` |
+| `POST /api/employees` | p3 CREATE | 201. Required: `firstName`, `lastName`, `email`, `hireDate`, `jobId`, `salary`, `departmentId`. Text is not trimmed; id is generated |
+| `GET /api/employees/{id}` | p3, p5 Details | Row with `jobTitle`, `departmentName`, `managerName` and `rowVersion` |
+| `PUT /api/employees/{id}` | p3 SAVE | Form validation; body must carry the `rowVersion` last read (409 otherwise) |
+| `PATCH /api/employees/{id}` | p22 row | Inline edit of one grid row: full row, grid rules (text trimmed; only `lastName`, `email`, `hireDate`, `jobId` required), `rowVersion` required |
+| `DELETE /api/employees/{id}?rowVersion=` | p3 DELETE | 204; 409 when the checksum is stale/missing or the row is referenced |
+| `POST /api/employees/batch` | p22 save | `{created:[row], updated:[row], deleted:[{employeeId,rowVersion}]}` in one transaction; a created row may carry an explicit `employeeId` (D5). Returns `{created, updated, deleted}` |
+| `GET /api/employees/hierarchy` | p4 | Tree `[{employeeId, employeeName, managerId, jobTitle, level, status, children}]`; roots have no manager, siblings ordered by name; `status` 0 leaf, 1 root, -1 other |
+| `GET /api/employees/{id}/hierarchy` | p5 Hierarchy | Management chain, top manager first: `[{employeeId, employeeName "First Last (Job Title)", managerId, jobTitle, hierarchyLevel}]` |
+| `GET /api/employees/{id}/department` | p5 Department | Department with address, country and region; 204 when the inner joins give no row |
+| `GET /api/employees/{id}/job-history` | p5 Job History | `[{startDate, endDate, years, jobTitle, departmentName}]`, newest first |
+| `GET /api/departments` | p6 cards | Paged card rows (inner joins to location, country, region). `search`; facets `city`, `stateProvince`, `countryId`, `regionName` (repeatable). Sort: `departmentName` (default), `stateProvince`, `departmentId`, `city`, `countryId`, `regionName` |
+| `GET /api/departments/facets` | p6 facets | `{facet: [{value, count}]}` for the same `search` and facet parameters |
+| `POST /api/departments`, `GET/PUT/DELETE /api/departments/{id}` | p13 | `departmentName` required (max 30), `managerId`, `locationId`; `rowVersion` as for employees |
+| `GET /api/locations` | p11 map | Paged map rows, one per department of a location. `search`; facets `departmentName`, `city`, `stateProvince`, `countryId`. Sort: `locationId` (default), `departmentName`, `city`, `stateProvince`, `countryId` |
+| `GET /api/locations/facets` | p11 facets | As for departments |
+| `POST /api/locations`, `GET/PUT/DELETE /api/locations/{id}` | p14 | `city` required (max 30), `streetAddress` (40), `postalCode` (12), `stateProvince` (25), `countryId`, `latitude`, `longitude`; `rowVersion` as for employees |
+| `GET /api/jobs` | p8 master | Paged `job_details_view` rows; `search`; sort `jobTitle` (default), `jobId`, `currentEmployees`, `pastEmployees`, `minSalary`, `avgSalary`, `maxSalary`. Read-only |
+| `GET /api/jobs/{id}/current-employees` | p8 detail | Paged; `search`; sort `employeeId`, `firstName`, `lastName`, `email`, `salary`, `hireDate` |
+| `GET /api/jobs/{id}/past-employees` | p8 detail | Paged job history rows; `search`; sort `employeeId`, `firstName`, `lastName`, `email`, `startDate`, `endDate` |
+| `GET /api/lovs`, `GET /api/lovs/{name}` | lovs.yaml | `[{value, label}]` for `managers`, `employees`, `departments`, `jobs`, `locations`, `countries`, `request-reasons`, `task-priorities`, `task-states`, `workflow-states`; 404 for another name |
+| `GET /api/countries`, `GET /api/regions` | – | Paged lookups; countries: `regionId` filter, `search`, sort `countryName` (default), `countryId`, `regionId`, `regionName` |
+
+Errors: 400 validation / unknown sort, 401 no token, 404 unknown id, 409 stale `rowVersion` or a database
+constraint (unique email, foreign key, `salary > 0`, referenced row on delete).
+
+Assumptions (hr-crud), referencing `DISCOVERY.md`:
+
+| # | Topic | Assumption |
+|---|---|---|
+| H1 | 5.3 permission matrix | No HR route is role-restricted; the f101 public read access is not ported (every route needs a token, as decided by the scaffold) |
+| H2 | p22 grid save | The export does not state the order in which grid rows are processed. Modified rows are saved first, then deleted, then created rows, in one transaction; any error rolls back the whole save |
+| H3 | "Quick Edit as PATCH/PUT" | `POST /api/employees/batch` is the grid save of 12.4; `PATCH /api/employees/{id}` saves one grid row with the same rules. Both take the full row, not a partial one, because APEX submits all columns |
+| H4 | p3/p13/p14 lost update (U6) | `rowVersion` is a checksum over all columns of the row. It is required for update and delete; a missing checksum is treated as stale (409) |
+| H5 | Empty text | An empty string is stored as NULL (Oracle semantics), so a required text item sent as `""` is a 400. Form items are otherwise stored as sent; grid text columns are trimmed first |
+| H6 | p6 / p11 lists | The list endpoints return the region queries, so a department without location (or a location without department) is absent from the list but still readable by id and offered by the LOVs. Search and facet matching is case-insensitive "contains" / exact value; all facet entries are returned (APEX displays 7 and a "show more") |
+| H7 | p6 search | `COUNTRY_NAME` is listed as a search column but is not in the query; it is not searched |
+| H8 | p5 Department | The report shows zero or one row; the API answers 200 with the row or 204 |
+| H9 | p5 Job History | `years` reproduces Oracle `MONTHS_BETWEEN` (31-day month fraction) in Java |
+| H10 | p4 / LOV names | `first_name || ' ' || last_name` is NULL in PostgreSQL when the first name is NULL; the API builds names as Oracle does (`' Last'`) and therefore reads `employees`/`jobs` directly instead of `emp_hierarchy_view`. Siblings and LOV entries are ordered in binary order (Oracle default) |
+| H11 | LOV `employees` | f101 definition (name, ordered by name); the f102 variant (`id - name`, ordered by id) is not exposed |
+| H12 | W13 LOVs | `task-priorities` 1–5 with labels Urgent…Lowest; `task-states` and `workflow-states` use the upper-case codes of the schema check constraints as value |
+| H13 | p8 / p11 default order | The grids and the map define no order; the API defaults to `jobTitle`, `employeeId` and `locationId` |
+| H14 | IR/IG features | Saved reports, control breaks, highlights, computations, charts, downloads and subscriptions of the Interactive Reports/Grids are not server features of this API |
 
 ### requests-workflow
 
