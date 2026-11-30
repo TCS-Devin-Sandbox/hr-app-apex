@@ -153,7 +153,7 @@ on the request DTOs (`BE:hr/employee/EmployeeRequest.java`, `BE:hr/department/De
 | Form - Automatic Row Processing (DML), incl. "Row Values" lost-update check | 3, 13, 14, 16 | `POST` / `PUT` / `DELETE`; a stale or missing `rowVersion` is HTTP 409 | same services, `BE:common/util/RowVersion.java` |
 | Interactive Grid - Automatic Row Processing (DML) | 22 | `POST /api/employees/batch` in one transaction (order: updated, deleted, created; H2); explicit `employee_id` with `OVERRIDING SYSTEM VALUE` (D5) | `BE:hr/employee/EmployeeService.java`, `BE:hr/employee/EmployeeBatchRequest.java` |
 | Close Dialog; branch "Reload Dialog" (p07) | 3, 7, 13, 14, 16, 19 | the overlay route navigates back to its list and the list query is invalidated; task actions reload the drawer | the form / drawer page files of section 2 |
-| Workflow / Start "Request Workflow", condition `:REQUEST IN ('INSERT-BEFORE-SUBMIT','UPDATE-BEFORE-SUBMIT')`, subject expression | 16 | `submit=true` on `POST` / `PUT /api/requests`; subject built by `WorkflowRules.subject` | `BE:requests/RequestService.java`, `BE:requests/RequestWorkflowEngine.java`, `BE:requests/WorkflowRules.java` |
+| Workflow / Start "Request Workflow", condition `:REQUEST IN ('INSERT-BEFORE-SUBMIT','UPDATE-BEFORE-SUBMIT')`, subject expression | 16 | `submit=true` on `POST /api/requests` and `PUT /api/requests/{id}`; subject built by `WorkflowRules.subject` | `BE:requests/RequestService.java`, `BE:requests/RequestWorkflowEngine.java`, `BE:requests/WorkflowRules.java` |
 | Button conditions `:P16_REQUEST_ID IS NULL`, `... AND :P16_STATUS = 'Draft'` | 16 | field `editable` of the request; update / submit of a non-`Draft` request is HTTP 409 (W9) | `BE:requests/RequestDto.java`, `BE:requests/RequestService.java`, `FE:features/requests/RequestFormPage.tsx` |
 | Human Task - Manage: Claim, Approve, Reject, Release, Delegate, Set Priority, Set Due Date, Cancel | 7 | one `POST /api/tasks/{id}/…` endpoint each | `BE:requests/TaskController.java`, `BE:requests/TaskService.java`, `BE:requests/TaskOperation.java` |
 | Human Task - Manage: Request Information, Submit Information, Invite Participant, Remove Participant, Renew, Update Parameter; validations "New Potential Owner", "New Value" | 7 | **not ported** (T8) | — |
@@ -207,6 +207,9 @@ messages and `data-*` readers listed above; they have no other logic.
 
 ### 7.1 Authentication, authorization schemes and ACL roles
 
+Sources: `shared_components/authentications.yaml`, `authorizations.yaml`, `acl_roles.yaml`, plus the participants of
+`workflows.yaml` and `task_definitions.yaml`.
+
 | Legacy component | Replacement | Files |
 |---|---|---|
 | Authentication scheme "Oracle APEX Accounts" (current) | user name + password against `app_users` (BCrypt), user name compared in upper case, stateless JWT (HS256, 8 hours by default) (S7) | `BE:auth/AuthController.java`, `BE:auth/AuthService.java`, `BE:common/security/JwtService.java`, `BE:common/security/JwtAuthenticationFilter.java`, `BE:common/security/AppUserDetailsService.java`, `BE:common/security/SecurityConfig.java`; table `app_users` in `ddl/schema.sql` |
@@ -227,7 +230,7 @@ Role mapping in one line: `ADMIN` ← "Admin Role" + workflow administrator / ow
 
 ### 7.2 Lists of values
 
-All LOVs are served by `GET /api/lovs/{name}` (`BE:hr/lookup/LookupController.java`, `BE:hr/lookup/LovService.java`) and
+Source: `shared_components/lovs.yaml` and the inline LOVs of the pages. All LOVs are served by `GET /api/lovs/{name}` (`BE:hr/lookup/LookupController.java`, `BE:hr/lookup/LovService.java`) and
 read in the browser through `FE:api/lovs.ts` and `FE:components/form/LovSelect.tsx`.
 
 | Legacy LOV | Replacement |
@@ -251,15 +254,15 @@ read in the browser through `FE:api/lovs.ts` and `FE:components/form/LovSelect.t
 
 | Legacy list | Replacement | Files |
 |---|---|---|
-| "Navigation Menu" (12 entries in f101, 10 in f102: no Quick Edit, no Charts) | `navigation` tree of `GET /api/me`, filtered by role on the server; same labels, order, nesting and icons | `BE:dashboard/NavigationService.java`, `FE:app/NavMenu.tsx`, `FE:app/navIcons.tsx` |
-| "Navigation Bar": `&APP_USER.` with Sign Out | user name and Sign Out in the top bar | `FE:app/AppShell.tsx`, `FE:auth/AuthContext.tsx` |
+| `lists.yaml` "Navigation Menu" (12 entries in f101, 10 in f102: no Quick Edit, no Charts) | `navigation` tree of `GET /api/me`, filtered by role on the server; same labels, order, nesting and icons | `BE:dashboard/NavigationService.java`, `FE:app/NavMenu.tsx`, `FE:app/navIcons.tsx` |
+| `lists.yaml` "Navigation Bar": `&APP_USER.` with Sign Out | user name and Sign Out in the top bar | `FE:app/AppShell.tsx`, `FE:auth/AuthContext.tsx` |
 | "Navigation Bar": Install App (PWA) | not ported (U11) | — |
 
 ### 7.4 Breadcrumbs
 
 | Legacy component | Replacement | Files |
 |---|---|---|
-| Breadcrumb "Breadcrumb" (13 entries in f101; f102 has no Quick Edit and Charts entries) | one definition per route with the same labels and parents; the Employee Details entry `&P5_FIRST_NAME. &P5_LAST_NAME.` is set by the page | `FE:app/breadcrumbs.tsx`, `FE:app/routes.tsx`, `FE:features/hr/EmployeeDetailsPage.tsx` |
+| `breadcrumbs.yaml`: breadcrumb "Breadcrumb" (13 entries in f101; f102 has no Quick Edit and Charts entries) | one definition per route with the same labels and parents; the Employee Details entry `&P5_FIRST_NAME. &P5_LAST_NAME.` is set by the page | `FE:app/breadcrumbs.tsx`, `FE:app/routes.tsx`, `FE:features/hr/EmployeeDetailsPage.tsx` |
 
 Overlay pages (3, 7, 10, 13, 14, 16, 19) have no breadcrumb entry in APEX and show the trail of the page below them.
 
@@ -677,6 +680,7 @@ Deliberate differences from the legacy application; ids refer to `DISCOVERY.md` 
 | Authentication schemes "JWT" (`validate_token`) and "No Authentication", "User Auth Scheme", build option, page group | T3, D13 |
 | Standard HR trigger `UPDATE_JOB_HISTORY`: changing an employee's job or department writes no `job_history` row. **Check whether the live Oracle database has this trigger enabled**; if it does, job history stops growing after the cutover | D10 |
 | User administration (create user, change password, assign role) | section 11.6 |
+| Start-up password override through an environment variable `HR_SECURITY_SEEDPASSWORDS_<USERNAME>`: it does not reach user names that contain an underscore (verified with `HR_ADMIN`), because Spring turns the underscore into a key separator. Use `SPRING_APPLICATION_JSON` as shown in `README.md` | P4-7 |
 | History of workflow and task instances finished before the cutover | section 11.5 |
 | f102-specific behaviour | section 3 |
 
@@ -820,3 +824,4 @@ In addition to `DISCOVERY.md` section 11 and the assumptions of phases 1 to 3:
 | P4-4 | APEX account passwords | not migratable; every user gets a new password (S3, S7) |
 | P4-5 | Which application is live (f101 or f102) is not stated | Both are covered: section 3 lists what f102 users will notice |
 | P4-6 | `request_status_transitions` rows exist only inside `ddl/seed.sql` | Production loads that single statement (11.1) instead of the whole seed; no new SQL file is added, because this phase is documentation only |
+| P4-7 | `backend/README.md` and the comment in `application.yml` named `HR_SECURITY_SEEDPASSWORDS_<USERNAME>` as the way to override a password | Documented the form that works (`SPRING_APPLICATION_JSON`) and corrected `backend/README.md`; the code and the `application.yml` comment are unchanged (documentation-only phase) |

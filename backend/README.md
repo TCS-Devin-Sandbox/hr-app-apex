@@ -39,7 +39,7 @@ curl -H "Authorization: Bearer $TOKEN" localhost:8080/api/auth/me
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173,http://localhost:3000` | comma-separated frontend origins |
 | `SERVER_PORT` | `8080` | HTTP port |
 | `PURGE_ENABLED` / `PURGE_CRON` | `false` / `0 0 3 * * *` | scheduled replacement of `sql/purge_tasks.sql` (deletes every request, hence off by default) |
-| `HR_SECURITY_SEEDPASSWORDS_<USERNAME>` | unset | optional: sets the password of that `app_users` row at start-up |
+| `SPRING_APPLICATION_JSON` with `hr.security.seed-passwords` | unset | optional: sets the password of existing `app_users` rows at start-up, e.g. `'{"hr":{"security":{"seed-passwords":{"HR_ADMIN":"new-password"}}}}'`. The variable form `HR_SECURITY_SEEDPASSWORDS_<USERNAME>` does not work for user names with an underscore |
 | `SQL_LOG_LEVEL` | `warn` | `debug` logs the SQL statements |
 
 No secret is committed; the defaults above are for local development only.
