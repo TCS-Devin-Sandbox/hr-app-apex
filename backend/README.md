@@ -204,7 +204,85 @@ Assumptions (hr-crud), referencing `DISCOVERY.md`:
 
 ### requests-workflow
 
-_To be filled in by the slice._
+All paths follow DISCOVERY 12.4; roles follow the permission matrix of DISCOVERY 5.3. Code and tests
+live in `com.hrapp.requests`.
+
+**Requests** (pages 15, 16) — every authenticated role, all requests, no owner filter (S2, S8)
+
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| GET | `/api/requests` | authenticated | page of requests; default sort `requestId,desc`. Filters `status` (repeatable), `employeeId`, `reason`, `startDateFrom/To`, `endDateFrom/To`, `search` (id, status, reason, employee name). Sort: `requestId, status, employeeId, employeeName, reason, startDate, endDate, created, updated` |
+| GET | `/api/requests/{id}` | authenticated | one request incl. `employeeName`, `days` (end - start + 1), `editable` (status is `Draft`), `rowVersion` |
+| POST | `/api/requests?submit=false\|true` | authenticated | "Save Only" (stays `Draft`, no workflow) or "Submit Request" (starts the workflow). Body `{employeeId, reason, startDate, endDate}`, all required; 201 |
+| PUT | `/api/requests/{id}?submit=false\|true` | authenticated | save or submit a `Draft`; body as above plus `rowVersion`. 409 when the request is not `Draft` or the version is stale |
+| DELETE | `/api/requests/{id}?rowVersion=...` | authenticated | delete in **any** status; workflow instance and task stay (W10). 204; 409 stale version |
+
+**Workflow state machine** ("Request Workflow", f101 version 1.3; no workflow engine)
+
+- `RequestStatus` enum + table `request_status_transitions` (loaded into `TransitionTable`) + `RequestStateMachine.move`,
+  which refuses any move that is not a row of the table (409). `RequestWorkflowEngine` runs the nine activities
+  synchronously in the transaction of the submit and of the approve / reject call (T5).
+- Submit: `Draft`/new -> `Submitted` (really written, T6) -> inclusive days `end - start + 1 > 1` ? `Under Review` + one
+  approval task : `Approved` without a task. One day, or an end date before the start date, is auto-approved (quirk 1, W3).
+- Task outcome `APPROVED` -> `Approved`; anything else -> `Rejected` (W5).
+- Audit: every activity is a `workflow_activities` row and a `workflow_audit` row whose message carries the status move
+  (`Activity "Request Approved" completed: request status Submitted -> Approved`); instance events (`CREATE`,
+  `COMPLETE`, `SUSPEND`, `RESUME`, `TERMINATE`, `RETRY`, `UPDATE_VARIABLE`) are audit rows without an activity.
+  Task events go to `task_history` (`CREATE`, `CLAIM`, `RELEASE`, `APPROVE`, `REJECT`, `DELEGATE`, `SET_PRIORITY`,
+  `SET_DUE_DATE`, `CANCEL`, `COMMENT`).
+
+**Tasks** (pages 21, 7) — task life cycle `UNASSIGNED -> ASSIGNED -> COMPLETED`, or `CANCELLED`
+
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| GET | `/api/tasks` | authenticated | task list; EMPLOYEE always gets an empty page, MANAGER / ADMIN see all tasks (W11, S6). Default sort `priority,asc` + `dueOn,asc` ("Due Date"); `sort=createdOn,desc` = "Create Date". Filters `state`, `priority`, `outcome`, `initiator`, `type`, `category` (all repeatable), `actualOwner`, `requestId`, `createdFrom/To`, `dueFrom/To` (ISO date-time), `search`. Each row has `allowedOperations` for the caller |
+| GET | `/api/tasks/{id}` | MANAGER | `{task, parameters}`: overview, the four visible parameters, `allowedOperations` |
+| POST | `/api/tasks/{id}/claim` | MANAGER | `UNASSIGNED` -> `ASSIGNED` to the caller |
+| POST | `/api/tasks/{id}/release` | MANAGER | owner only: back to `UNASSIGNED` |
+| POST | `/api/tasks/{id}/approve`, `/reject` | MANAGER | unassigned task (claimed automatically) or own task; completes the task and moves the request to `Approved` / `Rejected` |
+| POST | `/api/tasks/{id}/delegate` | MANAGER | body `{newOwner}`; MANAGER own task, ADMIN any open task; new owner must be in `/delegates` |
+| POST | `/api/tasks/{id}/priority` | ADMIN | body `{priority}` 1..5 |
+| POST | `/api/tasks/{id}/due-date` | ADMIN | body `{dueOn}` (ISO date-time, `null` clears) |
+| POST | `/api/tasks/{id}/cancel` | ADMIN | task `CANCELLED`; workflow stays `ACTIVE`, request stays `Under Review` (W6) |
+| GET, POST | `/api/tasks/{id}/comments` | MANAGER | list / add (`{text}`, 1..2000 characters; 201) |
+| GET | `/api/tasks/{id}/history` | MANAGER | `task_history` rows, oldest first |
+| GET | `/api/tasks/{id}/delegates` | MANAGER | `{display, value}` of the other enabled MANAGER / ADMIN users |
+
+Action endpoints return `{message, task}` with the legacy success message ("Task approved", ...). An operation that the
+state of the task does not allow (already completed, assigned to somebody else, workflow suspended) is 409.
+
+**Workflows** (pages 18, 19) — ADMIN only (S5, S6)
+
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| GET | `/api/workflows` | ADMIN | all instances; default sort `lastUpdatedOn,desc`. Filters `state`, `initiator`, `type` (repeatable), `requestId`, `createdFrom/To`, `search` |
+| GET | `/api/workflows/{id}` | ADMIN | `{workflow, activities, variables, parameters, history}` (regions of page 19) |
+| GET | `/api/workflows/{id}/activities/{activityId}/audit` | ADMIN | audit rows of one activity |
+| POST | `/api/workflows/{id}/suspend`, `/resume` | ADMIN | `ACTIVE` <-> `SUSPENDED`; task actions are refused while suspended (W7) |
+| POST | `/api/workflows/{id}/terminate` | ADMIN | instance `TERMINATED`, open task `CANCELLED`, request status unchanged (W7) |
+| POST | `/api/workflows/{id}/retry` | ADMIN | only for a `FAULTED` instance, otherwise 409 |
+| PUT | `/api/workflows/{id}/variables/{staticId}` | ADMIN | body `{value}`; variables only (`TASK_OUTCOME`), instance must not be finished |
+
+**Purge job** — `PurgeJob` (`@Scheduled(cron = "${hr.purge.cron}")`) calls `PurgeService.purge()`, which runs the
+statements of `ddl/purge_tasks.sql` in one transaction: all task and workflow rows, then **all** requests. It does
+nothing unless `PURGE_ENABLED=true`; schedule `PURGE_CRON` (default `0 0 3 * * *`). There is no HTTP endpoint for it
+(DISCOVERY 5.3). An integration test fails if the Java table list and `ddl/purge_tasks.sql` drift apart.
+
+Assumptions of this slice (R = requests-workflow):
+
+| # | Assumption | Reference |
+|---|---|---|
+| R-1 | `reason` is validated as required and at most 50 characters only; the four LOV values are not enforced, as there is no validation or constraint in the legacy app | DISCOVERY p16, D3 |
+| R-2 | `rowVersion` covers id, employee, dates, reason and status; it is required on PUT and DELETE | U6 |
+| R-3 | "Save Only" (`Draft` saves) has no workflow instance, so it has no audit row; `workflow_audit` needs an instance. All four workflow-written statuses are audited | 4.2, T5 |
+| R-4 | Approve / reject of a task assigned to another user is 409, also for ADMIN (a business administrator delegates first); release is for the owner only | 5.3, W11 |
+| R-5 | While the workflow instance is suspended every task operation except commenting is refused | W7 |
+| R-6 | Commenting is possible in every task state and writes a `COMMENT` history row (the legacy page refreshes History after a comment) | p07 |
+| R-7 | If the request was deleted before the task is completed, the task and the workflow still complete and no status is written (the legacy `UPDATE` hits no row) | W10 |
+| R-8 | The engine runs inside the caller's transaction and rolls back on error, so it never stores a `FAULTED` instance; retry of such a row sets the faulted activity back to `WAITING` (`retry_count + 1`) and the instance to `ACTIVE` | W7 |
+| R-9 | Updating a variable is allowed for `ACTIVE`, `SUSPENDED` and `FAULTED` instances; a blank value is stored as NULL. `TASK_OUTCOME` is overwritten by the real task outcome | p19 |
+| R-10 | The scheduled purge is the Phase 2 requirement; T9 ("run manually only") is honoured by shipping it disabled | T9, ddl P1-5 |
+| R-11 | Audit / history action names and messages are not in the export; the names of the seed are kept and extended | ddl P1-11 |
 
 ## Conventions for feature slices (CONTRIBUTING)
 
