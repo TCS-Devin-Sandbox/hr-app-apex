@@ -1,0 +1,32 @@
+# Local development database for the HR application (PostgreSQL 16).
+# ddl/schema.sql and ddl/seed.sql are loaded automatically, in that order, the
+# first time the container starts with an empty data volume.
+# Credentials come from the environment (or a local, uncommitted .env file);
+# the values after ":-" are development defaults only.
+services:
+  db:
+    image: postgres:16
+    container_name: hr-app-db
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-hr}
+      POSTGRES_USER: ${POSTGRES_USER:-hr}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hr_dev_password}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - hr-db-data:/var/lib/postgresql/data
+      - ./ddl/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./ddl/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+    healthcheck:
+      # -h 127.0.0.1: the temporary server used while the init scripts run
+      # listens on the unix socket only, so the container turns healthy only
+      # after schema and seed are loaded.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    restart: unless-stopped
+
+volumes:
+  hr-db-data:
