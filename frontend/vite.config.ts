@@ -7,7 +7,16 @@ import react from '@vitejs/plugin-react';
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   const backend = env.VITE_BACKEND_URL || 'http://localhost:8080';
-  const proxy = { '/api': { target: backend, changeOrigin: true } };
+  // The proxied call is same-origin for the browser: drop its Origin header, so the CORS check of the
+  // backend (CORS_ALLOWED_ORIGINS) does not reject dev hosts such as http://127.0.0.1:5173.
+  const proxy = {
+    '/api': {
+      target: backend,
+      changeOrigin: true,
+      configure: (server: { on(event: 'proxyReq', listener: (request: { removeHeader(name: string): void }) => void): void }) =>
+        server.on('proxyReq', (request) => request.removeHeader('origin')),
+    },
+  };
   return {
     plugins: [react()],
     server: { port: 5173, proxy },

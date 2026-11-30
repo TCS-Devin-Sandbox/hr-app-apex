@@ -138,6 +138,10 @@ export function groupOther(slices: readonly Slice[], threshold: number): Slice[]
 
 export const percent = (value: number, total: number) => (total > 0 ? `${formatNumber((value / total) * 100, 1)}%` : '');
 
+/** Outer radius that leaves room for the percentage labels drawn outside the slices. */
+const PIE_LABEL_SPACE = 48;
+const pieRadius = (width: number, height: number) => Math.max(24, Math.min(width, height) / 2 - PIE_LABEL_SPACE);
+
 interface SliceChartProps {
   slices: readonly Slice[];
   donut?: boolean;
@@ -162,8 +166,8 @@ export function SliceChart({ slices, donut = false, otherThreshold, label }: Sli
                 data={shown as Slice[]}
                 dataKey="value"
                 nameKey="label"
-                innerRadius={donut ? '55%' : 0}
-                outerRadius="80%"
+                innerRadius={donut ? pieRadius(width, height) * 0.69 : 0}
+                outerRadius={pieRadius(width, height)}
                 isAnimationActive={false}
                 label={({ value }: { value: number }) => percent(value, total)}
                 labelLine={false}
