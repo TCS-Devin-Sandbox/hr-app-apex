@@ -400,6 +400,14 @@ Notes on the schema:
   allowed (where restricted), 400 validation and 404 / 409 cases.
 - `mvn -f backend/pom.xml verify` must pass before you push.
 
+## Integration notes
+
+| # | Note | Reference |
+|---|---|---|
+| I-1 | The page-10 drill-down list exists twice: `GET /api/dashboard/drill-down` (dashboard-reporting, DR-1) and `GET /api/employees?departmentId=|jobId=&drillDown=true` (hr-crud, the path listed in DISCOVERY 12.4). Both apply the legacy page-10 filter and both are kept; the frontend may use either | DISCOVERY 12.4, p10 |
+| I-2 | `GET /api/auth/me` (identity only, DISCOVERY 12.4) and `GET /api/me` (identity + navigation + permissions) are both kept | B-5 |
+| I-3 | `docker-compose.yml` is unchanged: it starts PostgreSQL only; the backend is run with `./mvnw spring-boot:run` or the jar | Phase 1 |
+
 ## Assumptions (scaffold)
 
 | # | Assumption | Reference |
