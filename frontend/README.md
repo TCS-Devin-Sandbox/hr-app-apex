@@ -65,9 +65,8 @@ do not edit it for a feature (if something shared is really missing, add a new f
 an existing one, and say so in the PR). Do not add dependencies without need: `package.json` and
 `package-lock.json` are shared.
 
-**Pages.** Every route is already registered in `src/app/routes.tsx` and points to a placeholder
-`src/features/<slice>/<Name>Page.tsx`. Build a page by replacing the body of its file; keep the file
-name and the `export default`. Put the rest of the feature next to it:
+**Pages.** Every route is registered in `src/app/routes.tsx` and points to
+`src/features/<slice>/<Name>Page.tsx` (`export default`). The rest of a feature lives next to its page:
 
 - `api.ts` — the endpoint functions and query keys of the slice,
 - `<Name>Page.tsx`, further components, `schemas.ts` (zod),
@@ -189,3 +188,26 @@ References are to `../DISCOVERY.md`.
   control breaks and the other IR actions are not recreated.
 - Generated DTO types mark every property optional because the backend's OpenAPI document carries no
   `required` lists.
+- Dashboard (pages 1, 9, 10, 17): calendar weeks start on Sunday; the additional APEX calendar view is
+  a list view; chart colours are a fixed palette, not the APEX theme colours; the legend of the pie /
+  donut charts is below the chart; a request whose end date is missing or before its start date is
+  shown on its start day only.
+- HR pages: Departments (6) and Locations (11) have no Create button (U2) and Departments offers only
+  "Department Name" as order (U3); Job Titles (8) shows 10 rows per page with the first row selected;
+  the Locations map uses OpenStreetMap tiles (U10), loads one page of 1000 rows and leaves rows
+  without coordinates off the map, each with a notice; salaries are shown as USD with 2 decimals.
+- Quick Edit (22) differs in layout from the APEX interactive grid: new rows are edited in a "New rows"
+  table above the grid, unsaved edits survive paging and sorting until Save or Discard Changes, all
+  changes go in one `POST /employees/batch`, and server field errors of the batch are shown as one
+  message, not per cell.
+- Request Form (16) has no end-before-start check, as in APEX; Delete is offered for every status.
+- Tasks (21) / Workflows (18): the APEX facets Type, Application and Category are not offered (one
+  workflow and one task definition); Initiator is a free-text filter; the Due and Initiated range
+  facets are single-select because the API takes one from/to pair, and they and "Sort by" are kept in
+  page state, not in the URL; "Show expired tasks" has no effect, as in APEX.
+- Workflow Form (19): the diagram (U12) is an ordered list of the activities returned by
+  `GET /workflows/{id}` with their state; the page 19 defects (`P48_NEW_VALUE`, `&VALUE!ATTR.`) are
+  not reproduced (U8).
+- The dev proxy removes the browser's `Origin` header (the call is same-origin for the browser), so
+  the app also works on `http://127.0.0.1:5173`, which is not in the backend's default
+  `CORS_ALLOWED_ORIGINS`.

@@ -139,8 +139,9 @@ export function groupOther(slices: readonly Slice[], threshold: number): Slice[]
 export const percent = (value: number, total: number) => (total > 0 ? `${formatNumber((value / total) * 100, 1)}%` : '');
 
 /** Outer radius that leaves room for the percentage labels drawn outside the slices. */
-const PIE_LABEL_SPACE = 48;
-const pieRadius = (width: number, height: number) => Math.max(24, Math.min(width, height) / 2 - PIE_LABEL_SPACE);
+const PIE_LABEL_WIDTH = 76;
+const PIE_LABEL_HEIGHT = 36;
+const pieRadius = (width: number, height: number) => Math.max(24, Math.min(width / 2 - PIE_LABEL_WIDTH, height / 2 - PIE_LABEL_HEIGHT));
 
 interface SliceChartProps {
   slices: readonly Slice[];
@@ -157,7 +158,7 @@ export function SliceChart({ slices, donut = false, otherThreshold, label }: Sli
   const total = shown.reduce((sum, slice) => sum + slice.value, 0);
   const colorOf = (slice: Slice, index: number) => (slice.key === '__other__' ? OTHER_COLOR : chartColor(index));
   return (
-    <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems="center">
+    <Stack direction="column" spacing={1} alignItems="center">
       <Box sx={{ flex: 1, minWidth: 0, width: '100%' }}>
         <ChartFrame>
           {(width, height) => (
@@ -186,7 +187,7 @@ export function SliceChart({ slices, donut = false, otherThreshold, label }: Sli
           )}
         </ChartFrame>
       </Box>
-      <Box component="ul" aria-label={label} sx={{ listStyle: 'none', m: 0, p: 0, maxHeight: CHART_HEIGHT, overflowY: 'auto', flexShrink: 0 }}>
+      <Box component="ul" aria-label={label} sx={{ listStyle: 'none', m: 0, p: 0, display: 'flex', flexWrap: 'wrap', justifyContent: 'center', columnGap: 2 }}>
         {shown.map((slice, index) => (
           <Box component="li" key={slice.key} sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.25 }}>
             <Box aria-hidden sx={{ width: 12, height: 12, borderRadius: '2px', bgcolor: colorOf(slice, index), flexShrink: 0 }} />
