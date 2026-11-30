@@ -1,0 +1,9 @@
+---
+- # ====== Substitution: APP_NAME ==============================
+  id: 14291308611129797
+  identification: 
+    name: APP_NAME
+
+  installation: 
+    prompt-substitution: false
+

@@ -1,0 +1,23 @@
+---
+- # ====== Role: Admin Role ====================================
+  id: 7053189350720858
+  identification: 
+    name: Admin Role
+
+  advanced: 
+    static-id: ADMIN_ROLE
+
+  subscription: 
+    version-number: 33922821
+
+- # ====== Role: User Role =====================================
+  id: 7053283248721440
+  identification: 
+    name: User Role
+
+  advanced: 
+    static-id: USER_ROLE
+
+  subscription: 
+    version-number: 33922852
+
