@@ -86,7 +86,8 @@ describe('route guards', () => {
   ] as const)('%s on %s: allowed = %s', async (role, route, allowed) => {
     renderRoutes(appRoutes, { role, route });
     if (allowed) {
-      expect((await screen.findAllByText(/is not implemented yet/)).length).toBeGreaterThan(0);
+      // the page of the route is rendered (its h1; a drawer hides it from the accessibility tree)
+      expect(await screen.findByRole('heading', { level: 1, name: /^(Tasks|Workflows)$/, hidden: true })).toBeInTheDocument();
       expect(screen.queryByText('You are not authorized to view this page.')).not.toBeInTheDocument();
     } else {
       expect(await screen.findByText('You are not authorized to view this page.')).toBeInTheDocument();

@@ -60,9 +60,11 @@ describe('breadcrumbs (breadcrumbs.yaml)', () => {
     ['/workflows', ['Requests', 'Workflows']],
   ])('%s -> %j', async (route, trail) => {
     renderRoutes(appRoutes, { role: 'ADMIN', route });
-    const breadcrumb = await screen.findByRole('navigation', { name: 'Breadcrumb' });
+    // hidden: an overlay route (e.g. /requests/new) opens a modal that hides the page from the accessibility tree
+    const breadcrumb = await screen.findByRole('navigation', { name: 'Breadcrumb', hidden: true });
     const entries = within(breadcrumb)
-      .getAllByRole('listitem')
+      .getAllByRole('listitem', { hidden: true })
+      .filter((entry) => entry.getAttribute('aria-hidden') !== 'true')
       .map((entry) => entry.textContent);
     expect(entries).toEqual(trail);
   });
