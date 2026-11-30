@@ -102,7 +102,52 @@ The feature slices add their endpoints below (one section per slice, each slice 
 
 ### dashboard-reporting
 
-_To be filled in by the slice._
+Read-only; every authenticated role (DISCOVERY 5.3: pages 1, 9, 10, 17 are open to all). Package `com.hrapp.dashboard`.
+Chart endpoints return a plain JSON array (they are complete result sets, not lists to page through).
+
+| Method | Path | Legacy origin | Response |
+|---|---|---|---|
+| GET | `/api/me` | `&APP_USER.`, `lists.yaml`, permission matrix | `{userId, username, role, roles, employee, navigation[], permissions{}}` |
+| GET | `/api/dashboard/kpis` | p01 KPI Cards | `[{title, value, icon, link}]`, 4 cards in legacy order; `value` is the formatted text (`$6,462`) |
+| GET | `/api/dashboard/employees-by-department` | p01 donut | `[{departmentId, departmentName, totalEmployees}]` |
+| GET | `/api/dashboard/employees-by-hire-year` | p01 area | `[{year, totalEmployees}]`, years >= 2014, ascending |
+| GET | `/api/dashboard/employees-by-job` | p01 pie | `[{jobId, jobTitle, totalEmployees}]`, ascending by count |
+| GET | `/api/dashboard/salary-growth` | p01 stacked area | `[{departmentId, departmentName, points:[{year, sumSalary, cumulativeSalary}]}]`: series Finance, IT, Purchasing, Shipping, Sales; the 10 years before the current year |
+| GET | `/api/dashboard/salary-distribution` | p01 range | `[{departmentName, minSalary, maxSalary, medianSalary, averageSalary}]`, departments with more than 2 employees |
+| GET | `/api/dashboard/drill-down` | p10 Employee Drill Down | page envelope of `{employeeId, firstName, lastName, departmentId, departmentName, jobId, jobTitle, email, hireDate}`; filters `departmentId`, `jobId`; `search`; sort `employeeId` (default), `firstName`, `lastName`, `departmentId`, `departmentName`, `jobId`, `jobTitle`, `email`, `hireDate`. The legacy report shows 10 rows per page (`size=10`) |
+| GET | `/api/charts/employees-by-job` | p09 pie | `[{jobTitle, employeeCount}]` |
+| GET | `/api/charts/average-salary-by-job` | p09 bar | `[{jobTitle, averageSalary}]` (not rounded) |
+| GET | `/api/charts/salary-range-by-job` | p09 line + range | `[{jobTitle, minSalary, maxSalary}]` from `jobs` (salary band, not actual salaries) |
+| GET | `/api/calendar?start=&end=` | p17 Calendar | `[{requestId, employeeId, startDate, endDate, reason, status, display, days, cssClass}]`; requests in status Approved, Submitted, Under Review that overlap the inclusive ISO date range (both bounds optional); 400 when `end` is before `start` |
+
+`/api/me`:
+
+- `navigation` is the side menu of `lists.yaml` as a tree, already filtered for the caller's role:
+  `{id, label, icon, path, apexPage, activePaths[], requiredRole, children[]}`. "Tasks" needs MANAGER, "Workflows" needs ADMIN (S4).
+- `permissions` maps a key to `true` / `false` for the caller:
+  `dashboard.view`, `employees.view`, `employees.edit`, `departments.view`, `departments.edit`, `locations.view`, `locations.edit`,
+  `jobs.view`, `requests.view`, `requests.edit`, `calendar.view`, `tasks.page` (all roles);
+  `tasks.menu`, `tasks.view`, `tasks.act` (claim, release, approve, reject, comment), `tasks.delegateOwn` (MANAGER);
+  `tasks.delegateAny`, `tasks.administer` (priority, due date, cancel), `workflows.menu`, `workflows.view`, `workflows.administer` (ADMIN).
+  The descriptor only drives what the UI shows; the API enforces the rules itself.
+- `employee` is always `null` (see DR-2).
+
+Legacy quirks kept (DISCOVERY section 10, items 6, 9, 17, 18; T7): KPI "Departments" counts the distinct department ids of
+`employees`; hard-coded departments 100, 60, 30, 50, 80, year 2014 and `count > 2`; salary growth excludes the current year and is a
+running total of today's salaries by hire year; the drill-down excludes employees without a department, also when drilling by job;
+the calendar hides Draft and Rejected, shows every employee's requests, Approved green and the rest gray.
+
+Assumptions of this slice:
+
+| # | Assumption | Reference |
+|---|---|---|
+| DR-1 | The drill-down has its own endpoint `/api/dashboard/drill-down` instead of filters on `/api/employees`: that path belongs to the hr-crud slice, and the report's `NVL` filter (no employees without department) differs from the employee list | DISCOVERY 12.4, quirk 9 |
+| DR-2 | `/api/me` carries an `employee` field for the linked employee, but it is always `null`: the legacy app has no link between a login and an `employees` row and none is added | DISCOVERY S8 |
+| DR-3 | Queries without `ORDER BY` in the export (department donut, the three p09 charts) get a stable order by name; the job pie keeps `ORDER BY 3 ASC` with the title as tie-breaker | DISCOVERY p01, p09 |
+| DR-4 | The APEX calendar loads all events at once (no lazy loading). The API accepts an optional inclusive range and returns the overlapping events; without parameters it returns all, as the legacy page. A request whose end date is before its start date (W3) is placed on its start date, and `days` keeps the legacy formula (can be 0 or negative) | DISCOVERY p17, W3 |
+| DR-5 | Years are JSON numbers although the salary-growth query formats them with `to_char`; the average-salary KPI is rendered as `$` plus thousands separators for `FML999G999G999G990` | DISCOVERY U5 |
+| DR-6 | "Badges / counts" of the Home page are the four KPI cards; page 1 has no other counters, and the task and workflow badges belong to the requests-workflow slice | DISCOVERY p01 |
+| DR-7 | Page 1 has no "other" bucket in the data: the donut / pie "other" thresholds (4 %, 5 %) are a rendering option for the frontend | DISCOVERY p01, p09 |
 
 ### hr-crud
 
