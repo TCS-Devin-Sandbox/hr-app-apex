@@ -4,6 +4,16 @@
 // a blocked unit has an unresolved entry; every javaTargets/angularTargets file exists and
 // contains an "APEX:" source comment (once code exists); openQuestions are A-ids present in DISCOVERY.md.
 import { readFileSync, existsSync } from 'node:fs';
+import { extname } from 'node:path';
+
+function hasSourceComment(path, text) {
+  if (/^\.html?$/i.test(extname(path))) {
+    const tokens = /<!--[\s\S]*?-->|<(script|style|textarea|title)\b(?:[^>"']|"[^"]*"|'[^']*')*>[\s\S]*?<\/\1\s*>|<\/?[a-z](?:[^>"']|"[^"]*"|'[^']*')*>/gi;
+    return [...text.matchAll(tokens)].some(([token]) => token.startsWith('<!--') && token.includes('APEX:'));
+  }
+  const tokens = /\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|"""(?:\\[\s\S]|(?!""")[\s\S])*"""|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|`(?:\\[\s\S]|[^`\\])*`/g;
+  return [...text.matchAll(tokens)].some(([token]) => token.startsWith('/') && token.includes('APEX:'));
+}
 
 const file = process.argv[2] || 'docs/migration-manifest.json';
 const m = JSON.parse(readFileSync(file, 'utf8'));
@@ -30,7 +40,7 @@ for (const u of m.units) {
     targets++;
     const p = typeof t === 'string' ? t : t.file;
     if (!existsSync(p)) { fails.push(`${u.id}: target ${p} does not exist`); continue; }
-    if (!/APEX:/.test(readFileSync(p, 'utf8'))) fails.push(`${u.id}: target ${p} has no "APEX:" source comment`);
+    if (!hasSourceComment(p, readFileSync(p, 'utf8'))) fails.push(`${u.id}: target ${p} has no "APEX:" source comment`);
   }
   if (u.tier === 3 && u.status === 'done' && !u.signedOffBy) warns.push(`${u.id}: tier 3 done without signedOffBy`);
 }

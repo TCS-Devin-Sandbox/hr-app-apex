@@ -1,6 +1,6 @@
 flowchart LR
   P15[p15 Requests] --> P16[p16 Request Form]
-  P17[p17 Calendar] --> P16
+  P17[p17 Calendar] -- SELECT --> REQ
   P16 -- Process Form DML --> REQ[(REQUESTS)]
   P16 -- Workflow Start --> WF{{Request Workflow}}
   WF -- UPDATE status --> REQ

@@ -12,6 +12,36 @@
   ],
   "units": [
     {
+      "id": "P0.page",
+      "kind": "page",
+      "name": "Global Page",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00000.yaml",
+        "line": 3
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00000.yaml",
+          "line": 3
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00000.yaml",
+          "line": 3
+        }
+      ],
+      "tier": 1,
+      "status": "pending",
+      "deps": [],
+      "javaTargets": [],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": []
+    },
+    {
       "id": "P1.page",
       "kind": "page",
       "name": "Home",
@@ -23,6 +53,16 @@
         "file": "export/f101/readable/application/pages/p00001.yaml",
         "line": 3
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00001.yaml",
+          "line": 3
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00001.yaml",
+          "line": 3
+        }
+      ],
       "tier": 1,
       "status": "pending",
       "deps": [
@@ -47,6 +87,16 @@
         "file": "export/f101/readable/application/pages/p00002.yaml",
         "line": 3
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00002.yaml",
+          "line": 3
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00002.yaml",
+          "line": 3
+        }
+      ],
       "tier": 1,
       "status": "pending",
       "deps": [
@@ -73,7 +123,18 @@
         "file": "export/f101/readable/application/pages/p00003.yaml",
         "line": 3
       },
-      "tier": 2,
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00003.yaml",
+          "line": 3
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00003.yaml",
+          "line": 3
+        }
+      ],
+      "tier": 3,
+      "riskReason": "writes salary or commission data",
       "status": "pending",
       "deps": [
         "LOV.jobs",
@@ -98,6 +159,16 @@
         "file": "export/f101/readable/application/pages/p00003.yaml",
         "line": 962
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00003.yaml",
+          "line": 962
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00003.yaml",
+          "line": 952
+        }
+      ],
       "tier": 1,
       "status": "pending",
       "deps": [
@@ -121,7 +192,18 @@
         "file": "export/f101/readable/application/pages/p00003.yaml",
         "line": 975
       },
-      "tier": 2,
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00003.yaml",
+          "line": 975
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00003.yaml",
+          "line": 965
+        }
+      ],
+      "tier": 3,
+      "riskReason": "writes salary or commission data",
       "status": "pending",
       "deps": [
         "P3.page"
@@ -144,6 +226,16 @@
         "file": "export/f101/readable/application/pages/p00003.yaml",
         "line": 997
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00003.yaml",
+          "line": 997
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00003.yaml",
+          "line": 987
+        }
+      ],
       "tier": 1,
       "status": "pending",
       "deps": [
@@ -166,6 +258,16 @@
         "file": "export/f101/readable/application/pages/p00004.yaml",
         "line": 3
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00004.yaml",
+          "line": 3
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00004.yaml",
+          "line": 3
+        }
+      ],
       "tier": 1,
       "status": "pending",
       "deps": [
@@ -175,7 +277,7 @@
       "angularTargets": [],
       "unresolved": [],
       "openQuestions": [
-        "A5"
+        "A18"
       ]
     },
     {
@@ -190,6 +292,16 @@
         "file": "export/f101/readable/application/pages/p00005.yaml",
         "line": 3
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00005.yaml",
+          "line": 3
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00005.yaml",
+          "line": 3
+        }
+      ],
       "tier": 1,
       "status": "pending",
       "deps": [
@@ -216,6 +328,16 @@
         "file": "export/f101/readable/application/pages/p00005.yaml",
         "line": 1520
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00005.yaml",
+          "line": 1520
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00005.yaml",
+          "line": 1519
+        }
+      ],
       "tier": 1,
       "status": "pending",
       "deps": [
@@ -238,6 +360,16 @@
         "file": "export/f101/readable/application/pages/p00006.yaml",
         "line": 3
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00006.yaml",
+          "line": 3
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00006.yaml",
+          "line": 3
+        }
+      ],
       "tier": 1,
       "status": "pending",
       "deps": [
@@ -260,6 +392,16 @@
         "file": "export/f101/readable/application/pages/p00007.yaml",
         "line": 3
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00007.yaml",
+          "line": 3
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00007.yaml",
+          "line": 3
+        }
+      ],
       "tier": 3,
       "status": "pending",
       "deps": [
@@ -273,7 +415,8 @@
         "A2",
         "A10",
         "A12",
-        "A13"
+        "A13",
+        "A17"
       ]
     },
     {
@@ -289,6 +432,16 @@
         "file": "export/f101/readable/application/pages/p00007.yaml",
         "line": 4090
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00007.yaml",
+          "line": 4090
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00007.yaml",
+          "line": 4090
+        }
+      ],
       "tier": 3,
       "status": "pending",
       "deps": [
@@ -312,6 +465,16 @@
         "file": "export/f101/readable/application/pages/p00007.yaml",
         "line": 4113
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00007.yaml",
+          "line": 4113
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00007.yaml",
+          "line": 4113
+        }
+      ],
       "tier": 3,
       "status": "pending",
       "deps": [
@@ -335,6 +498,16 @@
         "file": "export/f101/readable/application/pages/p00007.yaml",
         "line": 4139
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00007.yaml",
+          "line": 4139
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00007.yaml",
+          "line": 4139
+        }
+      ],
       "tier": 3,
       "status": "pending",
       "deps": [
@@ -358,6 +531,16 @@
         "file": "export/f101/readable/application/pages/p00007.yaml",
         "line": 4165
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00007.yaml",
+          "line": 4165
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00007.yaml",
+          "line": 4165
+        }
+      ],
       "tier": 3,
       "status": "pending",
       "deps": [
@@ -381,6 +564,16 @@
         "file": "export/f101/readable/application/pages/p00007.yaml",
         "line": 4191
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00007.yaml",
+          "line": 4191
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00007.yaml",
+          "line": 4191
+        }
+      ],
       "tier": 3,
       "status": "pending",
       "deps": [
@@ -404,6 +597,16 @@
         "file": "export/f101/readable/application/pages/p00007.yaml",
         "line": 4218
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00007.yaml",
+          "line": 4218
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00007.yaml",
+          "line": 4218
+        }
+      ],
       "tier": 3,
       "status": "pending",
       "deps": [
@@ -427,6 +630,16 @@
         "file": "export/f101/readable/application/pages/p00007.yaml",
         "line": 4245
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00007.yaml",
+          "line": 4245
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00007.yaml",
+          "line": 4245
+        }
+      ],
       "tier": 3,
       "status": "pending",
       "deps": [
@@ -450,6 +663,16 @@
         "file": "export/f101/readable/application/pages/p00007.yaml",
         "line": 4272
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00007.yaml",
+          "line": 4272
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00007.yaml",
+          "line": 4272
+        }
+      ],
       "tier": 3,
       "status": "pending",
       "deps": [
@@ -473,6 +696,16 @@
         "file": "export/f101/readable/application/pages/p00007.yaml",
         "line": 4299
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00007.yaml",
+          "line": 4299
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00007.yaml",
+          "line": 4299
+        }
+      ],
       "tier": 3,
       "status": "pending",
       "deps": [
@@ -496,6 +729,16 @@
         "file": "export/f101/readable/application/pages/p00007.yaml",
         "line": 4326
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00007.yaml",
+          "line": 4326
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00007.yaml",
+          "line": 4326
+        }
+      ],
       "tier": 3,
       "status": "pending",
       "deps": [
@@ -519,6 +762,16 @@
         "file": "export/f101/readable/application/pages/p00007.yaml",
         "line": 4353
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00007.yaml",
+          "line": 4353
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00007.yaml",
+          "line": 4353
+        }
+      ],
       "tier": 3,
       "status": "pending",
       "deps": [
@@ -542,6 +795,16 @@
         "file": "export/f101/readable/application/pages/p00007.yaml",
         "line": 4380
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00007.yaml",
+          "line": 4380
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00007.yaml",
+          "line": 4380
+        }
+      ],
       "tier": 3,
       "status": "pending",
       "deps": [
@@ -565,6 +828,16 @@
         "file": "export/f101/readable/application/pages/p00007.yaml",
         "line": 4406
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00007.yaml",
+          "line": 4406
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00007.yaml",
+          "line": 4406
+        }
+      ],
       "tier": 3,
       "status": "pending",
       "deps": [
@@ -588,6 +861,16 @@
         "file": "export/f101/readable/application/pages/p00007.yaml",
         "line": 4433
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00007.yaml",
+          "line": 4433
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00007.yaml",
+          "line": 4433
+        }
+      ],
       "tier": 3,
       "status": "pending",
       "deps": [
@@ -611,6 +894,16 @@
         "file": "export/f101/readable/application/pages/p00007.yaml",
         "line": 4461
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00007.yaml",
+          "line": 4461
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00007.yaml",
+          "line": 4461
+        }
+      ],
       "tier": 3,
       "status": "pending",
       "deps": [
@@ -634,6 +927,16 @@
         "file": "export/f101/readable/application/pages/p00007.yaml",
         "line": 4482
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00007.yaml",
+          "line": 4482
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00007.yaml",
+          "line": 4482
+        }
+      ],
       "tier": 1,
       "status": "pending",
       "deps": [
@@ -656,12 +959,24 @@
         "file": "export/f101/readable/application/pages/p00008.yaml",
         "line": 3
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00008.yaml",
+          "line": 3
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00008.yaml",
+          "line": 3
+        }
+      ],
       "tier": 1,
       "status": "pending",
       "deps": [],
       "javaTargets": [],
       "angularTargets": [],
-      "unresolved": [],
+      "unresolved": [
+        "JOB_DETAILS_VIEW definition missing; supply view DDL or approve deferral of the Job Titles grid"
+      ],
       "openQuestions": [
         "A5"
       ]
@@ -719,6 +1034,16 @@
         "file": "export/f101/readable/application/pages/p00011.yaml",
         "line": 3
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00011.yaml",
+          "line": 3
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00011.yaml",
+          "line": 3
+        }
+      ],
       "tier": 1,
       "status": "pending",
       "deps": [
@@ -741,6 +1066,16 @@
         "file": "export/f101/readable/application/pages/p00013.yaml",
         "line": 3
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00013.yaml",
+          "line": 3
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00013.yaml",
+          "line": 3
+        }
+      ],
       "tier": 2,
       "status": "pending",
       "deps": [
@@ -765,6 +1100,16 @@
         "file": "export/f101/readable/application/pages/p00013.yaml",
         "line": 541
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00013.yaml",
+          "line": 541
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00013.yaml",
+          "line": 530
+        }
+      ],
       "tier": 1,
       "status": "pending",
       "deps": [
@@ -788,6 +1133,16 @@
         "file": "export/f101/readable/application/pages/p00013.yaml",
         "line": 554
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00013.yaml",
+          "line": 554
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00013.yaml",
+          "line": 543
+        }
+      ],
       "tier": 2,
       "status": "pending",
       "deps": [
@@ -811,6 +1166,16 @@
         "file": "export/f101/readable/application/pages/p00013.yaml",
         "line": 576
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00013.yaml",
+          "line": 576
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00013.yaml",
+          "line": 565
+        }
+      ],
       "tier": 1,
       "status": "pending",
       "deps": [
@@ -833,6 +1198,16 @@
         "file": "export/f101/readable/application/pages/p00014.yaml",
         "line": 3
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00014.yaml",
+          "line": 3
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00014.yaml",
+          "line": 3
+        }
+      ],
       "tier": 2,
       "status": "pending",
       "deps": [
@@ -856,6 +1231,16 @@
         "file": "export/f101/readable/application/pages/p00014.yaml",
         "line": 771
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00014.yaml",
+          "line": 771
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00014.yaml",
+          "line": 760
+        }
+      ],
       "tier": 1,
       "status": "pending",
       "deps": [
@@ -879,6 +1264,16 @@
         "file": "export/f101/readable/application/pages/p00014.yaml",
         "line": 784
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00014.yaml",
+          "line": 784
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00014.yaml",
+          "line": 773
+        }
+      ],
       "tier": 2,
       "status": "pending",
       "deps": [
@@ -902,6 +1297,16 @@
         "file": "export/f101/readable/application/pages/p00014.yaml",
         "line": 806
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00014.yaml",
+          "line": 806
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00014.yaml",
+          "line": 795
+        }
+      ],
       "tier": 1,
       "status": "pending",
       "deps": [
@@ -924,6 +1329,16 @@
         "file": "export/f101/readable/application/pages/p00015.yaml",
         "line": 3
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00015.yaml",
+          "line": 3
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00015.yaml",
+          "line": 3
+        }
+      ],
       "tier": 1,
       "status": "pending",
       "deps": [
@@ -949,6 +1364,16 @@
         "file": "export/f101/readable/application/pages/p00016.yaml",
         "line": 3
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00016.yaml",
+          "line": 3
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00016.yaml",
+          "line": 3
+        }
+      ],
       "tier": 3,
       "status": "pending",
       "deps": [
@@ -976,6 +1401,16 @@
         "file": "export/f101/readable/application/pages/p00016.yaml",
         "line": 844
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00016.yaml",
+          "line": 844
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00016.yaml",
+          "line": 826
+        }
+      ],
       "tier": 1,
       "status": "pending",
       "deps": [
@@ -999,6 +1434,16 @@
         "file": "export/f101/readable/application/pages/p00016.yaml",
         "line": 857
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00016.yaml",
+          "line": 857
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00016.yaml",
+          "line": 839
+        }
+      ],
       "tier": 2,
       "status": "pending",
       "deps": [
@@ -1022,6 +1467,16 @@
         "file": "export/f101/readable/application/pages/p00016.yaml",
         "line": 879
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00016.yaml",
+          "line": 879
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00016.yaml",
+          "line": 861
+        }
+      ],
       "tier": 1,
       "status": "pending",
       "deps": [
@@ -1045,6 +1500,16 @@
         "file": "export/f101/readable/application/pages/p00016.yaml",
         "line": 897
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00016.yaml",
+          "line": 897
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00016.yaml",
+          "line": 879
+        }
+      ],
       "tier": 3,
       "status": "pending",
       "deps": [
@@ -1070,6 +1535,16 @@
         "file": "export/f101/readable/application/pages/p00017.yaml",
         "line": 3
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00017.yaml",
+          "line": 3
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00017.yaml",
+          "line": 3
+        }
+      ],
       "tier": 1,
       "status": "pending",
       "deps": [],
@@ -1090,6 +1565,16 @@
         "file": "export/f101/readable/application/pages/p00018.yaml",
         "line": 3
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00018.yaml",
+          "line": 3
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00018.yaml",
+          "line": 3
+        }
+      ],
       "tier": 3,
       "status": "pending",
       "deps": [
@@ -1120,6 +1605,16 @@
         "file": "export/f101/readable/application/pages/p00019.yaml",
         "line": 3
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00019.yaml",
+          "line": 3
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00019.yaml",
+          "line": 3
+        }
+      ],
       "tier": 3,
       "status": "pending",
       "deps": [
@@ -1146,6 +1641,16 @@
         "file": "export/f101/readable/application/pages/p00019.yaml",
         "line": 2081
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00019.yaml",
+          "line": 2081
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00019.yaml",
+          "line": 2081
+        }
+      ],
       "tier": 3,
       "status": "pending",
       "deps": [
@@ -1169,6 +1674,16 @@
         "file": "export/f101/readable/application/pages/p00019.yaml",
         "line": 2114
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00019.yaml",
+          "line": 2114
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00019.yaml",
+          "line": 2114
+        }
+      ],
       "tier": 3,
       "status": "pending",
       "deps": [
@@ -1192,6 +1707,16 @@
         "file": "export/f101/readable/application/pages/p00019.yaml",
         "line": 2140
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00019.yaml",
+          "line": 2140
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00019.yaml",
+          "line": 2140
+        }
+      ],
       "tier": 3,
       "status": "pending",
       "deps": [
@@ -1215,6 +1740,16 @@
         "file": "export/f101/readable/application/pages/p00019.yaml",
         "line": 2166
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00019.yaml",
+          "line": 2166
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00019.yaml",
+          "line": 2166
+        }
+      ],
       "tier": 3,
       "status": "pending",
       "deps": [
@@ -1238,6 +1773,16 @@
         "file": "export/f101/readable/application/pages/p00019.yaml",
         "line": 2192
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00019.yaml",
+          "line": 2192
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00019.yaml",
+          "line": 2192
+        }
+      ],
       "tier": 3,
       "status": "pending",
       "deps": [
@@ -1261,6 +1806,16 @@
         "file": "export/f101/readable/application/pages/p00019.yaml",
         "line": 2218
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00019.yaml",
+          "line": 2218
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00019.yaml",
+          "line": 2218
+        }
+      ],
       "tier": 1,
       "status": "pending",
       "deps": [
@@ -1283,6 +1838,16 @@
         "file": "export/f101/readable/application/pages/p00021.yaml",
         "line": 3
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00021.yaml",
+          "line": 3
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00021.yaml",
+          "line": 3
+        }
+      ],
       "tier": 3,
       "status": "pending",
       "deps": [
@@ -1314,7 +1879,8 @@
         "file": "export/f101/readable/application/pages/p00022.yaml",
         "line": 3
       },
-      "tier": 2,
+      "tier": 3,
+      "riskReason": "writes salary or commission data",
       "status": "pending",
       "deps": [
         "LOV.jobs",
@@ -1324,7 +1890,10 @@
       "javaTargets": [],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [
+        "A7",
+        "A19"
+      ]
     },
     {
       "id": "P22.quick-edit-save-interactive-grid-data",
@@ -1338,7 +1907,8 @@
         "file": "export/f101/readable/application/pages/p00022.yaml",
         "line": 839
       },
-      "tier": 2,
+      "tier": 3,
+      "riskReason": "writes salary or commission data",
       "status": "pending",
       "deps": [
         "P22.page"
@@ -1346,7 +1916,9 @@
       "javaTargets": [],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [
+        "A19"
+      ]
     },
     {
       "id": "P9999.page",
@@ -1360,6 +1932,16 @@
         "file": "export/f101/readable/application/pages/p09999.yaml",
         "line": 3
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p09999.yaml",
+          "line": 3
+        },
+        {
+          "file": "export/f102/readable/application/pages/p09999.yaml",
+          "line": 3
+        }
+      ],
       "tier": 3,
       "status": "pending",
       "deps": [
@@ -1386,7 +1968,17 @@
         "file": "export/f101/readable/application/pages/p09999.yaml",
         "line": 281
       },
-      "tier": 1,
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p09999.yaml",
+          "line": 281
+        },
+        {
+          "file": "export/f102/readable/application/pages/p09999.yaml",
+          "line": 281
+        }
+      ],
+      "tier": 3,
       "status": "pending",
       "deps": [
         "P9999.page"
@@ -1409,7 +2001,17 @@
         "file": "export/f101/readable/application/pages/p09999.yaml",
         "line": 353
       },
-      "tier": 1,
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p09999.yaml",
+          "line": 353
+        },
+        {
+          "file": "export/f102/readable/application/pages/p09999.yaml",
+          "line": 353
+        }
+      ],
+      "tier": 3,
       "status": "pending",
       "deps": [
         "P9999.page"
@@ -1432,6 +2034,16 @@
         "file": "export/f101/readable/application/pages/p09999.yaml",
         "line": 410
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p09999.yaml",
+          "line": 410
+        },
+        {
+          "file": "export/f102/readable/application/pages/p09999.yaml",
+          "line": 410
+        }
+      ],
       "tier": 3,
       "status": "pending",
       "deps": [
@@ -1455,7 +2067,17 @@
         "file": "export/f101/readable/application/pages/p09999.yaml",
         "line": 429
       },
-      "tier": 1,
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p09999.yaml",
+          "line": 429
+        },
+        {
+          "file": "export/f102/readable/application/pages/p09999.yaml",
+          "line": 429
+        }
+      ],
+      "tier": 3,
       "status": "pending",
       "deps": [
         "P9999.page"
@@ -1477,6 +2099,45 @@
         "file": "export/f101/readable/application/shared_components/workflows.yaml",
         "line": 2
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/shared_components/workflows.yaml",
+          "line": 2
+        },
+        {
+          "file": "export/f102/readable/application/shared_components/workflows.yaml",
+          "line": 2
+        }
+      ],
+      "tier": 3,
+      "status": "pending",
+      "deps": [
+        "WF.request-workflow.f101.version-1-4",
+        "WF.request-workflow.f101.version-1-3",
+        "WF.request-workflow.f102.version-1-2",
+        "WF.request-workflow.f102.version-1-1"
+      ],
+      "javaTargets": [],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A8",
+        "A9",
+        "A12",
+        "A17"
+      ]
+    },
+    {
+      "id": "WF.request-workflow.f101.version-1-4",
+      "kind": "workflow-version",
+      "name": "f101 Version 1.4",
+      "app": [
+        "f101"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/shared_components/workflows.yaml",
+        "line": 41
+      },
       "tier": 3,
       "status": "pending",
       "deps": [
@@ -1487,8 +2148,79 @@
       "unresolved": [],
       "openQuestions": [
         "A8",
-        "A9",
-        "A12"
+        "A17"
+      ]
+    },
+    {
+      "id": "WF.request-workflow.f101.version-1-3",
+      "kind": "workflow-version",
+      "name": "f101 Version 1.3",
+      "app": [
+        "f101"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/shared_components/workflows.yaml",
+        "line": 450
+      },
+      "tier": 3,
+      "status": "pending",
+      "deps": [
+        "TASK.request-approval"
+      ],
+      "javaTargets": [],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A8",
+        "A17"
+      ]
+    },
+    {
+      "id": "WF.request-workflow.f102.version-1-2",
+      "kind": "workflow-version",
+      "name": "f102 Version 1.2",
+      "app": [
+        "f102"
+      ],
+      "source": {
+        "file": "export/f102/readable/application/shared_components/workflows.yaml",
+        "line": 41
+      },
+      "tier": 3,
+      "status": "pending",
+      "deps": [
+        "TASK.request-approval"
+      ],
+      "javaTargets": [],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A8",
+        "A17"
+      ]
+    },
+    {
+      "id": "WF.request-workflow.f102.version-1-1",
+      "kind": "workflow-version",
+      "name": "f102 Version 1.1",
+      "app": [
+        "f102"
+      ],
+      "source": {
+        "file": "export/f102/readable/application/shared_components/workflows.yaml",
+        "line": 450
+      },
+      "tier": 3,
+      "status": "pending",
+      "deps": [
+        "TASK.request-approval"
+      ],
+      "javaTargets": [],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A8",
+        "A17"
       ]
     },
     {
@@ -1503,6 +2235,16 @@
         "file": "export/f101/readable/application/shared_components/task_definitions.yaml",
         "line": 2
       },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/shared_components/task_definitions.yaml",
+          "line": 2
+        },
+        {
+          "file": "export/f102/readable/application/shared_components/task_definitions.yaml",
+          "line": 2
+        }
+      ],
       "tier": 3,
       "status": "pending",
       "deps": [
@@ -1513,7 +2255,8 @@
       "unresolved": [],
       "openQuestions": [
         "A9",
-        "A10"
+        "A10",
+        "A17"
       ]
     },
     {
