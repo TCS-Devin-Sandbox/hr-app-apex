@@ -12,6 +12,7 @@ import jakarta.validation.Valid;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -27,6 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 @RestController
+// APEX: export/f101/readable/application/pages/p00002.yaml:3 and p00022.yaml:839
 @RequestMapping("/api/employees")
 @Tag(name = "Employees")
 public class EmployeeController {
@@ -46,6 +48,7 @@ public class EmployeeController {
     }
 
     @PostMapping
+    @PreAuthorize("hasRole(\'EMPLOYEE\')")
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Create an employee (page 3 CREATE); the id is generated")
     public EmployeeDto create(@Valid @RequestBody EmployeeRequest request) {
@@ -59,18 +62,21 @@ public class EmployeeController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasRole(\'EMPLOYEE\')")
     @Operation(summary = "Update an employee (page 3 SAVE); 409 when rowVersion is stale")
     public EmployeeDto update(@PathVariable Integer id, @Valid @RequestBody EmployeeRequest request) {
         return service.update(id, request);
     }
 
     @PatchMapping("/{id}")
+    @PreAuthorize("hasRole(\'EMPLOYEE\')")
     @Operation(summary = "Inline edit of one Quick Edit grid row (page 22 rules: trimmed text, laxer required columns)")
     public EmployeeDto inlineEdit(@PathVariable Integer id, @Valid @RequestBody EmployeeGridRow row) {
         return service.update(id, row);
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole(\'EMPLOYEE\')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Delete an employee (page 3 DELETE); 409 when rowVersion is stale or the row is referenced")
     public void delete(@PathVariable Integer id, @RequestParam(required = false) String rowVersion) {
@@ -78,6 +84,7 @@ public class EmployeeController {
     }
 
     @PostMapping("/batch")
+    @PreAuthorize("hasRole(\'EMPLOYEE\')")
     @Operation(summary = "Save the Quick Edit grid (page 22): created, updated and deleted rows in one transaction")
     public EmployeeBatchResponse batch(@Valid @RequestBody EmployeeBatchRequest request) {
         return service.batch(request);

@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+// APEX: export/f101/readable/application/shared_components/lists.yaml:1
 @RequestMapping("/api/me")
 @Tag(name = "Me")
 public class MeController {

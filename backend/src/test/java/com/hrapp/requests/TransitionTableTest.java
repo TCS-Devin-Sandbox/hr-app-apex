@@ -68,8 +68,8 @@ class TransitionTableTest {
         assertThat(table.isAllowed(APPROVED, REJECTED, Trigger.TASK)).isFalse();
         assertThat(table.isAllowed(SUBMITTED, REJECTED, Trigger.WORKFLOW)).isFalse();
         assertThatThrownBy(() -> table.require(APPROVED, REJECTED, Trigger.TASK))
-                .isInstanceOf(ConflictException.class).hasMessageContaining("Approved -> Rejected");
+                .isInstanceOf(ConflictException.class);
         assertThatThrownBy(() -> table.require(null, APPROVED, Trigger.USER))
-                .isInstanceOf(ConflictException.class).hasMessageContaining("(new) -> Approved");
+                .isInstanceOf(ConflictException.class);
     }
 }

@@ -1,31 +1,30 @@
 # HR backend (Phase 2)
 
-Spring Boot 3.5 / Java 21 REST API that replaces the Oracle APEX applications f101 / f102.
-It runs against the PostgreSQL schema of Phase 1 (`../ddl/schema.sql`, the only schema
-definition: Hibernate runs with `ddl-auto=validate` and never creates or alters tables).
-Behaviour, roles and quirks follow `../DISCOVERY.md` (section 12, "Target design decisions").
+Spring Boot 3.3 / Java 21 REST API based on the f101 export. Flyway manages the
+schema and Hibernate validates it. See [API contract](../docs/api-contract.md) for
+current routes, access, and error payloads; see [conventions](CONVENTIONS.md) for backend rules.
 
 ## Run
 
 ```bash
-# 1. database (repository root): PostgreSQL 16 with ddl/schema.sql + ddl/seed.sql
-docker compose up -d
-
-# 2. backend
-cd backend
-./mvnw spring-boot:run          # http://localhost:8080
+# From the repository root, set POSTGRES_DB, POSTGRES_USER, and POSTGRES_PASSWORD.
+docker compose up -d --wait
+# Compose has already applied V1's schema. Only baseline a verified Phase 1 schema.
+export SPRING_FLYWAY_BASELINE_ON_MIGRATE=true
+export JWT_SECRET="$(openssl rand -hex 32)"
+export SPRING_PROFILES_ACTIVE=dev
+export DEV_HR_ADMIN_PASSWORD="$(openssl rand -hex 24)"
+export DEV_ALICE_PASSWORD="$(openssl rand -hex 24)"
+export DEV_EMPLOYEE_PASSWORD="$(openssl rand -hex 24)"
+mvn -f backend/pom.xml spring-boot:run
 ```
 
 - Swagger UI: <http://localhost:8080/swagger-ui.html>, OpenAPI JSON: `/v3/api-docs`
-- Development logins (from `ddl/seed.sql`, see `ddl/README.md`):
-  `HR_ADMIN / admin123` (ADMIN), `ALICE / manager123`, `HR_DEV / manager123` (MANAGER),
-  `EMPLOYEE / employee123` (EMPLOYEE)
-
-```bash
-TOKEN=$(curl -s localhost:8080/api/auth/login -H 'Content-Type: application/json' \
-  -d '{"username":"HR_ADMIN","password":"admin123"}' | jq -r .token)
-curl -H "Authorization: Bearer $TOKEN" localhost:8080/api/auth/me
-```
+- The dev profile provisions only accounts with environment-supplied passwords:
+  `HR_ADMIN` (ADMIN), `ALICE` and `HR_DEV` (MANAGER), `EMPLOYEE` (EMPLOYEE).
+  `HR_DEV` uses `DEV_HR_DEV_PASSWORD`. Do not activate the dev profile in production.
+- For an empty database, leave `SPRING_FLYWAY_BASELINE_ON_MIGRATE` unset to apply
+  both V1 and V2. Never baseline an unverified schema.
 
 ### Configuration (environment variables)
 
@@ -33,13 +32,13 @@ curl -H "Authorization: Bearer $TOKEN" localhost:8080/api/auth/me
 |---|---|---|
 | `DB_URL` | `jdbc:postgresql://${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}` | JDBC URL (overrides the three parts) |
 | `POSTGRES_HOST` / `POSTGRES_PORT` / `POSTGRES_DB` | `localhost` / `5432` / `hr` | same names as `docker-compose.yml` |
-| `POSTGRES_USER` / `POSTGRES_PASSWORD` | `hr` / `hr_dev_password` | database login |
-| `JWT_SECRET` | a development-only value | HS256 signing key, at least 32 characters. **Always set it outside local development** |
+| `POSTGRES_USER` / `POSTGRES_PASSWORD` | `hr` / required | database login |
+| `JWT_SECRET` | required | HS256 signing key, at least 32 bytes |
 | `JWT_EXPIRATION_MINUTES` | `480` | token lifetime |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173,http://localhost:3000` | comma-separated frontend origins |
 | `SERVER_PORT` | `8080` | HTTP port |
-| `PURGE_ENABLED` / `PURGE_CRON` | `false` / `0 0 3 * * *` | scheduled replacement of `sql/purge_tasks.sql` (deletes every request, hence off by default) |
-| `HR_SECURITY_SEEDPASSWORDS_<USERNAME>` | unset | optional: sets the password of that `app_users` row at start-up |
+| `PURGE_ENABLED` / `PURGE_CRON` | `false` / `-` | scheduled replacement of `sql/purge_tasks.sql` (deletes every request, hence off by default) |
+| `DEV_<USERNAME>_PASSWORD` | unset | optional; creates or updates a dev-only account |
 | `SQL_LOG_LEVEL` | `warn` | `debug` logs the SQL statements |
 
 No secret is committed; the defaults above are for local development only.
@@ -61,6 +60,9 @@ mvn -f backend/pom.xml verify      # from the repository root
   (the mirror for dependencies belongs in your own `~/.m2/settings.xml`, not in the repository).
 
 ## API conventions
+
+These inherited design notes are historical; use the [API contract](../docs/api-contract.md)
+for the current access rules and HTTP 400 shape.
 
 - JSON under `/api`; dates as ISO-8601 (`2024-03-01`, `2024-03-01T10:15:30`).
 - Authentication: `Authorization: Bearer <JWT>` on every request except `POST /api/auth/login`,

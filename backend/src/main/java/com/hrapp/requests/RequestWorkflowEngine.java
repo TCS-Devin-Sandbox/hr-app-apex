@@ -2,6 +2,7 @@ package com.hrapp.requests;
 
 import com.hrapp.common.error.ConflictException;
 import com.hrapp.common.paging.Specs;
+import com.hrapp.common.security.AuthenticatedUser;
 import com.hrapp.common.util.DbClock;
 import com.hrapp.domain.RequestStatus;
 import com.hrapp.domain.entity.Employee;
@@ -53,13 +54,13 @@ public class RequestWorkflowEngine {
     private final TaskHistoryRepository taskHistory;
     private final RequestRepository requests;
     private final EmployeeRepository employees;
-    private final RequestStateMachine stateMachine;
+    private final WorkflowService stateMachine;
     private final DbClock clock;
 
     public RequestWorkflowEngine(WorkflowInstanceRepository instances, WorkflowActivityRepository activities,
             WorkflowVariableRepository variables, WorkflowAuditRepository audits, TaskRepository tasks,
             TaskParameterRepository taskParameters, TaskHistoryRepository taskHistory, RequestRepository requests,
-            EmployeeRepository employees, RequestStateMachine stateMachine, DbClock clock) {
+            EmployeeRepository employees, WorkflowService stateMachine, DbClock clock) {
         this.instances = instances;
         this.activities = activities;
         this.variables = variables;
@@ -79,7 +80,8 @@ public class RequestWorkflowEngine {
      * session user, not the employee of the request (quirk 15).
      */
     @Transactional
-    public WorkflowInstance start(Request request, RequestStatus from, String initiator) {
+    public WorkflowInstance start(Request request, RequestStatus from, AuthenticatedUser user) {
+        String initiator = user.username();
         Employee employee = employees.findById(request.getEmployeeId()).orElseThrow(
                 () -> new ConflictException("Employee " + request.getEmployeeId() + " of the request does not exist"));
         String subject = WorkflowRules.subject(request.getRequestId(), request.getReason(), employee.getFirstName(),
@@ -98,13 +100,15 @@ public class RequestWorkflowEngine {
         audit(workflow, null, "CREATE", "Workflow \"" + subject + "\" started", initiator);
 
         complete(workflow, Activity.START, now, initiator, null);
-        stateMachine.move(request, from, RequestStatus.SUBMITTED, Trigger.WORKFLOW);
+        stateMachine.move(request, from, RequestStatus.SUBMITTED, Trigger.WORKFLOW,
+                initiator, user.role(), null, null);
         complete(workflow, Activity.REQUEST_SUBMITTED, now, initiator, statusNote(from, RequestStatus.SUBMITTED));
 
         boolean review = WorkflowRules.moreThanOneDay(request.getStartDate(), request.getEndDate());
         complete(workflow, Activity.MORE_THAN_ONE_DAY, now, initiator, "result " + (review ? "TRUE" : "FALSE"));
         if (review) {
-            stateMachine.move(request, RequestStatus.SUBMITTED, RequestStatus.UNDER_REVIEW, Trigger.WORKFLOW);
+            stateMachine.move(request, RequestStatus.SUBMITTED, RequestStatus.UNDER_REVIEW, Trigger.WORKFLOW,
+                    initiator, null, null, null);
             complete(workflow, Activity.REQUEST_UNDER_REVIEW, now, initiator,
                     statusNote(RequestStatus.SUBMITTED, RequestStatus.UNDER_REVIEW));
             WorkflowActivity waiting = activity(workflow, Activity.MANUAL_APPROVAL, ACTIVITY_WAITING, now, null);
@@ -112,7 +116,8 @@ public class RequestWorkflowEngine {
                     "Activity \"" + Activity.MANUAL_APPROVAL.displayName() + "\" is waiting for the task", initiator);
             createTask(workflow, waiting, request, employee, subject, initiator);
         } else {
-            stateMachine.move(request, RequestStatus.SUBMITTED, RequestStatus.APPROVED, Trigger.WORKFLOW);
+            stateMachine.move(request, RequestStatus.SUBMITTED, RequestStatus.APPROVED, Trigger.WORKFLOW,
+                    initiator, null, null, null);
             complete(workflow, Activity.REQUEST_APPROVED, now, initiator,
                     statusNote(RequestStatus.SUBMITTED, RequestStatus.APPROVED));
             finish(workflow, now, initiator);
@@ -126,7 +131,8 @@ public class RequestWorkflowEngine {
      * UPDATE simply hits no row (W10).
      */
     @Transactional
-    public void taskCompleted(Task task, String outcome, String user) {
+    public void taskCompleted(Task task, String outcome, AuthenticatedUser actor, String comment) {
+        String user = actor.username();
         if (task.getWorkflowId() == null) {
             return;
         }
@@ -157,8 +163,8 @@ public class RequestWorkflowEngine {
                 : requests.findById(workflow.getRequestId());
         String note;
         if (request.isPresent()) {
-            RequestStatus from = RequestStateMachine.statusOf(request.get());
-            stateMachine.move(request.get(), from, target, Trigger.TASK);
+            RequestStatus from = WorkflowService.statusOf(request.get());
+            stateMachine.move(request.get(), from, target, Trigger.TASK, user, actor.role(), outcome, comment);
             note = statusNote(from, target);
         } else {
             note = "request " + workflow.getRequestId() + " no longer exists, no status written";

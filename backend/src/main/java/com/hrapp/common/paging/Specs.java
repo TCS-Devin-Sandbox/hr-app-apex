@@ -57,9 +57,7 @@ public final class Specs {
             Predicate[] any = new Predicate[paths.length];
             for (int i = 0; i < paths.length; i++) {
                 Path<Object> p = path(root, paths[i]);
-                Expression<String> expr = String.class.equals(p.getJavaType())
-                        ? p.as(String.class)
-                        : ((org.hibernate.query.criteria.JpaExpression<Object>) p).cast(String.class);
+                Expression<String> expr = p.as(String.class);
                 any[i] = cb.like(cb.lower(expr), pattern, '\\');
             }
             return cb.or(any);

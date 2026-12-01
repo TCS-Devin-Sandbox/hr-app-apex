@@ -27,7 +27,7 @@ public final class WorkflowDtos {
         static WorkflowDto from(WorkflowInstance w) {
             return new WorkflowDto(w.getWorkflowId(), w.getWorkflowDefName(), w.getWorkflowVersion(), w.getTitle(),
                     w.getInitiator(), w.getState(), TaskDtos.initcap(w.getState()), w.getRequestId(), w.getCreatedOn(),
-                    w.getLastUpdatedOn(), WorkflowService.allowed(w.getState()));
+                    w.getLastUpdatedOn(), WorkflowConsoleService.allowed(w.getState()));
         }
     }
 

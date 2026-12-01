@@ -12,6 +12,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -27,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 
 @RestController
+// APEX: export/f101/readable/application/pages/p00011.yaml:3 and p00014.yaml:3
 @RequestMapping("/api/locations")
 @Tag(name = "Locations")
 public class LocationController {
@@ -52,6 +54,7 @@ public class LocationController {
     }
 
     @PostMapping
+    @PreAuthorize("hasRole(\'EMPLOYEE\')")
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Create a location (page 14 CREATE); the id is generated")
     public LocationDto create(@Valid @RequestBody LocationRequest request) {
@@ -65,12 +68,14 @@ public class LocationController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasRole(\'EMPLOYEE\')")
     @Operation(summary = "Update a location (page 14 SAVE); 409 when rowVersion is stale")
     public LocationDto update(@PathVariable Integer id, @Valid @RequestBody LocationRequest request) {
         return service.update(id, request);
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole(\'EMPLOYEE\')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Delete a location (page 14 DELETE); 409 when rowVersion is stale or the row is referenced")
     public void delete(@PathVariable Integer id, @RequestParam(required = false) String rowVersion) {

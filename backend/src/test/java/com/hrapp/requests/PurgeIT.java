@@ -6,15 +6,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.hrapp.support.AbstractIntegrationTest;
-import com.hrapp.support.TestDatabase;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -24,7 +19,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 class PurgeIT extends AbstractIntegrationTest {
 
     private static final List<String> KEPT = List.of("employees", "departments", "jobs", "job_history", "locations",
-            "countries", "regions", "app_users", "request_status_transitions");
+            "countries", "regions", "app_users", "request_transitions");
 
     @Autowired
     private PurgeService purgeService;
@@ -44,7 +39,7 @@ class PurgeIT extends AbstractIntegrationTest {
     @Test
     void scheduleIsConfigurableAndTheJobIsOffByDefault() throws Exception {
         assertThat(properties.enabled()).isFalse();
-        assertThat(properties.cron()).isEqualTo("0 0 3 * * *");
+        assertThat(properties.cron()).isEqualTo("-");
         assertThat(PurgeJob.class.getMethod("run").getAnnotation(Scheduled.class).cron()).isEqualTo("${hr.purge.cron}");
         assertThat(purgeJob.run()).isEmpty();
         assertThat(counts(PurgeService.TABLES)).containsEntry("requests", 6).containsEntry("tasks", 4)
@@ -52,16 +47,24 @@ class PurgeIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void enabledJobDeletesAllRequestsWorkflowAndTaskRowsAndNothingElse() {
+    void enabledJobDeletesAllRequestsAndOnlyDevelopmentInstancesOf101() {
+        jdbc.update("update workflow_instances set is_development = true where workflow_id in (2, 3)");
+        jdbc.update("update workflow_instances set application_id = 102 where workflow_id = 3");
         Map<String, Integer> keptBefore = counts(KEPT);
         Map<String, Integer> before = counts(PurgeService.TABLES);
         assertThat(before.values()).allMatch(n -> n > 0);
 
         Map<String, Integer> deleted = new PurgeJob(purgeService, new PurgeProperties(true, properties.cron())).run();
 
-        assertThat(deleted).isEqualTo(before);
+        assertThat(deleted).containsEntry("requests", 6).containsEntry("workflow_instances", 1)
+                .containsEntry("tasks", 1);
         assertThat(new ArrayList<>(deleted.keySet())).isEqualTo(PurgeService.TABLES);
-        assertThat(counts(PurgeService.TABLES).values()).allMatch(n -> n == 0);
+        assertThat(counts(PurgeService.TABLES)).containsEntry("requests", 0).containsEntry("workflow_instances", 4)
+                .containsEntry("tasks", 3);
+        assertThat(jdbc.queryForList("select workflow_id from workflow_instances order by workflow_id", Long.class))
+                .containsExactly(1L, 3L, 4L, 5L);
+        assertThat(jdbc.queryForList("select workflow_id from tasks order by workflow_id", Long.class))
+                .containsExactly(3L, 4L, 5L);
         assertThat(counts(KEPT)).isEqualTo(keptBefore);
         // a second run finds nothing
         assertThat(purgeService.purge().values()).allMatch(n -> n == 0);
@@ -76,22 +79,14 @@ class PurgeIT extends AbstractIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.requestId").value(7))
                 .andExpect(jsonPath("$.status").value("Under Review"));
-        assertThat(jdbc.queryForObject("select count(*) from tasks", Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from tasks where request_id = 7", Integer.class)).isEqualTo(1);
     }
 
     @Test
-    void javaPurgeRunsTheStatementsOfTheDdlScriptAndGivesTheSameResult() throws Exception {
-        Path script = Path.of(System.getProperty("hr.ddl.dir", "../ddl")).resolve("purge_tasks.sql");
-        List<String> scriptTables = new ArrayList<>();
-        Matcher matcher = Pattern.compile("(?im)^\\s*DELETE\\s+FROM\\s+(\\w+)\\s*;").matcher(Files.readString(script));
-        while (matcher.find()) {
-            scriptTables.add(matcher.group(1).toLowerCase());
-        }
-        assertThat(scriptTables).isEqualTo(PurgeService.TABLES);
-
-        Map<String, Integer> keptBefore = counts(KEPT);
-        TestDatabase.runScript("purge_tasks.sql");
-        assertThat(counts(PurgeService.TABLES).values()).allMatch(n -> n == 0);
-        assertThat(counts(KEPT)).isEqualTo(keptBefore);
+    void leavesActiveInstancesAndTheirTaskRecordsWhenNoDevelopmentRowsExist() {
+        Map<String, Integer> before = counts(PurgeService.TABLES);
+        assertThat(purgeService.purge()).containsEntry("requests", 6).containsEntry("workflow_instances", 0);
+        before.put("requests", 0);
+        assertThat(counts(PurgeService.TABLES)).isEqualTo(before);
     }
 }

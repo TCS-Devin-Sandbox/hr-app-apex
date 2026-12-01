@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+// APEX: export/f101/readable/application/pages/p09999.yaml:3
 @RequestMapping("/api/auth")
 @Tag(name = "Auth")
 public class AuthController {

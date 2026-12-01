@@ -34,6 +34,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /** Roles per DISCOVERY 5.3 / 12.4: list for all (EMPLOYEE gets no rows), the rest MANAGER, administrative operations ADMIN. */
 @RestController
+// APEX: export/f101/readable/application/pages/p00007.yaml:3 and p00021.yaml:3
 @RequestMapping("/api/tasks")
 @Tag(name = "Tasks", description = "Approval tasks: pages 21 and 7")
 public class TaskController {

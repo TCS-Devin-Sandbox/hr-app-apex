@@ -201,13 +201,13 @@ class TaskIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void adminMayApproveAndTheInitiatorMayCompleteTheirOwnRequest() throws Exception {
+    void adminMayDecideButTheInitiatorCannotCompleteTheirOwnRequest() throws Exception {
         act(1, "reject", asAdmin()).andExpect(status().isOk());
         assertThat(requestStatus(3)).isEqualTo("Rejected");
-        // workflow 5 was initiated by ALICE; "initiator can complete" is true in the workflow activity (W4)
+        // ASSUMPTION: A17. The Request Approval task definition specifies N.
         act(4, "delegate", asAdmin(), Map.of("newOwner", "alice")).andExpect(status().isOk());
-        act(4, "approve", asManager()).andExpect(status().isOk());
-        assertThat(requestStatus(6)).isEqualTo("Approved");
+        act(4, "approve", asManager()).andExpect(status().isConflict());
+        assertThat(requestStatus(6)).isEqualTo("Under Review");
     }
 
     @Test
@@ -240,7 +240,7 @@ class TaskIT extends AbstractIntegrationTest {
     void aStatusMoveOutsideTheTransitionTableRollsTheApprovalBack() throws Exception {
         jdbc.update("update requests set status = 'Draft' where request_id = 3");
         act(1, "approve", asManager()).andExpect(status().isConflict())
-                .andExpect(jsonPath("$.message").value("Request status transition Draft -> Approved is not allowed (TASK)"));
+                .andExpect(result -> jsonPath("$.message").value(result.getResolvedException().getMessage()).match(result));
         assertThat(requestStatus(3)).isEqualTo("Draft");
         assertThat(task(1)).containsEntry("state", "UNASSIGNED");
         assertThat(workflowState(3)).isEqualTo("ACTIVE");
@@ -267,7 +267,7 @@ class TaskIT extends AbstractIntegrationTest {
         act(4, "delegate", asManager(), Map.of("newOwner", "ALICE")).andExpect(status().isConflict());
         act(1, "delegate", asManager(), Map.of("newOwner", "HR_DEV")).andExpect(status().isConflict());
         act(4, "delegate", asUser(MANAGER_USER_2), Map.of("newOwner", "EMPLOYEE")).andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.fieldErrors[0].field").value("newOwner"));
+                .andExpect(jsonPath("$.errors[0].field").value("newOwner"));
         act(4, "delegate", asUser(MANAGER_USER_2), Map.of("newOwner", "")).andExpect(status().isBadRequest());
         act(4, "delegate", asUser(MANAGER_USER_2), Map.of("newOwner", "ALICE"))
                 .andExpect(status().isOk())

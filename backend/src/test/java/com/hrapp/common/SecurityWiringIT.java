@@ -48,7 +48,7 @@ class SecurityWiringIT extends AbstractIntegrationTest {
 
     @Test
     void tokenSignedWithAnotherKeyIs401() throws Exception {
-        JwtService other = new JwtService(new JwtProperties("another-secret-another-secret-another-secret", 60, "hr-backend"));
+        JwtService other = new JwtService(new JwtProperties("another-secret-another-secret-another-secret", 60, "hr-backend"), java.time.Clock.systemUTC());
         String forged = other.issue(new AuthenticatedUser(1L, "HR_ADMIN", Role.ADMIN));
         mockMvc.perform(get("/api/_probe/admin").with(bearer(forged))).andExpect(status().isUnauthorized());
     }
@@ -89,13 +89,9 @@ class SecurityWiringIT extends AbstractIntegrationTest {
         mockMvc.perform(post("/api/_probe/validate").with(asEmployee())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"too long\"}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value(400))
-                .andExpect(jsonPath("$.error").value("Bad Request"))
-                .andExpect(jsonPath("$.message").value("Validation failed"))
-                .andExpect(jsonPath("$.timestamp").exists())
-                .andExpect(jsonPath("$.fieldErrors", hasSize(1)))
-                .andExpect(jsonPath("$.fieldErrors[0].field").value("name"))
-                .andExpect(jsonPath("$.fieldErrors[0].message").isNotEmpty());
+                .andExpect(jsonPath("$.errors", hasSize(1)))
+                .andExpect(jsonPath("$.errors[0].field").value("name"))
+                .andExpect(jsonPath("$.errors[0].message").isNotEmpty());
     }
 
     @Test
@@ -103,7 +99,7 @@ class SecurityWiringIT extends AbstractIntegrationTest {
         mockMvc.perform(post("/api/_probe/validate").with(asEmployee())
                         .contentType(MediaType.APPLICATION_JSON).content("{nope"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("Malformed JSON request"));
+                .andExpect(jsonPath("$.errors[0].message").value("Malformed JSON request"));
     }
 
     @Test
@@ -139,10 +135,10 @@ class SecurityWiringIT extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.sort").value("name: DESC"));
         mockMvc.perform(get("/api/_probe/page?sort=salary").with(asEmployee()))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.fieldErrors[0].field").value("sort"));
+                .andExpect(jsonPath("$.errors[0].field").value("sort"));
         mockMvc.perform(get("/api/_probe/page?size=0").with(asEmployee()))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.fieldErrors[0].field").value("size"));
+                .andExpect(jsonPath("$.errors[0].field").value("size"));
         mockMvc.perform(get("/api/_probe/page?page=abc").with(asEmployee()))
                 .andExpect(status().isBadRequest());
     }

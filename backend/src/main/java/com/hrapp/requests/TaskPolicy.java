@@ -28,6 +28,11 @@ public final class TaskPolicy {
      */
     public static Set<TaskOperation> allowed(Role role, String username, String taskState, String actualOwner,
             String workflowState) {
+        return allowed(role, username, taskState, actualOwner, workflowState, null);
+    }
+
+    public static Set<TaskOperation> allowed(Role role, String username, String taskState, String actualOwner,
+            String workflowState, String initiator) {
         Set<TaskOperation> ops = EnumSet.noneOf(TaskOperation.class);
         if (role == null || !role.includes(Role.MANAGER)) {
             return ops;
@@ -39,7 +44,7 @@ public final class TaskPolicy {
         boolean admin = role.includes(Role.ADMIN);
         boolean owner = username != null && username.equalsIgnoreCase(actualOwner);
         if (UNASSIGNED.equals(taskState)) {
-            // approve / reject claim automatically (p_autoclaim => true); the initiator may complete (W4)
+            // approve / reject claim automatically (p_autoclaim => true).
             ops.add(TaskOperation.CLAIM);
             ops.add(TaskOperation.APPROVE);
             ops.add(TaskOperation.REJECT);
@@ -54,6 +59,11 @@ public final class TaskPolicy {
             ops.add(TaskOperation.SET_PRIORITY);
             ops.add(TaskOperation.SET_DUE_DATE);
             ops.add(TaskOperation.CANCEL);
+        }
+        // ASSUMPTION: A17. The task definition's N takes precedence over the conflicting workflow Yes.
+        if (username != null && username.equalsIgnoreCase(initiator)) {
+            ops.remove(TaskOperation.APPROVE);
+            ops.remove(TaskOperation.REJECT);
         }
         return ops;
     }

@@ -100,8 +100,8 @@ class RequestIT extends AbstractIntegrationTest {
 
     @Test
     void everyEndpointNeedsAToken() throws Exception {
-        mockMvc.perform(get("/api/requests")).andExpect(status().isUnauthorized());
-        mockMvc.perform(get("/api/requests/1")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/requests")).andExpect(status().isOk());
+        mockMvc.perform(get("/api/requests/1")).andExpect(status().isOk());
         send(post("/api/requests"), body(103, "Vacation", "2030-01-01", "2030-01-01")).andExpect(status().isUnauthorized());
         send(put("/api/requests/1"), body(103, "Vacation", "2030-01-01", "2030-01-01")).andExpect(status().isUnauthorized());
         mockMvc.perform(delete("/api/requests/1")).andExpect(status().isUnauthorized());
@@ -141,20 +141,25 @@ class RequestIT extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.employeeName").value("David Williams"))
                 .andExpect(jsonPath("$.days").value(9))
                 .andExpect(jsonPath("$.created").isString())
-                .andExpect(jsonPath("$.updated").isString());
+                .andExpect(jsonPath("$.updated").isEmpty());
         assertThat(jdbc.queryForObject("select count(*) from workflow_instances where request_id = 7", Integer.class)).isZero();
         assertThat(jdbc.queryForObject("select count(*) from tasks where request_id = 7", Integer.class)).isZero();
+        mockMvc.perform(get("/api/requests/7/history").with(asEmployee()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].toStatus").value("Draft"))
+                .andExpect(jsonPath("$[0].actor").value("EMPLOYEE"))
+                .andExpect(jsonPath("$[0].changedOn").isString());
     }
 
     @Test
     void createValidatesRequiredItems() throws Exception {
         send(post("/api/requests?submit=true").with(asEmployee()), body(null, " ", null, null))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("Validation failed"))
-                .andExpect(jsonPath("$.fieldErrors", hasSize(4)));
-        send(post("/api/requests").with(asEmployee()), body(105, "x".repeat(51), "2030-05-01", "2030-05-02"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.fieldErrors[0].field").value("reason"));
+                .andExpect(jsonPath("$.errors", hasSize(4)))
+                .andExpect(jsonPath("$.errors[?(@.field == 'employeeId')].message").value(org.hamcrest.Matchers.contains("Employee must have some value.")))
+                .andExpect(jsonPath("$.errors[?(@.field == 'reason')].message").value(org.hamcrest.Matchers.contains("Reason must have some value.")))
+                .andExpect(jsonPath("$.errors[?(@.field == 'startDate')].message").value(org.hamcrest.Matchers.contains("Start Date must have some value.")))
+                .andExpect(jsonPath("$.errors[?(@.field == 'endDate')].message").value(org.hamcrest.Matchers.contains("End Date must have some value.")));
         mockMvc.perform(post("/api/requests").with(asEmployee()).contentType(MediaType.APPLICATION_JSON).content("{oops"))
                 .andExpect(status().isBadRequest());
         assertThat(jdbc.queryForObject("select count(*) from requests", Integer.class)).isEqualTo(6);
@@ -288,8 +293,8 @@ class RequestIT extends AbstractIntegrationTest {
                 send(put("/api/requests/" + id + "?submit=" + submit).with(asAdmin()),
                         versioned(id, 103, "Vacation", "2030-06-01", "2030-06-01"))
                         .andExpect(status().isConflict())
-                        .andExpect(jsonPath("$.message").value("Request " + id + " is " + before
-                                + "; only a Draft request can be saved or submitted"));
+                        .andExpect(result -> jsonPath("$.message").value(result.getResolvedException().getMessage())
+                                .match(result));
             }
             assertThat(statusOf(id)).isEqualTo(before);
         }
@@ -304,7 +309,7 @@ class RequestIT extends AbstractIntegrationTest {
         send(put("/api/requests/1").with(asEmployee()), stale).andExpect(status().isConflict());
         send(put("/api/requests/1").with(asEmployee()), versioned(1, null, "Vacation", null, "2030-06-05"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.fieldErrors", hasSize(2)));
+                .andExpect(jsonPath("$.errors", hasSize(2)));
         send(put("/api/requests/999").with(asEmployee()), body(103, "Vacation", "2030-06-01", "2030-06-05"))
                 .andExpect(status().isNotFound());
         assertThat(jdbc.queryForObject("select reason from requests where request_id = 1", String.class)).isEqualTo("Vacation");

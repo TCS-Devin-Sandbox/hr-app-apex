@@ -43,6 +43,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ApiException.class)
     ResponseEntity<Object> handleApi(ApiException ex, HttpServletRequest request) {
         List<ApiError.FieldError> fields = ex instanceof BadRequestException bad ? bad.getFieldErrors() : List.of();
+        // ASSUMPTION: A20 (owner decision: pass-through like #SQLERRM_TEXT#)
         return build(ex.getStatus(), ex.getMessage(), request.getRequestURI(), fields);
     }
 
@@ -70,7 +71,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     /** Foreign-key, unique and check violations: the legacy forms show the ORA error (D11, D12). */
     @ExceptionHandler(DataIntegrityViolationException.class)
     ResponseEntity<Object> handleDataIntegrity(DataIntegrityViolationException ex, HttpServletRequest request) {
-        return build(HttpStatus.CONFLICT, "Database constraint violated: " + ex.getMostSpecificCause().getMessage(),
+        // ASSUMPTION: A20 (owner decision: pass-through like #SQLERRM_TEXT#)
+        return build(HttpStatus.CONFLICT, ex.getMostSpecificCause().getMessage(),
                 request.getRequestURI(), List.of());
     }
 
@@ -106,7 +108,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     protected ResponseEntity<Object> handleHandlerMethodValidationException(HandlerMethodValidationException ex,
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         List<ApiError.FieldError> fields = new ArrayList<>();
-        ex.getParameterValidationResults().forEach(result -> result.getResolvableErrors().forEach(error -> {
+        ex.getAllValidationResults().forEach(result -> result.getResolvableErrors().forEach(error -> {
             String field = error instanceof org.springframework.validation.FieldError fe
                     ? fe.getField() : result.getMethodParameter().getParameterName();
             fields.add(new ApiError.FieldError(field, error.getDefaultMessage()));
@@ -149,6 +151,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static ResponseEntity<Object> build(HttpStatusCode status, String message, String path,
             List<ApiError.FieldError> fields) {
+        if (status.isSameCodeAs(HttpStatus.BAD_REQUEST)) {
+            return ResponseEntity.badRequest().body(java.util.Map.of("errors", fields.isEmpty()
+                    ? List.of(new ApiError.FieldError(null, message)) : fields));
+        }
         HttpStatus resolved = HttpStatus.resolve(status.value());
         String error = resolved != null ? resolved.getReasonPhrase() : "Error";
         return ResponseEntity.status(status)

@@ -1,5 +1,7 @@
 package com.hrapp.hr.department;
 
+import static com.hrapp.common.error.ApexMessages.REQUIRED_SUFFIX;
+
 import com.hrapp.common.util.RowVersion;
 import com.hrapp.domain.entity.Department;
 import com.hrapp.hr.support.HrText;
@@ -18,9 +20,10 @@ public final class DepartmentDtos {
     private DepartmentDtos() {
     }
 
-    /** Body of the Department Form: no trimming, an empty string is NULL (Oracle). */
+    /** APEX: f101 P13 Department Form, export/f101/readable/application/pages/p00013.yaml:184–223. */
     public record DepartmentRequest(
-            @NotNull @Size(max = 30) String departmentName,
+            // ASSUMPTION: A21 (APEX built-in APEX.PAGE_ITEM_IS_REQUIRED default; not in export)
+            @NotNull(message = "Department Name" + REQUIRED_SUFFIX) @Size(max = 30) String departmentName,
             Integer managerId,
             Integer locationId,
             @Schema(description = "Row checksum from the last read; required on PUT, ignored on POST") String rowVersion) {

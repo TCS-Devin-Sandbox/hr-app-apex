@@ -7,8 +7,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.type.SqlTypes;
 
 /** Table {@code countries}. Standard HR, read-only in the application. */
 @Entity
@@ -16,7 +14,6 @@ import org.hibernate.type.SqlTypes;
 public class Country {
 
     @Id
-    @JdbcTypeCode(SqlTypes.CHAR)
     @Column(name = "country_id", length = 2)
     private String countryId;
 

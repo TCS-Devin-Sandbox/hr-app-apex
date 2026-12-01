@@ -8,16 +8,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Port of {@code sql/purge_tasks.sql} with the statements of {@code ddl/purge_tasks.sql}, in the
- * same order and in one transaction: step 1 replaces
- * {@code apex_workflow.remove_development_instances(101)} by deleting all task and workflow rows
- * (the target has one workflow version, ddl P1-6), step 2 is {@code delete from requests}
- * (every row, whatever its status; quirk 14). Identity sequences are not reset.
+ * APEX: f101 workflow reset, sql/purge_tasks.sql:1–9. Engine rows are scoped to development
+ * instances of application 101; requests are deleted independently and unconditionally.
  */
 @Service
 public class PurgeService {
 
-    /** Tables in delete order; an integration test compares this list with ddl/purge_tasks.sql. */
+    // ASSUMPTION: A13. These target tables replace APEX runtime storage.
     public static final List<String> TABLES = List.of("task_history", "task_comments", "task_parameters", "tasks",
             "workflow_audit", "workflow_variables", "workflow_activities", "workflow_instances", "requests");
 
@@ -31,9 +28,16 @@ public class PurgeService {
     @Transactional
     public Map<String, Integer> purge() {
         Map<String, Integer> deleted = new LinkedHashMap<>();
-        for (String table : TABLES) {
-            deleted.put(table, jdbc.update("DELETE FROM " + table));
+        String developmentInstances = "select workflow_id from workflow_instances where application_id = ? and is_development";
+        for (String table : List.of("task_history", "task_comments", "task_parameters")) {
+            deleted.put(table, jdbc.update("delete from " + table + " where task_id in "
+                    + "(select task_id from tasks where workflow_id in (" + developmentInstances + "))", 101));
         }
+        for (String table : List.of("tasks", "workflow_audit", "workflow_variables", "workflow_activities")) {
+            deleted.put(table, jdbc.update("delete from " + table + " where workflow_id in (" + developmentInstances + ")", 101));
+        }
+        deleted.put("workflow_instances", jdbc.update("delete from workflow_instances where application_id = ? and is_development", 101));
+        deleted.put("requests", jdbc.update("delete from requests"));
         return deleted;
     }
 }

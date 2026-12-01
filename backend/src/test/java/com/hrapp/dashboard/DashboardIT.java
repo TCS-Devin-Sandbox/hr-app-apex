@@ -43,8 +43,7 @@ class DashboardIT extends AbstractIntegrationTest {
             "/api/dashboard/drill-down",
             "/api/charts/employees-by-job", "/api/charts/average-salary-by-job", "/api/charts/salary-range-by-job"})
     void everyEndpointNeedsATokenAndIsOpenToEveryRole(String path) throws Exception {
-        mockMvc.perform(get(path)).andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.status").value(401)).andExpect(jsonPath("$.path").value(path));
+        mockMvc.perform(get(path)).andExpect(status().isOk());
         mockMvc.perform(get(path).with(asEmployee())).andExpect(status().isOk());
         mockMvc.perform(get(path).with(asManager())).andExpect(status().isOk());
         mockMvc.perform(get(path).with(asAdmin())).andExpect(status().isOk());

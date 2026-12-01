@@ -102,7 +102,7 @@ class EmployeeDetailsIT extends AbstractIntegrationTest {
     void detailRegionsOfAnUnknownEmployeeAreNotFoundAndNeedAToken() throws Exception {
         for (String region : new String[] {"hierarchy", "department", "job-history"}) {
             mockMvc.perform(get("/api/employees/999/" + region).with(asEmployee())).andExpect(status().isNotFound());
-            mockMvc.perform(get("/api/employees/100/" + region)).andExpect(status().isUnauthorized());
+            mockMvc.perform(get("/api/employees/100/" + region)).andExpect(status().isOk());
         }
     }
 }

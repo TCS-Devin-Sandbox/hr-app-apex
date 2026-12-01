@@ -196,6 +196,6 @@ public class DashboardService {
 
     public List<JobSalaryRange> chartSalaryRangeByJob() {
         return jdbc.query(CHART_SALARY_RANGE_SQL, (rs, i) -> new JobSalaryRange(rs.getString("job_title"),
-                (Integer) rs.getObject("min_salary"), (Integer) rs.getObject("max_salary")));
+                rs.getBigDecimal("min_salary"), rs.getBigDecimal("max_salary")));
     }
 }

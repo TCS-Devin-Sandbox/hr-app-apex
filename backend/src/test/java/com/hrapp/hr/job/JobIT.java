@@ -28,9 +28,9 @@ class JobIT extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.content[0].jobId").value("IT_PROG"))
                 .andExpect(jsonPath("$.content[0].currentEmployees").value(5))
                 .andExpect(jsonPath("$.content[0].pastEmployees").value(1))
-                .andExpect(jsonPath("$.content[0].minSalary").value(4200.0))
+                .andExpect(jsonPath("$.content[0].minSalary").value(4000.0))
                 .andExpect(jsonPath("$.content[0].avgSalary").value(5760.0))
-                .andExpect(jsonPath("$.content[0].maxSalary").value(9000.0));
+                .andExpect(jsonPath("$.content[0].maxSalary").value(10000.0));
         mockMvc.perform(get("/api/jobs?sort=currentEmployees,desc&size=1").with(asEmployee()))
                 .andExpect(jsonPath("$.content[0].jobId").value("SA_REP"))
                 .andExpect(jsonPath("$.content[0].currentEmployees").value(30));
@@ -81,8 +81,8 @@ class JobIT extends AbstractIntegrationTest {
         mockMvc.perform(get("/api/jobs/NOPE/past-employees").with(asEmployee())).andExpect(status().isNotFound());
         mockMvc.perform(post("/api/jobs").with(asAdmin()).contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isMethodNotAllowed());
-        mockMvc.perform(get("/api/jobs")).andExpect(status().isUnauthorized());
-        mockMvc.perform(get("/api/jobs/IT_PROG/current-employees")).andExpect(status().isUnauthorized());
-        mockMvc.perform(get("/api/jobs/IT_PROG/past-employees")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/jobs")).andExpect(status().isOk());
+        mockMvc.perform(get("/api/jobs/IT_PROG/current-employees")).andExpect(status().isOk());
+        mockMvc.perform(get("/api/jobs/IT_PROG/past-employees")).andExpect(status().isOk());
     }
 }

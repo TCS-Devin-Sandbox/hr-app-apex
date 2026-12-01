@@ -1,29 +1,28 @@
 package com.hrapp.common.util;
 
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
- * Current time of the database session, the replacement of Oracle SYSDATE (ddl P1-10). Use it
- * for every "now" written to a timestamp column so that values agree with the column defaults.
+ * APEX: f101 SYSDATE in Home charts, export/f101/readable/application/pages/p00001.yaml:270,845.
  */
 @Component
 public class DbClock {
 
-    private final JdbcTemplate jdbc;
+    private final Clock clock;
 
-    public DbClock(JdbcTemplate jdbc) {
-        this.jdbc = jdbc;
+    public DbClock(Clock clock) {
+        this.clock = clock;
     }
 
     public LocalDateTime now() {
-        return jdbc.queryForObject("select localtimestamp", LocalDateTime.class);
+        return LocalDateTime.now(clock);
     }
 
     public LocalDate today() {
-        return jdbc.queryForObject("select current_date", LocalDate.class);
+        return LocalDate.now(clock);
     }
 }

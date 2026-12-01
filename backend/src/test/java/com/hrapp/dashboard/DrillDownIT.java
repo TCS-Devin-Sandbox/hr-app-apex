@@ -18,7 +18,7 @@ class DrillDownIT extends AbstractIntegrationTest {
 
     @Test
     void withoutTokenIs401() throws Exception {
-        mockMvc.perform(get(URL + "?departmentId=60")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get(URL + "?departmentId=60")).andExpect(status().isOk());
     }
 
     @Test
@@ -98,10 +98,10 @@ class DrillDownIT extends AbstractIntegrationTest {
     void badParametersAre400() throws Exception {
         mockMvc.perform(get(URL + "?departmentId=abc").with(asEmployee()))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.fieldErrors[0].field").value("departmentId"));
+                .andExpect(jsonPath("$.errors[0].field").value("departmentId"));
         mockMvc.perform(get(URL + "?sort=salary").with(asEmployee()))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.fieldErrors[0].field").value("sort"));
+                .andExpect(jsonPath("$.errors[0].field").value("sort"));
         mockMvc.perform(get(URL + "?size=0").with(asEmployee())).andExpect(status().isBadRequest());
         mockMvc.perform(get(URL + "?page=-1").with(asEmployee())).andExpect(status().isBadRequest());
     }

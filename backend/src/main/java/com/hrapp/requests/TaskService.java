@@ -105,7 +105,7 @@ public class TaskService {
                         .filter(Objects::nonNull).collect(Collectors.toSet())).stream()
                 .collect(Collectors.toMap(WorkflowInstance::getWorkflowId, WorkflowInstance::getState));
         return PageResponse.of(page, t -> TaskDto.from(t, TaskPolicy.allowed(user.role(), user.username(),
-                t.getState(), t.getActualOwner(), workflowStates.get(t.getWorkflowId()))));
+                t.getState(), t.getActualOwner(), workflowStates.get(t.getWorkflowId()), t.getInitiator())));
     }
 
     @Transactional(readOnly = true)
@@ -236,7 +236,7 @@ public class TaskService {
         task.setOutcome(outcome);
         task = tasks.saveAndFlush(task);
         event(task, operation.name(), "Task " + outcome.toLowerCase() + " by " + user.username(), user);
-        workflow.taskCompleted(task, outcome, user.username());
+        workflow.taskCompleted(task, outcome, user, null);
         return result(message, task, user);
     }
 
@@ -265,7 +265,8 @@ public class TaskService {
     private Set<TaskOperation> allowed(Task task, AuthenticatedUser user) {
         String workflowState = task.getWorkflowId() == null ? null
                 : instances.findById(task.getWorkflowId()).map(WorkflowInstance::getState).orElse(null);
-        return TaskPolicy.allowed(user.role(), user.username(), task.getState(), task.getActualOwner(), workflowState);
+        return TaskPolicy.allowed(user.role(), user.username(), task.getState(), task.getActualOwner(), workflowState,
+                task.getInitiator());
     }
 
     private void event(Task task, String type, String message, AuthenticatedUser user) {

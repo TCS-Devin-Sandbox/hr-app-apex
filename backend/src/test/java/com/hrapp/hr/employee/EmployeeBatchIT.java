@@ -90,7 +90,7 @@ class EmployeeBatchIT extends AbstractIntegrationTest {
         Map<String, Object> updated = row(104);
         updated.put("salary", 9999);
         Map<String, Object> created = EmployeeIT.body();
-        created.put("email", "SKING");
+        created.put("jobId", "NOPE");
         save(Map.of("updated", List.of(updated), "created", List.of(created))).andExpect(status().isConflict());
         assertThat(count()).isEqualTo(107);
         assertThat(jdbc.queryForObject("select salary from employees where employee_id = 104", java.math.BigDecimal.class))
@@ -122,13 +122,13 @@ class EmployeeBatchIT extends AbstractIntegrationTest {
         noLastName.put("lastName", "   ");
         save(Map.of("created", List.of(EmployeeIT.body(), noLastName)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.fieldErrors", hasSize(1)))
-                .andExpect(jsonPath("$.fieldErrors[0].field").value("created[1].lastName"));
+                .andExpect(jsonPath("$.errors", hasSize(1)))
+                .andExpect(jsonPath("$.errors[0].field").value("created[1].lastName"));
         Map<String, Object> noId = row(104);
         noId.remove("employeeId");
         save(Map.of("updated", List.of(noId)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.fieldErrors[0].field").value("updated[0].employeeId"));
+                .andExpect(jsonPath("$.errors[0].field").value("updated[0].employeeId"));
         save(Map.of("deleted", List.of(Map.of("rowVersion", "x")))).andExpect(status().isBadRequest());
         assertThat(count()).isEqualTo(107);
     }

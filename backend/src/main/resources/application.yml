@@ -8,7 +8,10 @@ spring:
   datasource:
     url: ${DB_URL:jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:hr}}
     username: ${POSTGRES_USER:hr}
-    password: ${POSTGRES_PASSWORD:hr_dev_password}
+    password: ${POSTGRES_PASSWORD}
+  flyway:
+    baseline-version: 1
+    baseline-on-migrate: false
   jpa:
     open-in-view: false
     hibernate:
@@ -39,7 +42,7 @@ hr:
   security:
     jwt:
       # HS256 signing key, at least 32 bytes. Always set JWT_SECRET outside local development.
-      secret: ${JWT_SECRET:dev-only-jwt-secret-change-me-0123456789abcdef}
+      secret: ${JWT_SECRET}
       expiration-minutes: ${JWT_EXPIRATION_MINUTES:480}
       issuer: hr-backend
     # Optional start-up override of app_users passwords (DISCOVERY S7, ddl P1-12):
@@ -52,7 +55,7 @@ hr:
   purge:
     # Replaces sql/purge_tasks.sql. Disabled by default because it deletes every request (ddl P1-5).
     enabled: ${PURGE_ENABLED:false}
-    cron: ${PURGE_CRON:0 0 3 * * *}
+    cron: ${PURGE_CRON:-}
 
   # ---- slice: dashboard-reporting -----------------------------------------
   dashboard: {}

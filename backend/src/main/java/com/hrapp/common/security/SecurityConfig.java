@@ -28,7 +28,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import java.util.List;
 
 /**
- * Route-level rule: everything under /api needs a valid JWT except POST /api/auth/login (S1).
+ * APEX: f101 public page authentication flags and Must Not Be Public User conditions.
  * Role rules are NOT listed here: feature slices put {@code @PreAuthorize("hasRole('MANAGER')")}
  * (or 'ADMIN') on their controller or service methods, so this file never has to change.
  */
@@ -51,6 +51,12 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
+                        // ASSUMPTION: A1, A7, A19. Public f101 reads; create, update and delete still require a role.
+                        // APEX: f101 P1/P2/P4/P5/P6/P8/P9/P10/P11/P13–P17/P22, export/f101/readable/application/pages/p000XX.yaml:23–27
+                        .requestMatchers(HttpMethod.GET, "/api/dashboard/**", "/api/charts/**", "/api/calendar",
+                                "/api/employees", "/api/employees/**", "/api/departments", "/api/departments/**",
+                                "/api/locations", "/api/locations/**", "/api/jobs", "/api/jobs/**",
+                                "/api/requests", "/api/requests/{id}").permitAll()
                         .requestMatchers(PUBLIC_DOCS).permitAll()
                         .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated())
@@ -70,7 +76,8 @@ public class SecurityConfig {
 
     @Bean
     AuthenticationManager authenticationManager(AppUserDetailsService users, PasswordEncoder encoder) {
-        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(users);
+        DaoAuthenticationProvider provider = new DaoAuthenticationProvider();
+        provider.setUserDetailsService(users);
         provider.setPasswordEncoder(encoder);
         return new ProviderManager(provider);
     }

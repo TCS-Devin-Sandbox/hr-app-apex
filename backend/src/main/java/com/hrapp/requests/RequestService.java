@@ -1,6 +1,5 @@
 package com.hrapp.requests;
 
-import com.hrapp.common.error.ConflictException;
 import com.hrapp.common.error.NotFoundException;
 import com.hrapp.common.paging.PageQuery;
 import com.hrapp.common.paging.PageResponse;
@@ -31,11 +30,11 @@ public class RequestService {
 
     private final RequestRepository requests;
     private final EmployeeRepository employees;
-    private final RequestStateMachine stateMachine;
+    private final WorkflowService stateMachine;
     private final RequestWorkflowEngine workflow;
     private final JdbcTemplate jdbc;
 
-    public RequestService(RequestRepository requests, EmployeeRepository employees, RequestStateMachine stateMachine,
+    public RequestService(RequestRepository requests, EmployeeRepository employees, WorkflowService stateMachine,
             RequestWorkflowEngine workflow, JdbcTemplate jdbc) {
         this.requests = requests;
         this.employees = employees;
@@ -72,15 +71,14 @@ public class RequestService {
     /** "Save Only" (INSERT) or "Submit Request" (INSERT-BEFORE-SUBMIT) on a new request. */
     @Transactional
     public RequestDto create(RequestInput input, boolean submit, AuthenticatedUser user) {
-        if (!submit) {
-            stateMachine.table().require(null, RequestStatus.DRAFT, Trigger.USER);
-        }
         Request request = new Request();
         apply(request, input);
-        request.setStatus(RequestStatus.DRAFT.dbValue());
-        request = requests.saveAndFlush(request);
         if (submit) {
-            workflow.start(request, null, user.username());
+            request = requests.saveAndFlush(request);
+            workflow.start(request, null, user);
+        } else {
+            request = stateMachine.move(request, null, RequestStatus.DRAFT, Trigger.USER,
+                    user.username(), user.role(), null, null);
         }
         return dto(request);
     }
@@ -90,18 +88,21 @@ public class RequestService {
     public RequestDto update(Long id, RequestInput input, boolean submit, AuthenticatedUser user) {
         Request request = lock(id);
         RowVersion.check(input.rowVersion(), RequestDto.version(request));
-        RequestStatus current = RequestStateMachine.statusOf(request);
-        if (current != RequestStatus.DRAFT) {
-            throw new ConflictException("Request " + id + " is " + request.getStatus()
-                    + "; only a Draft request can be saved or submitted");
-        }
-        stateMachine.table().require(current, RequestStatus.DRAFT, Trigger.USER);
+        RequestStatus current = WorkflowService.statusOf(request);
         apply(request, input);
-        request = requests.saveAndFlush(request);
         if (submit) {
-            workflow.start(request, RequestStatus.DRAFT, user.username());
+            workflow.start(request, current, user);
+        } else {
+            request = stateMachine.move(request, current, RequestStatus.DRAFT, Trigger.USER,
+                    user.username(), user.role(), null, null);
         }
         return dto(request);
+    }
+
+    @Transactional(readOnly = true)
+    public List<WorkflowService.HistoryEntry> history(Long id) {
+        find(id);
+        return stateMachine.history(id);
     }
 
     /** Delete is offered in every status; the workflow instance and the task stay (quirk 2, W10). */

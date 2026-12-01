@@ -107,23 +107,24 @@ class DepartmentIT extends AbstractIntegrationTest {
         String created = mockMvc.perform(post("/api/departments").with(as(role)).contentType(MediaType.APPLICATION_JSON)
                         .content(json(body(" Research ", 103, 1700))))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.departmentId").value(280))
+                .andExpect(jsonPath("$.departmentId").isNumber())
                 .andExpect(jsonPath("$.departmentName").value(" Research "))
                 .andExpect(jsonPath("$.managerName").value("Alexander James"))
                 .andReturn().getResponse().getContentAsString();
         Map<String, Object> change = body("Research", null, null);
+        int id = objectMapper.readTree(created).get("departmentId").asInt();
         change.put("rowVersion", objectMapper.readTree(created).get("rowVersion").asText());
-        mockMvc.perform(put("/api/departments/280").with(as(role)).contentType(MediaType.APPLICATION_JSON)
+        mockMvc.perform(put("/api/departments/{id}", id).with(as(role)).contentType(MediaType.APPLICATION_JSON)
                         .content(json(change)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.departmentName").value("Research"))
                 .andExpect(jsonPath("$.managerId").doesNotExist());
         // the stale checksum of the insert no longer deletes
-        mockMvc.perform(delete("/api/departments/280").param("rowVersion", (String) change.get("rowVersion"))
+        mockMvc.perform(delete("/api/departments/{id}", id).param("rowVersion", (String) change.get("rowVersion"))
                 .with(as(role))).andExpect(status().isConflict());
-        mockMvc.perform(delete("/api/departments/280").param("rowVersion", version(280)).with(as(role)))
+        mockMvc.perform(delete("/api/departments/{id}", id).param("rowVersion", version(id)).with(as(role)))
                 .andExpect(status().isNoContent());
-        mockMvc.perform(get("/api/departments/280").with(as(role))).andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/departments/{id}", id).with(as(role))).andExpect(status().isNotFound());
     }
 
     @Test
@@ -131,7 +132,7 @@ class DepartmentIT extends AbstractIntegrationTest {
         mockMvc.perform(post("/api/departments").with(asAdmin()).contentType(MediaType.APPLICATION_JSON)
                         .content(json(body("", null, null))))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.fieldErrors[0].field").value("departmentName"));
+                .andExpect(jsonPath("$.errors[0].field").value("departmentName"));
         mockMvc.perform(post("/api/departments").with(asAdmin()).contentType(MediaType.APPLICATION_JSON)
                 .content(json(body("x".repeat(31), null, null)))).andExpect(status().isBadRequest());
         // unknown manager / location: foreign key
@@ -151,9 +152,9 @@ class DepartmentIT extends AbstractIntegrationTest {
         mockMvc.perform(delete("/api/departments/60").param("rowVersion", version(60)).with(asAdmin()))
                 .andExpect(status().isConflict());
 
-        mockMvc.perform(get("/api/departments")).andExpect(status().isUnauthorized());
-        mockMvc.perform(get("/api/departments/facets")).andExpect(status().isUnauthorized());
-        mockMvc.perform(get("/api/departments/60")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/departments")).andExpect(status().isOk());
+        mockMvc.perform(get("/api/departments/facets")).andExpect(status().isOk());
+        mockMvc.perform(get("/api/departments/60")).andExpect(status().isOk());
         mockMvc.perform(post("/api/departments").contentType(MediaType.APPLICATION_JSON)
                 .content(json(body("Research", null, null)))).andExpect(status().isUnauthorized());
         mockMvc.perform(delete("/api/departments/60")).andExpect(status().isUnauthorized());

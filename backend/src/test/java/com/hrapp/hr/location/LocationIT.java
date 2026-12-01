@@ -96,7 +96,7 @@ class LocationIT extends AbstractIntegrationTest {
         String created = mockMvc.perform(post("/api/locations").with(as(role)).contentType(MediaType.APPLICATION_JSON)
                         .content(json(body())))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.locationId").value(3300))
+                .andExpect(jsonPath("$.locationId").isNumber())
                 .andExpect(jsonPath("$.countryName").value("India"))
                 .andExpect(jsonPath("$.latitude").value(18.5204))
                 .andReturn().getResponse().getContentAsString();
@@ -105,19 +105,20 @@ class LocationIT extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.totalElements").value(0));
 
         Map<String, Object> change = body();
+        int id = objectMapper.readTree(created).get("locationId").asInt();
         change.put("stateProvince", "");
         change.put("countryId", null);
         change.put("rowVersion", objectMapper.readTree(created).get("rowVersion").asText());
-        mockMvc.perform(put("/api/locations/3300").with(as(role)).contentType(MediaType.APPLICATION_JSON)
+        mockMvc.perform(put("/api/locations/{id}", id).with(as(role)).contentType(MediaType.APPLICATION_JSON)
                         .content(json(change)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.stateProvince").doesNotExist())
                 .andExpect(jsonPath("$.countryName").doesNotExist());
-        mockMvc.perform(put("/api/locations/3300").with(as(role)).contentType(MediaType.APPLICATION_JSON)
+        mockMvc.perform(put("/api/locations/{id}", id).with(as(role)).contentType(MediaType.APPLICATION_JSON)
                 .content(json(change))).andExpect(status().isConflict());
-        mockMvc.perform(delete("/api/locations/3300").param("rowVersion", version(3300)).with(as(role)))
+        mockMvc.perform(delete("/api/locations/{id}", id).param("rowVersion", version(id)).with(as(role)))
                 .andExpect(status().isNoContent());
-        mockMvc.perform(get("/api/locations/3300").with(as(role))).andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/locations/{id}", id).with(as(role))).andExpect(status().isNotFound());
     }
 
     @Test
@@ -127,8 +128,8 @@ class LocationIT extends AbstractIntegrationTest {
         invalid.put("postalCode", "x".repeat(13));
         mockMvc.perform(post("/api/locations").with(asAdmin()).contentType(MediaType.APPLICATION_JSON).content(json(invalid)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.fieldErrors[*].field", hasItem("city")))
-                .andExpect(jsonPath("$.fieldErrors[*].field", hasItem("postalCode")));
+                .andExpect(jsonPath("$.errors[*].field", hasItem("city")))
+                .andExpect(jsonPath("$.errors[*].field", hasItem("postalCode")));
         Map<String, Object> unknownCountry = body();
         unknownCountry.put("countryId", "XX");
         mockMvc.perform(post("/api/locations").with(asAdmin()).contentType(MediaType.APPLICATION_JSON)
@@ -144,9 +145,9 @@ class LocationIT extends AbstractIntegrationTest {
         mockMvc.perform(delete("/api/locations/1700").param("rowVersion", version(1700)).with(asAdmin()))
                 .andExpect(status().isConflict());
 
-        mockMvc.perform(get("/api/locations")).andExpect(status().isUnauthorized());
-        mockMvc.perform(get("/api/locations/facets")).andExpect(status().isUnauthorized());
-        mockMvc.perform(get("/api/locations/1700")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/locations")).andExpect(status().isOk());
+        mockMvc.perform(get("/api/locations/facets")).andExpect(status().isOk());
+        mockMvc.perform(get("/api/locations/1700")).andExpect(status().isOk());
         mockMvc.perform(post("/api/locations").contentType(MediaType.APPLICATION_JSON).content(json(body())))
                 .andExpect(status().isUnauthorized());
         mockMvc.perform(delete("/api/locations/1700")).andExpect(status().isUnauthorized());

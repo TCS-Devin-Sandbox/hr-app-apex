@@ -29,14 +29,15 @@ import org.springframework.web.bind.annotation.RestController;
 
 /** Workflow console; ADMIN only (DISCOVERY 5.3, S5, S6). */
 @RestController
+// APEX: export/f101/readable/application/pages/p00018.yaml:3 and p00019.yaml:3
 @RequestMapping("/api/workflows")
 @PreAuthorize("hasRole('ADMIN')")
 @Tag(name = "Workflows", description = "Workflow instances and audit: pages 18 and 19")
 public class WorkflowController {
 
-    private final WorkflowService service;
+    private final WorkflowConsoleService service;
 
-    public WorkflowController(WorkflowService service) {
+    public WorkflowController(WorkflowConsoleService service) {
         this.service = service;
     }
 

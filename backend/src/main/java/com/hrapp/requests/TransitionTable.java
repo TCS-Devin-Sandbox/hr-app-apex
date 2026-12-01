@@ -4,12 +4,12 @@ import com.hrapp.common.error.ConflictException;
 import com.hrapp.domain.RequestStatus;
 import com.hrapp.domain.entity.RequestStatusTransition;
 import java.util.Collection;
-import java.util.HashSet;
-import java.util.Set;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
- * The allowed moves of {@code requests.status}: the rows of table {@code request_status_transitions}
- * (DISCOVERY 4.2, ddl P1-1). A null "from" means the request did not exist before.
+ * APEX: f101 Request Workflow v1.3, export/f101/readable/application/shared_components/workflows.yaml:450–819.
+ * A null "from" means the request did not exist before.
  */
 public final class TransitionTable {
 
@@ -26,7 +26,7 @@ public final class TransitionTable {
     private record Key(String from, String to, String trigger) {
     }
 
-    private final Set<Key> allowed = new HashSet<>();
+    private final Map<Key, RequestStatusTransition> allowed = new HashMap<>();
 
     private TransitionTable() {
     }
@@ -34,20 +34,27 @@ public final class TransitionTable {
     public static TransitionTable of(Collection<RequestStatusTransition> rows) {
         TransitionTable table = new TransitionTable();
         for (RequestStatusTransition row : rows) {
-            table.allowed.add(new Key(row.getFromStatus(), row.getToStatus(), row.getTriggerType()));
+            table.allowed.put(new Key(row.getFromStatus(), row.getToStatus(), row.getTriggerType()), row);
         }
         return table;
     }
 
     public boolean isAllowed(RequestStatus from, RequestStatus to, Trigger trigger) {
-        return allowed.contains(new Key(from == null ? null : from.dbValue(), to.dbValue(), trigger.name()));
+        return allowed.containsKey(key(from, to, trigger));
     }
 
     /** HTTP 409 when the move is not a row of the table. */
-    public void require(RequestStatus from, RequestStatus to, Trigger trigger) {
-        if (!isAllowed(from, to, trigger)) {
-            throw new ConflictException("Request status transition " + (from == null ? "(new)" : from.dbValue())
-                    + " -> " + to.dbValue() + " is not allowed (" + trigger + ")");
+    public RequestStatusTransition require(RequestStatus from, RequestStatus to, Trigger trigger) {
+        Key key = key(from, to, trigger);
+        RequestStatusTransition rule = allowed.get(key);
+        if (rule == null) {
+            // ASSUMPTION: A20 (owner decision: pass-through like #SQLERRM_TEXT#)
+            throw new ConflictException(key.toString());
         }
+        return rule;
+    }
+
+    private static Key key(RequestStatus from, RequestStatus to, Trigger trigger) {
+        return new Key(from == null ? null : from.dbValue(), to.dbValue(), trigger.name());
     }
 }

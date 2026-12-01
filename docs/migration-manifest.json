@@ -64,15 +64,20 @@
         }
       ],
       "tier": 1,
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "P10.page"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/dashboard/DashboardController.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
       "openQuestions": [
         "A14"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/dashboard/DashboardIT.java"
       ]
     },
     {
@@ -98,7 +103,7 @@
         }
       ],
       "tier": 1,
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "P5.page",
         "P3.page",
@@ -106,10 +111,15 @@
         "LOV.departments",
         "LOV.jobs"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/hr/employee/EmployeeController.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [],
+      "tests": [
+        "backend/src/test/java/com/hrapp/hr/employee/EmployeeIT.java"
+      ]
     },
     {
       "id": "P3.page",
@@ -135,17 +145,24 @@
       ],
       "tier": 3,
       "riskReason": "writes salary or commission data",
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "LOV.jobs",
         "LOV.managers",
         "LOV.departments"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/hr/employee/EmployeeController.java",
+        "backend/src/main/java/com/hrapp/hr/employee/EmployeeRequest.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
       "openQuestions": [
         "A20"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/hr/employee/EmployeeIT.java",
+        "backend/src/test/java/com/hrapp/hr/employee/EmployeeRequestTest.java"
       ]
     },
     {
@@ -172,14 +189,21 @@
         }
       ],
       "tier": 1,
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "P3.page"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/hr/employee/EmployeeController.java",
+        "backend/src/main/java/com/hrapp/hr/employee/EmployeeRequest.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [],
+      "tests": [
+        "backend/src/test/java/com/hrapp/hr/employee/EmployeeIT.java",
+        "backend/src/test/java/com/hrapp/hr/employee/EmployeeRequestTest.java"
+      ]
     },
     {
       "id": "P3.process-form-employee-form",
@@ -206,15 +230,22 @@
       ],
       "tier": 3,
       "riskReason": "writes salary or commission data",
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "P3.page"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/hr/employee/EmployeeController.java",
+        "backend/src/main/java/com/hrapp/hr/employee/EmployeeRequest.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
       "openQuestions": [
         "A20"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/hr/employee/EmployeeIT.java",
+        "backend/src/test/java/com/hrapp/hr/employee/EmployeeRequestTest.java"
       ]
     },
     {
@@ -273,17 +304,22 @@
         }
       ],
       "tier": 1,
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "P5.page"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/hr/employee/EmployeeController.java"
+      ],
       "angularTargets": [],
       "unresolved": [
         "A18: EMP_HIERARCHY_VIEW rebuilt from employees and jobs; proposed hierarchy view rules await owner approval"
       ],
       "openQuestions": [
         "A18"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/hr/employee/EmployeeDetailsIT.java"
       ]
     },
     {
@@ -309,17 +345,22 @@
         }
       ],
       "tier": 1,
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "P2.page",
         "LOV.jobs",
         "LOV.managers",
         "LOV.departments"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/hr/employee/EmployeeController.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [],
+      "tests": [
+        "backend/src/test/java/com/hrapp/hr/employee/EmployeeDetailsIT.java"
+      ]
     },
     {
       "id": "P5.select-first-and-last-name",
@@ -345,14 +386,19 @@
         }
       ],
       "tier": 1,
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "P5.page"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/hr/employee/EmployeeController.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [],
+      "tests": [
+        "backend/src/test/java/com/hrapp/hr/employee/EmployeeDetailsIT.java"
+      ]
     },
     {
       "id": "P6.page",
@@ -377,14 +423,19 @@
         }
       ],
       "tier": 1,
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "P13.page"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/hr/department/DepartmentController.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [],
+      "tests": [
+        "backend/src/test/java/com/hrapp/hr/department/DepartmentIT.java"
+      ]
     },
     {
       "id": "P7.page",
@@ -409,12 +460,14 @@
         }
       ],
       "tier": 3,
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "LOV.unified-task-list-lov-priority",
         "TASK.request-approval"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/requests/TaskController.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
       "openQuestions": [
@@ -422,7 +475,12 @@
         "A10",
         "A12",
         "A13",
-        "A17"
+        "A17",
+        "A20"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/requests/TaskIT.java",
+        "backend/src/test/java/com/hrapp/requests/TaskPolicyTest.java"
       ]
     },
     {
@@ -449,14 +507,27 @@
         }
       ],
       "tier": 3,
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "P7.page"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/requests/TaskController.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [
+        "A2",
+        "A10",
+        "A12",
+        "A13",
+        "A17",
+        "A20"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/requests/TaskIT.java",
+        "backend/src/test/java/com/hrapp/requests/TaskPolicyTest.java"
+      ]
     },
     {
       "id": "P7.approve",
@@ -482,14 +553,27 @@
         }
       ],
       "tier": 3,
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "P7.page"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/requests/TaskController.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [
+        "A2",
+        "A10",
+        "A12",
+        "A13",
+        "A17",
+        "A20"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/requests/TaskIT.java",
+        "backend/src/test/java/com/hrapp/requests/TaskPolicyTest.java"
+      ]
     },
     {
       "id": "P7.reject",
@@ -515,14 +599,27 @@
         }
       ],
       "tier": 3,
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "P7.page"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/requests/TaskController.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [
+        "A2",
+        "A10",
+        "A12",
+        "A13",
+        "A17",
+        "A20"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/requests/TaskIT.java",
+        "backend/src/test/java/com/hrapp/requests/TaskPolicyTest.java"
+      ]
     },
     {
       "id": "P7.release",
@@ -548,14 +645,27 @@
         }
       ],
       "tier": 3,
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "P7.page"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/requests/TaskController.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [
+        "A2",
+        "A10",
+        "A12",
+        "A13",
+        "A17",
+        "A20"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/requests/TaskIT.java",
+        "backend/src/test/java/com/hrapp/requests/TaskPolicyTest.java"
+      ]
     },
     {
       "id": "P7.delegate",
@@ -581,14 +691,27 @@
         }
       ],
       "tier": 3,
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "P7.page"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/requests/TaskController.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [
+        "A2",
+        "A10",
+        "A12",
+        "A13",
+        "A17",
+        "A20"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/requests/TaskIT.java",
+        "backend/src/test/java/com/hrapp/requests/TaskPolicyTest.java"
+      ]
     },
     {
       "id": "P7.change-priority",
@@ -614,14 +737,27 @@
         }
       ],
       "tier": 3,
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "P7.page"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/requests/TaskController.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [
+        "A2",
+        "A10",
+        "A12",
+        "A13",
+        "A17",
+        "A20"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/requests/TaskIT.java",
+        "backend/src/test/java/com/hrapp/requests/TaskPolicyTest.java"
+      ]
     },
     {
       "id": "P7.change-due-date",
@@ -647,14 +783,27 @@
         }
       ],
       "tier": 3,
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "P7.page"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/requests/TaskController.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [
+        "A2",
+        "A10",
+        "A12",
+        "A13",
+        "A17",
+        "A20"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/requests/TaskIT.java",
+        "backend/src/test/java/com/hrapp/requests/TaskPolicyTest.java"
+      ]
     },
     {
       "id": "P7.request-information",
@@ -812,14 +961,27 @@
         }
       ],
       "tier": 3,
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "P7.page"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/requests/TaskController.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [
+        "A2",
+        "A10",
+        "A12",
+        "A13",
+        "A17",
+        "A20"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/requests/TaskIT.java",
+        "backend/src/test/java/com/hrapp/requests/TaskPolicyTest.java"
+      ]
     },
     {
       "id": "P7.renew-task",
@@ -976,12 +1138,19 @@
         }
       ],
       "tier": 1,
-      "status": "pending",
+      "status": "generated",
       "deps": [],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/hr/job/JobController.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [
+        "A5"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/hr/job/JobIT.java"
+      ]
     },
     {
       "id": "P8.job-titles-grid",
@@ -1006,17 +1175,22 @@
         }
       ],
       "tier": 1,
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "P8.page"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/hr/job/JobController.java"
+      ],
       "angularTargets": [],
       "unresolved": [
         "A5: JOB_DETAILS_VIEW rebuilt from jobs, employees and job_history; proposed CURRENT_EMPLOYEES, PAST_EMPLOYEES, MIN_SALARY, AVG_SALARY and MAX_SALARY rules await owner approval"
       ],
       "openQuestions": [
         "A5"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/hr/job/JobIT.java"
       ]
     },
     {
@@ -1031,12 +1205,17 @@
         "line": 3
       },
       "tier": 1,
-      "status": "pending",
+      "status": "generated",
       "deps": [],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/dashboard/ChartsController.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [],
+      "tests": [
+        "backend/src/test/java/com/hrapp/dashboard/DashboardIT.java"
+      ]
     },
     {
       "id": "P10.page",
@@ -1050,15 +1229,20 @@
         "line": 3
       },
       "tier": 1,
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "LOV.jobs",
         "LOV.departments"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/dashboard/DashboardController.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [],
+      "tests": [
+        "backend/src/test/java/com/hrapp/dashboard/DrillDownIT.java"
+      ]
     },
     {
       "id": "P11.page",
@@ -1083,14 +1267,19 @@
         }
       ],
       "tier": 1,
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "P14.page"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/hr/location/LocationController.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [],
+      "tests": [
+        "backend/src/test/java/com/hrapp/hr/location/LocationIT.java"
+      ]
     },
     {
       "id": "P13.page",
@@ -1115,15 +1304,23 @@
         }
       ],
       "tier": 2,
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "LOV.managers",
         "LOV.locations"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/hr/department/DepartmentController.java",
+        "backend/src/main/java/com/hrapp/hr/department/DepartmentDtos.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [
+        "A21"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/hr/department/DepartmentIT.java"
+      ]
     },
     {
       "id": "P13.initialize-form-department-form",
@@ -1149,14 +1346,22 @@
         }
       ],
       "tier": 1,
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "P13.page"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/hr/department/DepartmentController.java",
+        "backend/src/main/java/com/hrapp/hr/department/DepartmentDtos.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [
+        "A21"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/hr/department/DepartmentIT.java"
+      ]
     },
     {
       "id": "P13.process-form-department-form",
@@ -1182,14 +1387,22 @@
         }
       ],
       "tier": 2,
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "P13.page"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/hr/department/DepartmentController.java",
+        "backend/src/main/java/com/hrapp/hr/department/DepartmentDtos.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [
+        "A21"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/hr/department/DepartmentIT.java"
+      ]
     },
     {
       "id": "P13.close-dialog",
@@ -1247,14 +1460,22 @@
         }
       ],
       "tier": 2,
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "LOV.countries"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/hr/location/LocationController.java",
+        "backend/src/main/java/com/hrapp/hr/location/LocationDtos.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [
+        "A21"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/hr/location/LocationIT.java"
+      ]
     },
     {
       "id": "P14.initialize-form-location-form",
@@ -1280,14 +1501,22 @@
         }
       ],
       "tier": 1,
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "P14.page"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/hr/location/LocationController.java",
+        "backend/src/main/java/com/hrapp/hr/location/LocationDtos.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [
+        "A21"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/hr/location/LocationIT.java"
+      ]
     },
     {
       "id": "P14.process-form-location-form",
@@ -1313,14 +1542,22 @@
         }
       ],
       "tier": 2,
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "P14.page"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/hr/location/LocationController.java",
+        "backend/src/main/java/com/hrapp/hr/location/LocationDtos.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [
+        "A21"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/hr/location/LocationIT.java"
+      ]
     },
     {
       "id": "P14.close-dialog",
@@ -1378,16 +1615,21 @@
         }
       ],
       "tier": 1,
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "P16.page",
         "LOV.employees"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/requests/RequestController.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
       "openQuestions": [
         "A4"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/requests/RequestIT.java"
       ]
     },
     {
@@ -1413,17 +1655,27 @@
         }
       ],
       "tier": 3,
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "LOV.employees"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/requests/RequestController.java",
+        "backend/src/main/java/com/hrapp/requests/RequestInput.java",
+        "backend/src/main/java/com/hrapp/requests/WorkflowService.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
       "openQuestions": [
         "A4",
         "A15",
-        "A16"
+        "A16",
+        "A8",
+        "A20",
+        "A21"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/requests/RequestIT.java"
       ]
     },
     {
@@ -1450,14 +1702,26 @@
         }
       ],
       "tier": 1,
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "P16.page"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/requests/RequestController.java",
+        "backend/src/main/java/com/hrapp/requests/RequestInput.java",
+        "backend/src/main/java/com/hrapp/requests/WorkflowService.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [
+        "A4",
+        "A8",
+        "A20",
+        "A21"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/requests/RequestIT.java"
+      ]
     },
     {
       "id": "P16.process-form",
@@ -1483,14 +1747,26 @@
         }
       ],
       "tier": 2,
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "P16.page"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/requests/RequestController.java",
+        "backend/src/main/java/com/hrapp/requests/RequestInput.java",
+        "backend/src/main/java/com/hrapp/requests/WorkflowService.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [
+        "A4",
+        "A8",
+        "A20",
+        "A21"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/requests/RequestIT.java"
+      ]
     },
     {
       "id": "P16.close-dialog",
@@ -1549,16 +1825,26 @@
         }
       ],
       "tier": 3,
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "P16.page",
         "WF.request-workflow"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/requests/RequestController.java",
+        "backend/src/main/java/com/hrapp/requests/RequestInput.java",
+        "backend/src/main/java/com/hrapp/requests/WorkflowService.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
       "openQuestions": [
-        "A8"
+        "A8",
+        "A4",
+        "A20",
+        "A21"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/requests/RequestIT.java"
       ]
     },
     {
@@ -1584,12 +1870,17 @@
         }
       ],
       "tier": 1,
-      "status": "pending",
+      "status": "generated",
       "deps": [],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/dashboard/CalendarController.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [],
+      "tests": [
+        "backend/src/test/java/com/hrapp/dashboard/CalendarIT.java"
+      ]
     },
     {
       "id": "P18.page",
@@ -1614,7 +1905,7 @@
         }
       ],
       "tier": 3,
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "P19.page",
         "LOV.workflow-console-lov-workflow-state",
@@ -1622,13 +1913,18 @@
         "WF.request-workflow",
         "AUTHZ.admin-auth-scheme"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/requests/WorkflowController.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
       "openQuestions": [
         "A2",
         "A12",
         "A13"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/requests/WorkflowIT.java"
       ]
     },
     {
@@ -1654,16 +1950,22 @@
         }
       ],
       "tier": 3,
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "WF.request-workflow"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/requests/WorkflowController.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
       "openQuestions": [
         "A12",
-        "A13"
+        "A13",
+        "A2"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/requests/WorkflowIT.java"
       ]
     },
     {
@@ -1690,14 +1992,23 @@
         }
       ],
       "tier": 3,
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "P19.page"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/requests/WorkflowController.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [
+        "A2",
+        "A12",
+        "A13"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/requests/WorkflowIT.java"
+      ]
     },
     {
       "id": "P19.suspend",
@@ -1723,14 +2034,23 @@
         }
       ],
       "tier": 3,
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "P19.page"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/requests/WorkflowController.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [
+        "A2",
+        "A12",
+        "A13"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/requests/WorkflowIT.java"
+      ]
     },
     {
       "id": "P19.resume",
@@ -1756,14 +2076,23 @@
         }
       ],
       "tier": 3,
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "P19.page"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/requests/WorkflowController.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [
+        "A2",
+        "A12",
+        "A13"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/requests/WorkflowIT.java"
+      ]
     },
     {
       "id": "P19.terminate",
@@ -1789,14 +2118,23 @@
         }
       ],
       "tier": 3,
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "P19.page"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/requests/WorkflowController.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [
+        "A2",
+        "A12",
+        "A13"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/requests/WorkflowIT.java"
+      ]
     },
     {
       "id": "P19.retry",
@@ -1822,14 +2160,23 @@
         }
       ],
       "tier": 3,
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "P19.page"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/requests/WorkflowController.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [
+        "A2",
+        "A12",
+        "A13"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/requests/WorkflowIT.java"
+      ]
     },
     {
       "id": "P19.close-dialog",
@@ -1887,7 +2234,7 @@
         }
       ],
       "tier": 3,
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "LOV.unified-task-list-lov-due",
         "LOV.unified-task-list-lov-type",
@@ -1897,13 +2244,18 @@
         "TASK.request-approval",
         "AUTHZ.admin-auth-scheme"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/requests/TaskController.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
       "openQuestions": [
         "A2",
         "A10",
         "A13"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/requests/TaskIT.java"
       ]
     },
     {
@@ -1919,19 +2271,27 @@
       },
       "tier": 3,
       "riskReason": "writes salary or commission data",
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "LOV.jobs",
         "LOV.managers",
         "LOV.departments"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/hr/employee/EmployeeController.java",
+        "backend/src/main/java/com/hrapp/hr/employee/EmployeeGridRow.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
       "openQuestions": [
         "A7",
         "A19",
-        "A20"
+        "A20",
+        "A21"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/hr/employee/EmployeeBatchIT.java",
+        "backend/src/test/java/com/hrapp/hr/employee/EmployeeIT.java"
       ]
     },
     {
@@ -1948,16 +2308,24 @@
       },
       "tier": 3,
       "riskReason": "writes salary or commission data",
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "P22.page"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/hr/employee/EmployeeController.java",
+        "backend/src/main/java/com/hrapp/hr/employee/EmployeeGridRow.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
       "openQuestions": [
         "A19",
-        "A20"
+        "A20",
+        "A21"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/hr/employee/EmployeeBatchIT.java",
+        "backend/src/test/java/com/hrapp/hr/employee/EmployeeIT.java"
       ]
     },
     {
@@ -1983,16 +2351,21 @@
         }
       ],
       "tier": 3,
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "AUTHN.oracle-apex-accounts"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/auth/AuthController.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
       "openQuestions": [
         "A2",
         "A7"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/auth/AuthIT.java"
       ]
     },
     {
@@ -2019,14 +2392,21 @@
         }
       ],
       "tier": 3,
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "P9999.page"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/auth/AuthController.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [
+        "A2"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/auth/AuthIT.java"
+      ]
     },
     {
       "id": "P9999.set-username-cookie",
@@ -2150,21 +2530,32 @@
         }
       ],
       "tier": 3,
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "WF.request-workflow.f101.version-1-4",
         "WF.request-workflow.f101.version-1-3",
         "WF.request-workflow.f102.version-1-2",
         "WF.request-workflow.f102.version-1-1"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/requests/WorkflowService.java",
+        "backend/src/main/java/com/hrapp/requests/TransitionTable.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
       "openQuestions": [
         "A8",
         "A9",
         "A12",
-        "A17"
+        "A17",
+        "A1",
+        "A20"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/requests/RequestIT.java",
+        "backend/src/test/java/com/hrapp/requests/TaskIT.java",
+        "backend/src/test/java/com/hrapp/requests/WorkflowRulesTest.java",
+        "backend/src/test/java/com/hrapp/requests/TransitionTableTest.java"
       ]
     },
     {
@@ -2203,16 +2594,27 @@
         "line": 450
       },
       "tier": 3,
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "TASK.request-approval"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/requests/WorkflowService.java",
+        "backend/src/main/java/com/hrapp/requests/TransitionTable.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
       "openQuestions": [
         "A8",
-        "A17"
+        "A17",
+        "A1",
+        "A20"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/requests/RequestIT.java",
+        "backend/src/test/java/com/hrapp/requests/TaskIT.java",
+        "backend/src/test/java/com/hrapp/requests/WorkflowRulesTest.java",
+        "backend/src/test/java/com/hrapp/requests/TransitionTableTest.java"
       ]
     },
     {
@@ -2286,17 +2688,29 @@
         }
       ],
       "tier": 3,
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "P7.page"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/requests/WorkflowService.java",
+        "backend/src/main/java/com/hrapp/requests/TransitionTable.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
       "openQuestions": [
         "A9",
         "A10",
-        "A17"
+        "A17",
+        "A1",
+        "A8",
+        "A20"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/requests/RequestIT.java",
+        "backend/src/test/java/com/hrapp/requests/TaskIT.java",
+        "backend/src/test/java/com/hrapp/requests/WorkflowRulesTest.java",
+        "backend/src/test/java/com/hrapp/requests/TransitionTableTest.java"
       ]
     },
     {
@@ -2311,15 +2725,22 @@
         "line": 1
       },
       "tier": 3,
-      "status": "pending",
+      "status": "generated",
       "deps": [
         "WF.request-workflow"
       ],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/requests/PurgeJob.java",
+        "backend/src/main/java/com/hrapp/requests/PurgeService.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
       "openQuestions": [
-        "A11"
+        "A11",
+        "A13"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/requests/PurgeIT.java"
       ]
     },
     {
@@ -2335,13 +2756,18 @@
         "line": 2
       },
       "tier": 3,
-      "status": "pending",
+      "status": "generated",
       "deps": [],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/common/security/SecurityConfig.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
       "openQuestions": [
         "A2"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/common/SecurityWiringIT.java"
       ]
     },
     {
@@ -2357,13 +2783,18 @@
         "line": 20
       },
       "tier": 3,
-      "status": "pending",
+      "status": "generated",
       "deps": [],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/common/security/SecurityConfig.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
       "openQuestions": [
         "A2"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/common/SecurityWiringIT.java"
       ]
     },
     {
@@ -2378,12 +2809,19 @@
         "line": 2
       },
       "tier": 3,
-      "status": "pending",
+      "status": "generated",
       "deps": [],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/common/security/SecurityConfig.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [
+        "A7"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/common/SecurityWiringIT.java"
+      ]
     },
     {
       "id": "AUTHN.oracle-apex-accounts",
@@ -2398,14 +2836,22 @@
         "line": 20
       },
       "tier": 3,
-      "status": "pending",
+      "status": "generated",
       "deps": [],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/auth/AuthController.java",
+        "backend/src/main/java/com/hrapp/common/security/SecurityConfig.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
       "openQuestions": [
         "A2",
-        "A7"
+        "A7",
+        "A6"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/auth/AuthIT.java",
+        "backend/src/test/java/com/hrapp/common/SecurityWiringIT.java"
       ]
     },
     {
@@ -2421,13 +2867,21 @@
         "line": 40
       },
       "tier": 3,
-      "status": "pending",
+      "status": "generated",
       "deps": [],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/auth/AuthController.java",
+        "backend/src/main/java/com/hrapp/common/security/SecurityConfig.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
       "openQuestions": [
-        "A6"
+        "A6",
+        "A2"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/auth/AuthIT.java",
+        "backend/src/test/java/com/hrapp/common/SecurityWiringIT.java"
       ]
     },
     {
@@ -2443,12 +2897,19 @@
         "line": 2
       },
       "tier": 1,
-      "status": "pending",
+      "status": "generated",
       "deps": [],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/hr/lookup/LookupController.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [
+        "A13"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/hr/lookup/LookupIT.java"
+      ]
     },
     {
       "id": "LOV.locations",
@@ -2463,12 +2924,19 @@
         "line": 27
       },
       "tier": 1,
-      "status": "pending",
+      "status": "generated",
       "deps": [],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/hr/lookup/LookupController.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [
+        "A13"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/hr/lookup/LookupIT.java"
+      ]
     },
     {
       "id": "LOV.countries",
@@ -2483,12 +2951,19 @@
         "line": 55
       },
       "tier": 1,
-      "status": "pending",
+      "status": "generated",
       "deps": [],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/hr/lookup/LookupController.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [
+        "A13"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/hr/lookup/LookupIT.java"
+      ]
     },
     {
       "id": "LOV.employees",
@@ -2503,12 +2978,19 @@
         "line": 75
       },
       "tier": 1,
-      "status": "pending",
+      "status": "generated",
       "deps": [],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/hr/lookup/LookupController.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [
+        "A13"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/hr/lookup/LookupIT.java"
+      ]
     },
     {
       "id": "LOV.jobs",
@@ -2523,12 +3005,19 @@
         "line": 100
       },
       "tier": 1,
-      "status": "pending",
+      "status": "generated",
       "deps": [],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/hr/lookup/LookupController.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [
+        "A13"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/hr/lookup/LookupIT.java"
+      ]
     },
     {
       "id": "LOV.departments",
@@ -2543,12 +3032,19 @@
         "line": 120
       },
       "tier": 1,
-      "status": "pending",
+      "status": "generated",
       "deps": [],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/hr/lookup/LookupController.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [
+        "A13"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/hr/lookup/LookupIT.java"
+      ]
     },
     {
       "id": "LOV.unified-task-list-lov-priority",
@@ -2563,12 +3059,19 @@
         "line": 140
       },
       "tier": 1,
-      "status": "pending",
+      "status": "generated",
       "deps": [],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/requests/TaskController.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [
+        "A13"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/requests/TaskIT.java"
+      ]
     },
     {
       "id": "LOV.workflow-console-lov-workflow-state",
@@ -2583,12 +3086,19 @@
         "line": 162
       },
       "tier": 1,
-      "status": "pending",
+      "status": "generated",
       "deps": [],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/requests/WorkflowController.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [
+        "A13"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/requests/WorkflowIT.java"
+      ]
     },
     {
       "id": "LOV.workflow-console-lov-initiated",
@@ -2603,12 +3113,19 @@
         "line": 184
       },
       "tier": 1,
-      "status": "pending",
+      "status": "generated",
       "deps": [],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/requests/WorkflowController.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [
+        "A13"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/requests/WorkflowIT.java"
+      ]
     },
     {
       "id": "LOV.unified-task-list-lov-due",
@@ -2623,12 +3140,19 @@
         "line": 231
       },
       "tier": 1,
-      "status": "pending",
+      "status": "generated",
       "deps": [],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/requests/TaskController.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [
+        "A13"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/requests/TaskIT.java"
+      ]
     },
     {
       "id": "LOV.unified-task-list-lov-type",
@@ -2643,12 +3167,19 @@
         "line": 285
       },
       "tier": 1,
-      "status": "pending",
+      "status": "generated",
       "deps": [],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/requests/TaskController.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [
+        "A13"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/requests/TaskIT.java"
+      ]
     },
     {
       "id": "LOV.unified-task-list-lov-state",
@@ -2663,12 +3194,19 @@
         "line": 307
       },
       "tier": 1,
-      "status": "pending",
+      "status": "generated",
       "deps": [],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/requests/TaskController.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [
+        "A13"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/requests/TaskIT.java"
+      ]
     },
     {
       "id": "LOV.unified-task-list-lov-initiated",
@@ -2683,12 +3221,19 @@
         "line": 329
       },
       "tier": 1,
-      "status": "pending",
+      "status": "generated",
       "deps": [],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/requests/TaskController.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [
+        "A13"
+      ],
+      "tests": [
+        "backend/src/test/java/com/hrapp/requests/TaskIT.java"
+      ]
     },
     {
       "id": "LIST.navigation-menu",
@@ -2703,12 +3248,17 @@
         "line": 2
       },
       "tier": 1,
-      "status": "pending",
+      "status": "generated",
       "deps": [],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/dashboard/MeController.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [],
+      "tests": [
+        "backend/src/test/java/com/hrapp/dashboard/MeIT.java"
+      ]
     },
     {
       "id": "LIST.navigation-bar",
@@ -2723,12 +3273,17 @@
         "line": 351
       },
       "tier": 1,
-      "status": "pending",
+      "status": "generated",
       "deps": [],
-      "javaTargets": [],
+      "javaTargets": [
+        "backend/src/main/java/com/hrapp/dashboard/MeController.java"
+      ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": []
+      "openQuestions": [],
+      "tests": [
+        "backend/src/test/java/com/hrapp/dashboard/MeIT.java"
+      ]
     },
     {
       "id": "THEME.universal-theme-42",

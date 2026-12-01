@@ -4,7 +4,6 @@ import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
@@ -26,12 +25,7 @@ public class JwtService {
     private final SecretKey key;
     private final Clock clock;
 
-    @Autowired
-    public JwtService(JwtProperties properties) {
-        this(properties, Clock.systemUTC());
-    }
-
-    JwtService(JwtProperties properties, Clock clock) {
+    public JwtService(JwtProperties properties, Clock clock) {
         this.properties = properties;
         this.key = Keys.hmacShaKeyFor(properties.secret().getBytes(StandardCharsets.UTF_8));
         this.clock = clock;

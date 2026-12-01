@@ -1,5 +1,7 @@
 package com.hrapp.hr.location;
 
+import static com.hrapp.common.error.ApexMessages.REQUIRED_SUFFIX;
+
 import com.hrapp.common.util.RowVersion;
 import com.hrapp.domain.entity.Location;
 import com.hrapp.hr.support.HrText;
@@ -22,7 +24,9 @@ public final class LocationDtos {
     /** Body of the Location Form: no trimming, an empty string is NULL (Oracle). */
     public record LocationRequest(
             @Size(max = 40) String streetAddress,
-            @NotNull @Size(max = 30) String city,
+            // ASSUMPTION: A21 (APEX built-in APEX.PAGE_ITEM_IS_REQUIRED default; not in export)
+            // APEX: f101 P14 City, export/f101/readable/application/pages/p00014.yaml:311–343
+            @NotNull(message = "City" + REQUIRED_SUFFIX) @Size(max = 30) String city,
             @Size(max = 12) String postalCode,
             String countryId,
             @Size(max = 25) String stateProvince,

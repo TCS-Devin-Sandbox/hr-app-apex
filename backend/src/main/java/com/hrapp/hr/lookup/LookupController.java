@@ -23,6 +23,7 @@ import java.util.List;
 
 /** Lists of values and the read-only COUNTRIES / REGIONS lookups. */
 @RestController
+// APEX: export/f101/readable/application/shared_components/lovs.yaml:2
 @RequestMapping("/api")
 @Tag(name = "Lookups")
 public class LookupController {

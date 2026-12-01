@@ -39,6 +39,6 @@ public final class DashboardDtos {
     public record JobAverageSalary(String jobTitle, BigDecimal averageSalary) {
     }
 
-    public record JobSalaryRange(String jobTitle, Integer minSalary, Integer maxSalary) {
+    public record JobSalaryRange(String jobTitle, BigDecimal minSalary, BigDecimal maxSalary) {
     }
 }

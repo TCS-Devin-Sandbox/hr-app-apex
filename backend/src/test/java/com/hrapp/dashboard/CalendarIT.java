@@ -23,7 +23,7 @@ class CalendarIT extends AbstractIntegrationTest {
 
     @Test
     void withoutTokenIs401() throws Exception {
-        mockMvc.perform(get(URL)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get(URL)).andExpect(status().isOk());
     }
 
     @Test
@@ -101,10 +101,9 @@ class CalendarIT extends AbstractIntegrationTest {
         mockMvc.perform(get(URL).param("start", today.toString()).param("end", today.minusDays(1).toString())
                         .with(asEmployee()))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("Validation failed"))
-                .andExpect(jsonPath("$.fieldErrors[0].field").value("end"));
+                .andExpect(jsonPath("$.errors[0].field").value("end"));
         mockMvc.perform(get(URL).param("start", "01/03/2024").with(asEmployee()))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.fieldErrors[0].field").value("start"));
+                .andExpect(jsonPath("$.errors[0].field").value("start"));
     }
 }

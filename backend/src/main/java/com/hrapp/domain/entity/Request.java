@@ -36,7 +36,7 @@ public class Request {
     @Column(name = "end_date", nullable = false)
     private LocalDate endDate;
 
-    @Column(name = "reason", length = 50, nullable = false)
+    @Column(name = "reason", nullable = false)
     private String reason;
 
     @Column(name = "status", length = 20, nullable = false)
@@ -47,7 +47,7 @@ public class Request {
     private LocalDateTime created;
 
     @Generated(event = {EventType.INSERT, EventType.UPDATE})
-    @Column(name = "updated", nullable = false, insertable = false, updatable = false)
+    @Column(name = "updated", insertable = false, updatable = false)
     private LocalDateTime updated;
 
     /** Read-only association for joins, sorting and filtering; write through {@code employee_id} field. */

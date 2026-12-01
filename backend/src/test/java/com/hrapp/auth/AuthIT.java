@@ -79,8 +79,7 @@ class AuthIT extends AbstractIntegrationTest {
     void blankCredentialsAre400WithFieldErrors() throws Exception {
         postLogin(Map.of("username", "", "password", ""))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("Validation failed"))
-                .andExpect(jsonPath("$.fieldErrors", hasSize(2)));
+                .andExpect(jsonPath("$.errors", hasSize(2)));
     }
 
     @Test

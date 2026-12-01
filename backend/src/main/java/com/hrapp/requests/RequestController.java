@@ -12,6 +12,7 @@ import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -25,6 +26,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/requests")
+// APEX: f101 P15 Requests and P16 Request Form, export/f101/readable/application/pages/p00015.yaml:3 and p00016.yaml:599–813.
+// ASSUMPTION: A2, A7. EMPLOYEE is minimum authenticated role.
 @Tag(name = "Requests", description = "Leave requests: pages 15 and 16")
 public class RequestController {
 
@@ -52,7 +55,14 @@ public class RequestController {
         return service.get(id);
     }
 
+    @GetMapping("/{id}/history")
+    @PreAuthorize("hasRole('EMPLOYEE')")
+    public List<WorkflowService.HistoryEntry> history(@PathVariable Long id) {
+        return service.history(id);
+    }
+
     @PostMapping
+    @PreAuthorize("hasRole('EMPLOYEE')")
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Save Only (submit=false, status Draft) or Submit Request (submit=true, starts the workflow)")
     public RequestDto create(@Valid @RequestBody RequestInput input,
@@ -61,6 +71,7 @@ public class RequestController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasRole('EMPLOYEE')")
     @Operation(summary = "Save or submit a Draft request; 409 when it is not Draft or the rowVersion is stale")
     public RequestDto update(@PathVariable Long id, @Valid @RequestBody RequestInput input,
             @RequestParam(defaultValue = "false") boolean submit, @AuthenticationPrincipal AuthenticatedUser user) {
@@ -68,6 +79,7 @@ public class RequestController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('EMPLOYEE')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Delete in any status; workflow instance and task are kept")
     public void delete(@PathVariable Long id, @RequestParam(required = false) String rowVersion) {

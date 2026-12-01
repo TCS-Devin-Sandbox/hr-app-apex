@@ -1,0 +1,7 @@
+hr:
+  security:
+    seed-passwords:
+      "[HR_ADMIN]": ${DEV_HR_ADMIN_PASSWORD:}
+      "[ALICE]": ${DEV_ALICE_PASSWORD:}
+      "[HR_DEV]": ${DEV_HR_DEV_PASSWORD:}
+      "[EMPLOYEE]": ${DEV_EMPLOYEE_PASSWORD:}

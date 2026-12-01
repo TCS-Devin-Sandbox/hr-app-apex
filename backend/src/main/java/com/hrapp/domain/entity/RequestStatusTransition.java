@@ -2,14 +2,17 @@ package com.hrapp.domain.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.EnumType;
+import com.hrapp.common.security.Role;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
-/** Table {@code request_status_transitions}. Reference data: allowed moves of requests.status (DISCOVERY 4.2, ddl P1-1). fromStatus null = new request. */
+/** APEX: f101 Request Workflow v1.3, export/f101/readable/application/shared_components/workflows.yaml:450–819. */
 @Entity
-@Table(name = "request_status_transitions")
+@Table(name = "request_transitions")
 public class RequestStatusTransition {
 
     @Id
@@ -26,11 +29,12 @@ public class RequestStatusTransition {
     @Column(name = "trigger_type", length = 20, nullable = false)
     private String triggerType;
 
-    @Column(name = "activity_static_id", length = 50)
-    private String activityStaticId;
+    @Column(name = "required_role", length = 20)
+    @Enumerated(EnumType.STRING)
+    private Role requiredRole;
 
-    @Column(name = "condition_text", length = 400)
-    private String conditionText;
+    @Column(name = "guard", length = 30)
+    private String guard;
 
     public Long getTransitionId() {
         return transitionId;
@@ -64,19 +68,19 @@ public class RequestStatusTransition {
         this.triggerType = triggerType;
     }
 
-    public String getActivityStaticId() {
-        return activityStaticId;
+    public Role getRequiredRole() {
+        return requiredRole;
     }
 
-    public void setActivityStaticId(String activityStaticId) {
-        this.activityStaticId = activityStaticId;
+    public void setRequiredRole(Role requiredRole) {
+        this.requiredRole = requiredRole;
     }
 
-    public String getConditionText() {
-        return conditionText;
+    public String getGuard() {
+        return guard;
     }
 
-    public void setConditionText(String conditionText) {
-        this.conditionText = conditionText;
+    public void setGuard(String guard) {
+        this.guard = guard;
     }
 }

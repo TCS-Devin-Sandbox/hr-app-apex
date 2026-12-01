@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 @RestController
+// APEX: export/f101/readable/application/pages/p00009.yaml:3
 @RequestMapping("/api/charts")
 @Tag(name = "Charts")
 public class ChartsController {
