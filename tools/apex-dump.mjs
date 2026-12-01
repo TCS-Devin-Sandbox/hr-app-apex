@@ -56,7 +56,7 @@ const NOISE = [
   /^id$/, /(^|\.)layout\./, /template-options/, /^accessibility\./, /^customization\./,
   /^subscription\./, /ui-defaults-reference/, /(^|\.)heading\.alignment/, /\.alignment$/,
   /^advanced\.(exclude-title-from-translation|region-display-selector|warn-on-unsaved-changes)$/,
-  /^server-cache\./, /^quick-picks\.show-quick-picks$/, /^session-management\./,
+  /^server-cache\.(?!evaluation-point$)/, /^quick-picks\.show-quick-picks$/, /^session-management\./,
   /^appearance\.(css-classes|icon|icon-position|hot)$/, /^single-row-view\./, /^enable-users-to\./,
   /^performance\./, /^export-\/-printing\./, /^column-filter\./,
 ];
@@ -76,8 +76,9 @@ function describe(node) {
   const code = [];
   for (const [p, v, line, ref] of flatten(node)) {
     if (v === null || v === undefined || v === '') continue;
-    if (isCode(v)) { code.push({ key: p, line, lang: lang(p), text: v.replace(/\n$/, '') }); continue; }
-    if (CODE_KEY.test(p)) code.push({ key: p, line, lang: lang(p), text: String(v) });
+    const codeLang = p === 'settings.code' && node.identification?.action === 'Execute JavaScript Code' ? 'javascript' : lang(p);
+    if (isCode(v)) { code.push({ key: p, line, lang: codeLang, text: v.replace(/\n$/, '') }); continue; }
+    if (CODE_KEY.test(p)) code.push({ key: p, line, lang: codeLang, text: String(v) });
     if (!keep(p)) continue;
     attrs.push({ key: p, value: String(v), line, ref });
   }
