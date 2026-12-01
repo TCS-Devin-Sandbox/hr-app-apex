@@ -2,9 +2,9 @@
   "comment": "Open-question links per manifest unit, merged by tools/build-discovery.mjs into docs/migration-manifest.json",
   "units": {
     "P1.page": { "openQuestions": ["A14"] },
-    "P4.page": { "openQuestions": ["A18"] },
+    "P4.page": { "openQuestions": ["A18"], "unresolved": ["A18: EMP_HIERARCHY_VIEW rebuilt from employees and jobs; proposed hierarchy view rules await owner approval"] },
     "P7.page": { "openQuestions": ["A2", "A10", "A12", "A13", "A17"] },
-    "P8.page": { "openQuestions": ["A5"], "unresolved": ["JOB_DETAILS_VIEW definition missing; supply view DDL or approve deferral of the Job Titles grid"] },
+    "P8.job-titles-grid": { "openQuestions": ["A5"], "unresolved": ["A5: JOB_DETAILS_VIEW rebuilt from jobs, employees and job_history; proposed CURRENT_EMPLOYEES, PAST_EMPLOYEES, MIN_SALARY, AVG_SALARY and MAX_SALARY rules await owner approval"] },
     "P15.page": { "openQuestions": ["A4"] },
     "P16.page": { "openQuestions": ["A4", "A15", "A16"] },
     "P16.request-workflow": { "openQuestions": ["A8"] },

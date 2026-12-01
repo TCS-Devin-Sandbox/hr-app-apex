@@ -279,7 +279,9 @@ G.tasks = ['f101', 'f102'].map((a) => R[a].filter((r) => r.kind === 'task-defini
 // database objects
 G.dbrefs = table(['object', 'kind', 'referenced by (f101 page: component)', 'Oracle DDL in repository'], [...TABLES, ...APEXV].map((t) => {
   const users = R.f101.filter((r) => !r.kind.startsWith('theme') && tablesOfAny(r, t)).map((r) => `${r.page !== '' ? `p${r.page}` : r.kind}: ${r.name}`);
-  return [t, t.startsWith('APEX_') ? 'APEX dictionary view (runtime)' : t.endsWith('_VIEW') ? 'view' : 'table', [...new Set(users)].join('; '), t.startsWith('APEX_') ? 'n/a (APEX engine)' : '**missing**'];
+  const viewQuestion = { JOB_DETAILS_VIEW: 'A5', EMP_HIERARCHY_VIEW: 'A18' }[t];
+  const ddl = viewQuestion ? `**missing in export**; PostgreSQL reconstruction in \`ddl/schema.sql\` has proposed rules (${viewQuestion})` : t.startsWith('APEX_') ? 'n/a (APEX engine)' : '**missing**';
+  return [t, t.startsWith('APEX_') ? 'APEX dictionary view (runtime)' : t.endsWith('_VIEW') ? 'view' : 'table', [...new Set(users)].join('; '), ddl];
 }));
 function tablesOfAny(r, t) { const txt = [...r.code.map((c) => c.text), ...r.attrs.filter((x) => /table-name$/.test(x.key)).map((x) => x.value)].join('\n').replace(/'[^']*'/g, ''); return new RegExp(`\\b${t}\\b`, 'i').test(txt); }
 function queryColumns(code) {
@@ -399,6 +401,10 @@ for (const p of P101) {
   const tier = T3PAGES.has(p.page) || money ? 3 : writes ? 2 : 1;
   const id = `P${p.page}.page`;
   units.push({ id, kind: 'page', name: p.name, app: equivalent ? apps : ['f101'], source: source(p), ...(equivalent && { sources: [source(p), source(equivalent)] }), tier, ...(money && { riskReason: 'writes salary or commission data' }), status: 'pending', deps: [], javaTargets: [], angularTargets: [], unresolved: [], openQuestions: [] });
+  const jobTitleGrids = apps.flatMap((a) => onPage(a, p.page, 'region').filter((r) => attr(r, 'source.table-name') === 'JOB_DETAILS_VIEW'));
+  if (jobTitleGrids.length) {
+    units.push({ id: `P${p.page}.job-titles-grid`, kind: 'region', name: 'Job Titles grid', app: jobTitleGrids.map((r) => r.app), source: source(jobTitleGrids[0]), sources: jobTitleGrids.map(source), tier: 1, status: 'pending', deps: [id], javaTargets: [], angularTargets: [], unresolved: [], openQuestions: [] });
+  }
   for (const x of processes) {
     const counterpart = onPage('f102', p.page, 'process').find((q) => q.name === x.name);
     const salary = moneyWrites(x) || counterpart && moneyWrites(counterpart);
@@ -444,7 +450,7 @@ function riskFlow(u) {
     'P22.page': 'Open the public grid → gate add/update/delete by Must Not Be Public User → submit edited rows, including salary and commission → run the grid save process.',
     'P9999.page': 'Restore remembered username on load → submit credentials to the configured login process → update the username cookie and clear page session state as configured.',
     'WF.request-workflow': 'Start the selected workflow version with the saved request ID → set Submitted → evaluate the duration rule → auto-approve or start manual approval → store the final outcome.',
-    'TASK.request-approval': 'Workflow creates Request Approval → APEX resolves the named potential owners and business administrators → display P7 task details → return the outcome to the workflow; initiator policy is unresolved (A17).',
+    'TASK.request-approval': 'Workflow creates Request Approval → APEX resolves the named potential owners and business administrators → display P7 task details → return the outcome to the workflow; ASSUMPTION A17 for the port: the initiator cannot complete their own task, pending approval.',
     'JOB.purge-tasks': 'Remove development workflow instances via apex_workflow → delete all REQUESTS rows → commit; no schedule is evidenced (A11).',
     'AUTHN.jwt': 'If switched to the custom JWT scheme → invoke validate_token as sentry → route invalid sessions to Login Page; the sentry implementation is missing and the scheme is not current (A6).',
     'AUTHN.oracle-apex-accounts': 'Require authentication on protected pages → display P9999 → validate login using the configured APEX Accounts scheme → establish the authenticated session.',

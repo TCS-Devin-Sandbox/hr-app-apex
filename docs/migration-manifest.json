@@ -275,7 +275,9 @@
       ],
       "javaTargets": [],
       "angularTargets": [],
-      "unresolved": [],
+      "unresolved": [
+        "A18: EMP_HIERARCHY_VIEW rebuilt from employees and jobs; proposed hierarchy view rules await owner approval"
+      ],
       "openQuestions": [
         "A18"
       ]
@@ -974,8 +976,40 @@
       "deps": [],
       "javaTargets": [],
       "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": []
+    },
+    {
+      "id": "P8.job-titles-grid",
+      "kind": "region",
+      "name": "Job Titles grid",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00008.yaml",
+        "line": 621
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00008.yaml",
+          "line": 621
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00008.yaml",
+          "line": 620
+        }
+      ],
+      "tier": 1,
+      "status": "pending",
+      "deps": [
+        "P8.page"
+      ],
+      "javaTargets": [],
+      "angularTargets": [],
       "unresolved": [
-        "JOB_DETAILS_VIEW definition missing; supply view DDL or approve deferral of the Job Titles grid"
+        "A5: JOB_DETAILS_VIEW rebuilt from jobs, employees and job_history; proposed CURRENT_EMPLOYEES, PAST_EMPLOYEES, MIN_SALARY, AVG_SALARY and MAX_SALARY rules await owner approval"
       ],
       "openQuestions": [
         "A5"
