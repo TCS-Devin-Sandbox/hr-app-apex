@@ -1,0 +1,76 @@
+<section class="panel report" [attr.aria-busy]="busy()">
+  @if (filters().length) {
+    <form #filterForm class="filter-bar" (submit)="$event.preventDefault(); apply(filterForm)">
+      @for (filter of filters(); track filter.key) {
+        <label>
+          {{ filter.label }}
+          @if (choiceList(filter); as choices) {
+            <select [name]="filter.key">
+              <option value=""></option>
+              @for (choice of choices; track choice.value) { <option [value]="choice.value">{{ choice.label }}</option> }
+            </select>
+          } @else {
+            <input [name]="filter.key" [type]="filter.type ?? (filter.key === 'search' ? 'search' : 'text')">
+          }
+        </label>
+      }
+      <div class="actions">
+        <button type="submit" class="primary">Go</button>
+        <button type="button" (click)="reset(filterForm)">Reset</button>
+      </div>
+    </form>
+  }
+  <app-errors [errors]="errors()" />
+  @if (result(); as data) {
+    @if (cards(); as card) {
+      <div class="card-grid">
+        @for (row of data.content; track row[rowKey()] ?? $index) {
+          <ng-container *ngTemplateOutlet="card; context: { $implicit: row }" />
+        }
+      </div>
+    } @else {
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            @for (column of visibleColumns(); track column.key) {
+              <th scope="col" [attr.aria-sort]="direction(column.key)">
+                @if (column.sortable === false) { {{ column.label }} }
+                @else { <button type="button" class="text-button" (click)="order(column.key)">
+                  {{ column.label }} @if (direction(column.key) === 'ascending') { ↑ } @if (direction(column.key) === 'descending') { ↓ }
+                </button> }
+              </th>
+            }
+            @if (actions()) { <th scope="col">Actions</th> }
+          </tr></thead>
+          <tbody>
+            @for (row of data.content; track row[rowKey()] ?? $index) {
+              <tr>
+                @for (column of visibleColumns(); track column.key) {
+                  <td>
+                    @if (column.link) {
+                      <a [routerLink]="linkFor(column.link, row)">{{ row[column.key] ?? column.label }}</a>
+                    } @else if (column.key === 'status') {
+                      <span class="status" [attr.data-status]="row[column.key]">{{ row[column.key] }}</span>
+                    } @else {
+                      {{ formatValue(row[column.display ?? column.key] ?? row[column.key], column.format) }}
+                    }
+                  </td>
+                }
+                @if (actions(); as action) { <td><ng-container *ngTemplateOutlet="action; context: { $implicit: row }" /></td> }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+    @if (!data.content.length) { <p class="empty">No data found.</p> }
+    <div class="pager">
+      <span>{{ data.totalElements ? data.page * data.size + 1 : 0 }}–{{ data.page * data.size + data.content.length }} of {{ data.totalElements }}</span>
+      <label>Rows <select [value]="size()" (change)="resize($any($event.target).value)">
+        <option value="10">10</option><option value="20">20</option><option value="50">50</option><option value="100">100</option>
+      </select></label>
+      <button type="button" (click)="goTo(page() - 1)" [disabled]="page() === 0 || busy()">Previous</button>
+      <button type="button" (click)="goTo(page() + 1)" [disabled]="page() + 1 >= data.totalPages || busy()">Next</button>
+    </div>
+  } @else if (busy()) { <p class="empty" role="status">Loading…</p> }
+</section>

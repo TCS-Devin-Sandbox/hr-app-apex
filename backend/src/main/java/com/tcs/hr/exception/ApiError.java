@@ -1,0 +1,20 @@
+package com.tcs.hr.exception;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+
+import java.time.Instant;
+import java.util.List;
+
+/** The one error body of the API. fieldErrors is empty unless the status is 400 validation. */
+@Schema(name = "ApiError")
+public record ApiError(
+        Instant timestamp,
+        int status,
+        String error,
+        String message,
+        String path,
+        List<FieldError> fieldErrors) {
+
+    public record FieldError(String field, String message) {
+    }
+}

@@ -1,0 +1,11 @@
+# Datasource is supplied by AbstractIntegrationTest (Testcontainers, @ServiceConnection).
+hr:
+  security:
+    jwt:
+      secret: test-only-jwt-secret-0123456789abcdef0123456789
+  purge:
+    enabled: false
+logging:
+  level:
+    org.testcontainers: warn
+    com.github.dockerjava: warn

@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>HR APP · Frontend Simulation</title>
+<style>
+:root{--canvas:#f5f4f2;--wash:#fbf9f8;--paper:#fff;--ink:#161513;--muted:#665f5b;--nav:#312d2a;--link:#3e686c;--brand:#3d5431;--green:#ebf8de;--line:rgba(22,21,19,.15)}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:var(--canvas);font:16px/1.5 "Oracle Sans",system-ui,sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;padding:.7rem 1.4rem;border-bottom:1px solid var(--line)}
+header strong{letter-spacing:.045em}header small{color:var(--muted);margin-left:.65rem}
+main{min-width:0;padding:clamp(1rem,3vw,2rem)}.workspace{display:grid;grid-template-columns:17.5rem minmax(0,1fr);min-height:calc(100vh - 62px)}
+nav{background:var(--nav);padding:.8rem;color:var(--paper)}nav button{display:block;width:100%;border:none;background:transparent;color:inherit}
+nav button[aria-current],nav button:hover{color:var(--ink);background:var(--wash)}nav button[data-child]{padding-left:1.4rem}
+button,input,select,textarea{font:inherit;border:1px solid #9e9892;border-radius:.25rem;background:var(--paper);color:var(--ink);padding:.4rem .65rem}
+button{cursor:pointer;text-align:left}button.primary{background:var(--brand);color:var(--paper);border-color:var(--brand)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--link);outline-offset:3px}
+h1,h2,p{margin:0 0 .9rem}h2{font-size:1.12rem}a,.link{color:var(--link)}.link{border:0;background:none;padding:0;text-decoration:underline}
+.crumb,.muted{font-size:.9rem;color:var(--muted)}.panel,.card{background:var(--paper);border:1px solid var(--line);border-radius:.25rem;margin-bottom:1rem;padding:1rem}
+.actions,.filters{display:flex;align-items:end;gap:.6rem;flex-wrap:wrap;margin-bottom:1rem}
+.fields,.cards{display:grid;gap:.75rem;grid-template-columns:repeat(auto-fit,minmax(min(14rem,100%),1fr));margin-bottom:.75rem}label{display:grid;gap:.2rem;font-size:.9rem}
+.table{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left}
+th,td{padding:.65rem;border-bottom:1px solid var(--line);white-space:nowrap}th{background:var(--wash);font-size:.9rem}
+.notice{background:var(--green);padding:.55rem .7rem;margin-bottom:1rem;border-radius:.25rem}
+.login{max-width:26rem;margin:8vh auto}.login .fields{grid-template-columns:1fr}
+.series{display:grid;grid-template-columns:12rem 1fr 4rem;gap:.6rem;align-items:center;margin-bottom:.7rem}
+.bar{height:.65rem;background:var(--link);border-radius:.25rem}.calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:var(--line)}
+.day{min-height:4rem;padding:.4rem;background:var(--paper);overflow-wrap:anywhere}
+.map{height:11rem;display:grid;place-items:center;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:30px 30px;background-color:var(--wash)}
+@media(max-width:780px){.workspace{grid-template-columns:1fr}nav{display:flex;flex-wrap:wrap;gap:.2rem}nav button{width:auto}.series{grid-template-columns:1fr 1fr 3rem}}
+</style>
+<header>
+  <div><strong>HR APP</strong><small>Simulation · sample data</small></div>
+  <div><label>Preview role <select id="role"><option>EMPLOYEE</option><option>MANAGER</option><option>ADMIN</option></select></label></div>
+</header>
+<div class="workspace"><nav id="nav" aria-label="Navigation Menu"></nav><main id="content"></main></div>
+<script id="ui-metadata" type="application/json">{"employeeFields":[{"key":"employeeId","label":"Employee Id","kind":"display","existingOnly":true},{"key":"firstName","label":"First Name","kind":"text","required":true,"max":20},{"key":"lastName","label":"Last Name","kind":"text","required":true,"max":25},{"key":"departmentId","label":"Department","kind":"select","required":true,"lov":"departments","numberValue":true},{"key":"jobId","label":"Job","kind":"select","required":true,"lov":"jobs"},{"key":"hireDate","label":"Hire Date","kind":"date","required":true,"max":255,"format":"YYYY-MM-DD"},{"key":"salary","label":"Salary","kind":"number","required":true,"max":255,"format":"FML999G999G999G999G990D00"},{"key":"commissionPct","label":"Commission %","kind":"number","max":255},{"key":"email","label":"Email","kind":"text","required":true,"max":25},{"key":"phoneNumber","label":"Phone Number","kind":"text","max":20},{"key":"managerId","label":"Manager","kind":"select","lov":"managers","numberValue":true}],"departmentFields":[{"key":"departmentId","label":"Department ID","kind":"display","existingOnly":true},{"key":"departmentName","label":"Department Name","kind":"text","required":true,"max":30},{"key":"managerId","label":"Manager","kind":"select","lov":"managers","numberValue":true},{"key":"locationId","label":"Location","kind":"select","lov":"locations","numberValue":true}],"locationFields":[{"key":"locationId","label":"Location ID","kind":"display","existingOnly":true},{"key":"streetAddress","label":"Street Address","kind":"text","max":40},{"key":"city","label":"City","kind":"text","required":true,"max":30},{"key":"postalCode","label":"Postal Code","kind":"text","max":12},{"key":"countryId","label":"Country","kind":"select","lov":"countries"},{"key":"stateProvince","label":"State Province","kind":"text","max":25},{"key":"latitude","label":"Latitude","kind":"number","max":255},{"key":"longitude","label":"Longitude","kind":"number","max":255}],"requestFields":[{"key":"requestId","label":"Request ID","kind":"display","existingOnly":true},{"key":"status","label":"Status","kind":"display","initial":"Draft"},{"key":"employeeId","label":"Employee","kind":"select","required":true,"lov":"employees","numberValue":true},{"key":"reason","label":"Reason","kind":"select","required":true,"lov":"request-reasons"},{"key":"startDate","label":"Start Date","kind":"date","required":true,"max":255,"format":"YYYY-MM-DD"},{"key":"endDate","label":"End Date","kind":"date","required":true,"max":255,"format":"YYYY-MM-DD"},{"key":"created","label":"Created","kind":"display","format":"YYYY-MM-DD HH24:MI:SS"},{"key":"updated","label":"Updated","kind":"display","format":"YYYY-MM-DD HH24:MI:SS"}],"loginFields":[{"key":"username","label":"Username","kind":"text","max":100},{"key":"password","label":"Password","kind":"password","max":100},{"key":"remember","label":"Remember username","kind":"checkbox"}],"employeesColumns":[{"key":"edit","label":"Edit","link":"/employees/{employeeId}/edit","sortable":false,"role":"EMPLOYEE"},{"key":"details","label":"Details","link":"/employees/{employeeId}","sortable":false},{"key":"employeeId","label":"Employee ID"},{"key":"firstName","label":"First Name"},{"key":"lastName","label":"Last Name"},{"key":"email","label":"Email"},{"key":"departmentId","label":"Department","display":"departmentName"},{"key":"jobId","label":"Job","display":"jobTitle"},{"key":"hireDate","label":"Hire Date","format":"YYYY-MM-DD"},{"key":"salary","label":"Salary","format":"FML999G999G999G999G990D00"}],"employeeDetailColumns":[{"key":"employeeId","label":"Employee Id"},{"key":"firstName","label":"First Name"},{"key":"lastName","label":"Last Name"},{"key":"email","label":"Email"},{"key":"departmentId","label":"Department","display":"departmentName"},{"key":"jobId","label":"Job","display":"jobTitle"},{"key":"hireDate","label":"Hire Date","format":"YYYY-MM-DD"},{"key":"salary","label":"Salary","format":"FML999G999G999G999G990D00"},{"key":"phoneNumber","label":"Phone Number"},{"key":"managerId","label":"Manager","display":"managerName"}],"jobHistoryColumns":[{"key":"startDate","label":"Start Date","format":"YYYY-MM-DD"},{"key":"endDate","label":"End Date","format":"YYYY-MM-DD"},{"key":"years","label":"Years"},{"key":"jobTitle","label":"Job"},{"key":"departmentName","label":"Department"}],"employeeDepartmentColumns":[{"key":"departmentId","label":"Department Id","display":"departmentId"},{"key":"departmentName","label":"Department Name"},{"key":"managerId","label":"Department Manager","display":"managerName"},{"key":"streetAddress","label":"Street Address"},{"key":"postalCode","label":"Postal Code"},{"key":"city","label":"City"},{"key":"stateProvince","label":"State Province"},{"key":"countryName","label":"Country Name"},{"key":"regionName","label":"Region Name"}],"jobColumns":[{"key":"jobTitle","label":"Job Title"},{"key":"jobId","label":"Job Code"},{"key":"currentEmployees","label":"Current Employees"},{"key":"pastEmployees","label":"Past Employees"},{"key":"minSalary","label":"Min Salary","format":"FML999G999G999G999G990D00"},{"key":"avgSalary","label":"Avg Salary","format":"FML999G999G999G999G990D00"},{"key":"maxSalary","label":"Max Salary","format":"FML999G999G999G999G990D00"}],"currentEmployeeColumns":[{"key":"employeeId","label":"Employee ID"},{"key":"firstName","label":"First Name"},{"key":"lastName","label":"Last Name"},{"key":"jobId","label":"JOB_ID"},{"key":"email","label":"Email"},{"key":"hireDate","label":"Hire Date","format":"YYYY-MM-DD"},{"key":"salary","label":"Salary","format":"FML999G999G999G999G990D00"}],"pastEmployeeColumns":[{"key":"employeeId","label":"Employee ID"},{"key":"firstName","label":"First Name"},{"key":"lastName","label":"Last Name"},{"key":"email","label":"Email"},{"key":"jobId","label":"JOB_ID"},{"key":"startDate","label":"Start Date","format":"YYYY-MM-DD"},{"key":"endDate","label":"End Date","format":"YYYY-MM-DD"}],"drillDownColumns":[{"key":"firstName","label":"First Name"},{"key":"lastName","label":"Last Name"},{"key":"departmentId","label":"Department","display":"departmentName"},{"key":"jobId","label":"Job","display":"jobTitle"},{"key":"hireDate","label":"Hire Date","format":"YYYY-MM-DD"},{"key":"email","label":"Email"}],"requestColumns":[{"key":"requestId","label":"Request ID","link":"/requests/{requestId}"},{"key":"status","label":"Status"},{"key":"employeeId","label":"Employee","display":"employeeName"},{"key":"reason","label":"Reason"},{"key":"days","label":"Days","sortable":false},{"key":"startDate","label":"Start Date","format":"YYYY-MM-DD"},{"key":"endDate","label":"End Date","format":"YYYY-MM-DD"},{"key":"updated","label":"Updated","format":"SINCE"}],"gridColumns":[{"key":"employeeId","label":"Employee ID"},{"key":"firstName","label":"First Name"},{"key":"lastName","label":"Last Name"},{"key":"jobId","label":"Job","display":"jobTitle"},{"key":"departmentId","label":"Department","display":"departmentName"},{"key":"managerId","label":"Manager","display":"managerName"},{"key":"hireDate","label":"Hire Date","format":"YYYY-MM-DD"},{"key":"salary","label":"Salary","format":"FML999G999G999G999G990"},{"key":"email","label":"Email"}],"gridFields":[{"key":"firstName","label":"First Name","kind":"text","max":20},{"key":"lastName","label":"Last Name","kind":"text","required":true,"max":25},{"key":"departmentId","label":"Department","kind":"select","lov":"departments","numberValue":true},{"key":"managerId","label":"Manager","kind":"select","lov":"managers","numberValue":true},{"key":"jobId","label":"Job","kind":"select","required":true,"lov":"jobs"},{"key":"hireDate","label":"Hire Date","kind":"date","required":true},{"key":"salary","label":"Salary","kind":"number"},{"key":"commissionPct","label":"Comm. %","kind":"number"},{"key":"email","label":"Email","kind":"text","required":true,"max":25},{"key":"phoneNumber","label":"Phone Number","kind":"text","max":20}]}</script>
+<script>
+const fields = JSON.parse(document.querySelector('#ui-metadata').textContent);
+const content = document.querySelector('#content');
+const menu = document.querySelector('#nav');
+const roleControl = document.querySelector('#role');
+const privileges = { EMPLOYEE: 1, MANAGER: 2, ADMIN: 3 };
+const pages = {
+  global: ['Global Page'], home: ['Home'], employees: ['Employees'], employee: ['Employee Form','employees',1],
+  hierarchy: ['Hierarchy','employees'], details: ['Employee Details','employees'], drill: ['Employee Drill Down','home'],
+  grid: ['Quick Edit','employees'], departments: ['Departments'], department: ['Department Form','departments',1],
+  locations: ['Locations','departments'], location: ['Location Form','locations',1], jobs: ['Job Titles'], charts: ['Charts','jobs'],
+  requests: ['Requests'], request: ['Request Form','requests'], calendar: ['Calendar','requests'],
+  tasks: ['Tasks','',2], task: ['Task Details','tasks',2], workflows: ['Workflows','',3], workflow: ['Workflow Form','workflows',3], login: ['Login Page']
+};
+const sample = {
+  employeeId: 3, firstName: 'Avery', lastName: 'Miller', name: 'Avery Miller', employeeName: 'Avery Miller', departmentId: 10,
+  departmentName: 'Human Resources', jobId: 'HR_REP', jobTitle: 'HR Representative', email: 'avery@example.test', hireDate: '2025-08-04',
+  salary: '$5,700.00', phoneNumber: '555.0100', managerId: 2, managerName: 'Jordan Lee', requestId: 20,
+  status: 'Under Review', startDate: '2027-01-12', endDate: '2027-01-14', reason: 'Vacation', days: 3, manager: 'Jordan Lee',
+  city: 'London', countryId: 'GB', countryName: 'United Kingdom', stateProvince: 'Greater London', locationId: 4,
+  streetAddress: '10 Example Street', postalCode: 'SW1A 1AA', currentEmployees: 5, pastEmployees: 2, minSalary: '$4,000.00',
+  avgSalary: '$5,700.00', maxSalary: '$8,000.00', created: '2027-01-02 09:10:00', updated: '2027-01-02 09:15:00'
+};
+const people = [sample, {...sample, employeeId: 4, firstName: 'Jordan', lastName: 'Lee', email: 'jordan@example.test', salary: '$7,200.00'}];
+const choices = { employees: ['Avery Miller','Jordan Lee'], managers: ['Jordan Lee'], jobs: ['HR Representative'],
+  departments: ['Human Resources'], 'request-reasons': ['Maternity Leave','Medical Appointment','Sick Leave','Vacation'], locations: ['London'], countries: ['United Kingdom'] };
+let page = 'login';
+let signedIn = false;
+let outcome = '';
+let workflow = 'Active';
+let flash = '';
+let monthOffset = 0;
+const can = n => signedIn && privileges[roleControl.value] >= n;
+const btn = (action,label,style='') => `<button type="button" class="${style}" data-action="${action}">${label}</button>`;
+const go = (target,label=pages[target][0]) => btn('go:'+target,label,'link');
+const panel = (title,body) => `<section class="panel">${title ? '<h2>'+title+'</h2>' : ''}${body}</section>`;
+const actions = (...buttons) => '<div class="actions">'+buttons.filter(Boolean).join('')+'</div>';
+function table(columns, rows, rowAction='') {
+  const visible = columns.filter(column => !column.role || can(privileges[column.role]));
+  return `<div class="table"><table><thead><tr>${visible.map(column=>'<th scope="col">'+column.label+'</th>').join('')}${rowAction ? '<th scope="col">Actions</th>' : ''}</tr></thead>
+  <tbody>${rows.map(row=>'<tr>'+visible.map((column,i)=>'<td>'+(column.link && column.key === 'employeeId' && column.label !== 'Edit' ? go('details',row[column.display || column.key] ?? column.label) :
+    column.link && column.label === 'Edit' && can(1) ? go('employee','Edit') : row[column.display || column.key] ?? (i===0 && column.link ? row.requestId : ''))+'</td>').join('')+(rowAction ? '<td>'+rowAction+'</td>' : '')+'</tr>').join('')}</tbody></table></div>`;
+}
+function filter(labels=['Search']) { return '<form class="filters">'+labels.map(label=>`<label>${label}<input name="${label}"></label>`).join('')+'<button class="primary">Go</button><button type="reset">Reset</button></form>'; }
+function form(key,record=sample,buttons='') {
+  return '<form><div class="fields">'+fields[key].map(field=>{
+    const id=field.key, label=field.label+(field.required?' *':''), value=id==='status'&&outcome?outcome:record[id]??field.initial??'';
+    if(field.kind==='display')return `<label>${label}<output>${value}</output></label>`;
+    if(field.kind==='select'){
+      const options=choices[field.lov]??[], selected=field.lov==='request-reasons'?value:options.at(-1);
+      return `<label>${label}<select><option></option>${options.map(choice=>'<option'+(choice===selected?' selected':'')+'>'+choice+'</option>').join('')}</select></label>`;
+    }
+    const type=field.kind;
+    const inputValue=type==='password'||type==='checkbox'?'':type==='number'?String(value).replace(/[^0-9.]/g,''):value;
+    return `<label>${label}<input name="${id}" type="${type}" ${field.required?'required':''} ${field.max?'maxlength="'+field.max+'"':''} value="${inputValue}"></label>`;
+  }).join('')+'</div>'+buttons+'</form>';
+}
+function chart(title, rows) {
+  return panel(title, rows.map(([label,value])=>`<div class="series"><span>${label}</span><span class="bar" style="width:${value}%"></span><span>${value}</span></div>`).join(''));
+}
+const taskColumns=[{key:'label',label:'Label'},{key:'value',label:'Display Value'}];
+const row = (label,value) => ({label,value});
+const transition = () => table([{key:'from',label:'From Status'},{key:'to',label:'To Status'},{key:'by',label:'Changed By'}],
+  [{from:'Draft',to:'Submitted',by:'Avery Miller'},{from:'Submitted',to:'Under Review',by:'Workflow'},...(outcome?[{from:'Under Review',to:outcome,by:'Jordan Lee'}]:[])]);
+function calendar(){
+  const year=2027, month=monthOffset, first=new Date(year,month,1), end=new Date(year,month+1,0).getDate();
+  const days=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  return panel(new Intl.DateTimeFormat('en',{month:'long',year:'numeric'}).format(first),actions(btn('month:-1','Previous'),btn('month:1','Next'),btn('month:0','Today'))+
+    '<div class="calendar">'+days.map(day=>'<strong class="day">'+day+'</strong>').join('')+
+    Array.from({length:first.getDay()+end},(_,i)=>{const day=i-first.getDay()+1;return '<div class="day">'+(day>0?day:'')+(!monthOffset&&day>=12&&day<=14?'<div>'+go('request','Avery Miller')+'</div>':'')+'</div>';}).join('')+'</div>');
+}
+function body(){
+  switch(page){
+    case 'global': return panel('Navigation Menu','<p>Use the menu to open the application pages. The role selector controls access in this preview.</p>');
+    case 'login': return '<section class="panel login"><h1>HR APP</h1><p class="muted">Sample sign-in. Use the role selector above.</p>'+form('loginFields',{},actions(btn('login','Sign In','primary')))+'</section>';
+    case 'home': return '<div class="cards">'+['Total Employees','Total Departments','Total Job Titles'].map((label,i)=>panel(label,go(['employees','departments','jobs'][i],['12','3','4'][i]))).join('')+'</div>'+
+      chart('Employees Distribution by Department',[['Human Resources',42],['Finance',30],['Shipping',28]])+
+      chart('Salary Growth Over the Years by Department',[['2024',52],['2025',75]])+
+      chart('Employees Distribution by Job Title',[['HR Representative',50],['Manager',20]])+
+      chart('Salary Distribution by Department',[['Human Resources',58],['Finance',81]])+
+      chart('Employees by Hire Date',[['2024',30],['2025',60]])+go('drill');
+    case 'employees': return actions(can(1)&&btn('go:employee','Create','primary'))+panel('',filter(['Search','Department','Job'])+table(fields.employeesColumns,people));
+    case 'employee': return panel('',form('employeeFields',sample,actions(btn('go:employees','Cancel'),btn('saved:employees','Create','primary'),btn('saved:employees','Apply Changes'),btn('saved:employees','Delete'))));
+    case 'details': return panel('Employee Details',table(fields.employeeDetailColumns,[sample]))+panel('Job History',table(fields.jobHistoryColumns,[sample]))+panel('Department',table(fields.employeeDepartmentColumns,[sample]))+go('hierarchy');
+    case 'hierarchy': return panel('',actions(btn('tree:close','Collapse All'),btn('tree:open','Expand All'))+'<details open><summary>Jordan Lee · Manager</summary><ul><li>'+go('details','Avery Miller · HR Representative')+'</li></ul></details>');
+    case 'drill': return panel('',filter()+table(fields.drillDownColumns,people));
+    case 'grid': return panel('',filter()+table(fields.gridColumns,people,can(1)?btn('toggle','Edit'):'')+(can(1)?actions(btn('toggle','Add Row'),btn('saved:grid','Save','primary'))+'<div id="grid-edit" hidden>'+form('gridFields')+'</div>':''));
+    case 'departments': return panel('',filter(['Search','Region','Country','City','State Province'])+'<div class="cards">'+panel('Human Resources','<p>London · United Kingdom</p>'+(can(1)?go('department') : ''))+panel('Finance','<p>Seattle · United States</p>')+'</div>');
+    case 'department': return panel('',form('departmentFields',sample,actions(btn('go:departments','Cancel'),btn('saved:departments','Apply Changes','primary'),btn('saved:departments','Delete'))));
+    case 'locations': return panel('',filter(['Search','City','Country','Department'])+'<div class="map">'+(can(1)?go('location','London · Human Resources'):'London · Human Resources')+'</div>');
+    case 'location': return panel('',form('locationFields',sample,actions(btn('go:locations','Cancel'),btn('saved:locations','Apply Changes','primary'),btn('saved:locations','Delete'))));
+    case 'jobs': return panel('Job Titles',table(fields.jobColumns,[sample]))+panel('Current Employees',table(fields.currentEmployeeColumns,people))+panel('Past Employees',table(fields.pastEmployeeColumns,[sample]));
+    case 'charts': return ['Percentage of Employees by Job Title','Average Salary by Job Title','Salary Range for Each Job','Minimum and Maximum Salary for Each Job Title'].map(title=>chart(title,[['HR Representative',45],['Manager',70]])).join('');
+    case 'requests': return actions(can(1)&&btn('go:request','Create','primary'))+panel('',filter(['Search','Employee','Status','Reason'])+table(fields.requestColumns,[{...sample,status:outcome||sample.status}],go('request','Open')));
+    case 'request': return panel('',form('requestFields',sample,actions(btn('go:requests','Cancel'),can(1)&&btn('saved:request','Save Only'),can(1)&&btn('submit','Submit Request','primary'))))+
+      (!outcome&&can(2)?panel('Request Approval',actions(btn('go:task','Approve'),btn('go:task','Reject'))):'')+panel('Transition History',transition());
+    case 'calendar': return calendar();
+    case 'tasks': return panel('',filter(['Search','Priority','State'])+'<article class="card"><h2>'+go('task','Request Approval')+'</h2><p>'+(outcome?'Completed':'Assigned')+' · Normal</p></article>');
+    case 'task': return panel('Request Approval',actions(go('request'),!outcome&&can(2)&&btn('approve','Approve','primary'),!outcome&&can(2)&&btn('reject','Reject'))+
+      table(taskColumns,[row('Owner','Jordan Lee'),row('Initiator','Avery Miller'),row('Priority','Normal'),row('Outcome',outcome||'Pending')]))+panel('History',transition());
+    case 'workflows': return panel('',filter(['Search','Workflow','State'])+'<article class="card"><h2>'+go('workflow','Request Workflow')+'</h2><p>'+workflow+' · Avery Miller</p></article>');
+    case 'workflow': return panel('Request Workflow','<p>'+workflow+'</p>'+actions(btn('go:request','Request Form'),
+      !outcome&&btn(workflow==='Suspended'?'resume':'suspend',workflow==='Suspended'?'Resume':'Suspend'),!outcome&&btn('terminate','Terminate'))) +
+      panel('Activities','<ol><li>Evaluate Request Duration</li><li>Manual Approval</li></ol>')+panel('Variables and Parameters',table(taskColumns,[row('Request ID','20')]))+panel('History',transition());
+    default: return '';
+  }
+}
+function render(){
+  const menuPages=['global','home','employees','hierarchy','grid','departments','locations','jobs','charts','requests','calendar','tasks','workflows','login'];
+  menu.innerHTML=menuPages.filter(key=>!pages[key][2]||can(pages[key][2])).map(key=>
+    `<button type="button" data-action="go:${key}" ${pages[key][1]?'data-child':''} ${page===key?'aria-current="page"':''}>${pages[key][0]}</button>`).join('');
+  const [title,parent]=pages[page];
+  content.innerHTML=(page==='login'?'':`<p class="crumb">${parent ? go(parent)+' / ' : ''}${title}</p><h1>${title}</h1>`)+(flash?'<p class="notice" role="status">'+flash+'</p>':'')+body();
+}
+document.addEventListener('click',event=>{
+  const action=event.target.closest('button[data-action]')?.dataset.action;
+  if(!action)return;
+  const [name,target]=action.split(':'); flash='';
+  if(name==='go')page=target;
+  else if(name==='login'){signedIn=true;page='home';}
+  else if(name==='saved'){page=target;flash='Sample changes saved';}
+  else if(name==='submit')flash='Sample request submitted';
+  else if(name==='approve'||name==='reject'){outcome=name==='approve'?'Approved':'Rejected';workflow='Completed';flash='Task '+outcome.toLowerCase();}
+  else if(name==='suspend')workflow='Suspended';
+  else if(name==='resume')workflow='Active';
+  else if(name==='terminate')workflow='Terminated';
+  else if(name==='month')monthOffset=target==='0'?0:monthOffset+Number(target);
+  else if(name==='toggle'){const editor=document.querySelector('#grid-edit');editor.hidden=!editor.hidden;return;}
+  else if(name==='tree'){document.querySelector('details').open=target==='open';return;}
+  render();
+});
+document.addEventListener('submit',event=>{event.preventDefault();if(page==='login'){signedIn=true;page='home';render();}});
+roleControl.addEventListener('change',()=>{signedIn=true;if(page==='login'||!can(pages[page][2]??1))page='home';flash='';render();});
+render();
+</script>
+</html>
