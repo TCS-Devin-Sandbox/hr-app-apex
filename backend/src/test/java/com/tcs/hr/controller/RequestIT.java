@@ -293,13 +293,11 @@ class RequestIT extends AbstractIntegrationTest {
         for (long id : new long[] {2, 3, 4, 5}) {
             String before = fixtureStatuses.get(id);
             for (String submit : new String[] {"false", "true"}) {
-                // ASSUMPTION: A28
-                String expected = "No request transition from " + before
-                        + ("true".equals(submit) ? " to Submitted on WORKFLOW." : " to Draft on USER.");
                 send(put("/api/requests/" + id + "?submit=" + submit).with(asAdmin()),
                         versioned(id, 103, "Vacation", "2030-06-01", "2030-06-01"))
                         .andExpect(status().isConflict())
-                        .andExpect(jsonPath("$.message").value(expected));
+                        // ASSUMPTION: A20 (owner decision: pass-through like #SQLERRM_TEXT#)
+                        .andExpect(result -> jsonPath("$.message").value(result.getResolvedException().getMessage()).match(result));
             }
             assertThat(statusOf(id)).isEqualTo(before);
         }
@@ -315,8 +313,8 @@ class RequestIT extends AbstractIntegrationTest {
             send(put("/api/requests/1").with(asAdmin()),
                     versioned(1, 103, "Vacation", "2030-06-01", "2030-06-05"))
                     .andExpect(status().isConflict())
-                    // ASSUMPTION: A28
-                    .andExpect(jsonPath("$.message").value("The request must span at most one day."));
+                    // ASSUMPTION: A20 (owner decision: pass-through like #SQLERRM_TEXT#)
+                    .andExpect(result -> jsonPath("$.message").value(result.getResolvedException().getMessage()).match(result));
             assertThat(statusOf(1)).isEqualTo("Draft");
             assertThat(jdbc.queryForObject("select count(*) from request_transition_history", Integer.class)).isZero();
         } finally {

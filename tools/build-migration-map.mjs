@@ -25,6 +25,7 @@ const lineCount = (path) => {
 };
 const citation = /((?:export\/f\d+\/[\w/.-]*\/)?)([\w-]+\.(?:yaml|sql)):(\d+(?:\s*[–-]\s*\d+)?(?:\s*,\s*\d+(?:\s*[–-]\s*\d+)?)*)/g;
 const comment = /^\s*(?:\/\/|\/\*|\*|--)/;
+const sqlComment = /^\s*COMMENT\s+ON\b[^;]*?\s+IS\s+'((?:[^']|'')*)'\s*;/gim;
 const sourceFiles = [['frontend/src/app', '.ts'], ['backend/src/main/java', '.java'],
   ['backend/src/main/resources/db/migration', '.sql']];
 for (const [directory, extension] of sourceFiles) {
@@ -32,8 +33,11 @@ for (const [directory, extension] of sourceFiles) {
     if (!file.endsWith(extension) || file.endsWith('.spec.ts')) continue;
     const path = `${directory}/${file}`;
     let base = '';
-    for (const text of read(path).split('\n')) {
-      if (!comment.test(text)) { base = ''; continue; }
+    const content = read(path);
+    const lines = content.split('\n').map((text) => comment.test(text) ? text : '');
+    const sqlComments = extension === '.sql' ? [...content.matchAll(sqlComment)].map(([, value]) => value) : [];
+    for (const text of [...lines, ...sqlComments.flatMap((value) => ['', value])]) {
+      if (!text) { base = ''; continue; }
       for (const [, dir, name, locations] of text.matchAll(citation)) {
         if (dir) base = dir;
         else if (!base) continue;
@@ -150,29 +154,46 @@ function exportRows(app) {
 
 const short = (source) => source.replace(/^export\/f\d+\/readable\/application\//, '');
 const blockRows = new Map();
+const blockRanges = new Map();
+const sqlSource = (row) => `export/${row.app}/${row.app}.sql`;
 const exactCitations = (row) => {
   const paths = new Set(cited.get(`${row.file}:${row.line}`) ?? []);
-  if (row.sqlLine) (cited.get(`export/${row.app}/${row.app}.sql:${row.sqlLine}`) ?? []).forEach((path) => paths.add(path));
+  if (row.sqlLine) (cited.get(`${sqlSource(row)}:${row.sqlLine}`) ?? []).forEach((path) => paths.add(path));
   (blockRows.get(row) ?? []).forEach((path) => paths.add(path));
   return [...paths];
 };
-const rangeCitations = (row) => ranges.filter(({ source, from, to }) => source === row.file && from <= row.line && row.line <= to);
+const rangeCitations = (row) => [
+  ...(blockRanges.get(row) ?? []),
+  ...ranges.filter(({ source, from, to }) => (source === row.file && from <= row.line && row.line <= to) ||
+    (row.sqlLine && source === sqlSource(row) && from <= row.sqlLine && row.sqlLine <= to)),
+];
 
 function indexBlocks(rows) {
   // A citation of an attribute line inside a component's YAML block names the innermost enclosing component.
   const byFile = Map.groupBy(rows, (row) => row.file);
+  const contents = new Map();
+  const indent = (text) => /^\s*/.exec(text)[0].length;
+  function ownerOf(file, line) {
+    const fileRows = byFile.get(file);
+    if (!fileRows || fileRows.some((row) => row.line === line)) return;
+    if (!contents.has(file)) contents.set(file, read(file).split(/\r?\n/));
+    const lines = contents.get(file);
+    const depth = indent(lines[line - 1] ?? '');
+    return fileRows.filter((row) => row.line < line && indent(lines[row.line - 1]) < depth)
+      .sort((x, y) => y.line - x.line)[0];
+  }
   for (const [key, paths] of cited) {
     const [, file, line] = /^(.*):(\d+)$/.exec(key);
-    const fileRows = byFile.get(file);
-    if (!fileRows || fileRows.some((row) => row.line === Number(line))) continue;
-    const lines = read(file).split(/\r?\n/);
-    const indent = (text) => /^\s*/.exec(text)[0].length;
-    const depth = indent(lines[Number(line) - 1] ?? '');
-    const owner = fileRows.filter((row) => row.line < Number(line) && indent(lines[row.line - 1]) < depth)
-      .sort((x, y) => y.line - x.line)[0];
+    const owner = ownerOf(file, Number(line));
     if (!owner) continue;
     if (!blockRows.has(owner)) blockRows.set(owner, new Set());
     paths.forEach((path) => blockRows.get(owner).add(path));
+  }
+  for (const range of ranges) {
+    const owner = ownerOf(range.source, range.from);
+    if (!owner) continue;
+    if (!blockRanges.has(owner)) blockRanges.set(owner, []);
+    blockRanges.get(owner).push(range);
   }
 }
 
@@ -200,10 +221,11 @@ function mapping(row, pages, recent, rows) {
     return [paths, 'Reference only', paths.length ? 'Target is the f101 implementation (A1).' : 'Not baseline (A1).'];
   }
   const exact = exactCitations(row);
+  const covering = rangeCitations(row);
+  const citedPaths = [...new Set([...exact, ...covering.map(({ path }) => path)])];
   const schemes = roleSchemes(row, rows);
   if (schemes.length) {
-    const paths = new Set(exact);
-    rangeCitations(row).forEach(({ path }) => paths.add(path));
+    const paths = new Set(citedPaths);
     const notes = new Set();
     for (const scheme of schemes) {
       const { paths: schemePaths, note } = details(direct(scheme));
@@ -215,20 +237,19 @@ function mapping(row, pages, recent, rows) {
   }
   if (matches.length) {
     const { paths, note } = details(matches);
-    const all = [...new Set([...paths, ...exact])];
+    const all = [...new Set([...paths, ...citedPaths])];
     const status = matches.some(({ ui }) => ui?.status === 'blocked') ? 'Blocked' :
       all.length ? 'Mapped' : 'Reference only';
     return [all, status, note || 'No deviation recorded on the matched manifest unit.'];
   }
   if (row.kind.startsWith('theme.')) {
-    return [['frontend/src/styles.scss', 'frontend/src/styles/_variables.scss', ...exact], 'Theme context',
+    return [['frontend/src/styles.scss', 'frontend/src/styles/_variables.scss', ...citedPaths], 'Theme context',
       'No one-for-one Universal Theme port (A39).'];
   }
-  if (exact.length) return [exact, 'Source cited', 'Direct code citation; parity not asserted.'];
+  if (exact.length) return [citedPaths, 'Source cited', 'Direct code citation; parity not asserted.'];
   const chain = ancestors(row, recent);
   const owner = chain.findIndex((parent) => direct(parent).length);
   const citedParent = chain.slice(0, owner < 0 ? chain.length : owner).find((parent) => exactCitations(parent).length);
-  const covering = rangeCitations(row);
   if (covering.length || citedParent) {
     const paths = new Set(covering.map(({ path }) => path));
     if (citedParent) exactCitations(citedParent).forEach((path) => paths.add(path));
@@ -252,7 +273,6 @@ function mapping(row, pages, recent, rows) {
 
 const mapped = [];
 function render(rows) {
-  indexBlocks(rows);
   const pages = new Map(rows.filter((row) => row.kind === 'page').map((row) => [row.page, direct(row)]));
   const groups = Map.groupBy(rows, (row) => row.page ? `P${row.page} — ${row.pageName}` : 'Shared and application components');
   const tables = [];
@@ -278,9 +298,10 @@ function verifyCitations() {
   const problems = [];
   for (const { row, paths, status, recent } of mapped) {
     if (row.app !== 'f101') continue;
-    const missing = exactCitations(row).filter((path) => !paths.includes(path));
+    const sources = new Set([...exactCitations(row), ...rangeCitations(row).map(({ path }) => path)]);
+    const missing = [...sources].filter((path) => !paths.includes(path));
     if (missing.length) problems.push(`${row.file}:${row.line} ${row.kind} ${row.name}: cited by ${missing.join(', ')} but not mapped to it`);
-    const covered = rangeCitations(row).length || ancestors(row, recent).some((parent) => exactCitations(parent).length);
+    const covered = sources.size || ancestors(row, recent).some((parent) => exactCitations(parent).length);
     if (status === 'Unmapped' && covered) problems.push(`${row.file}:${row.line} ${row.kind} ${row.name}: cited but Unmapped`);
   }
   if (problems.length) throw new Error(`Citation coverage failed:\n${problems.join('\n')}`);
@@ -288,6 +309,7 @@ function verifyCitations() {
 }
 
 const apps = ['f101', 'f102'].map((app) => ({ app, ...exportRows(app) }));
+indexBlocks(apps.flatMap(({ rows, details }) => [...rows, ...details]));
 const job = { kind: 'job', name: 'Purge tasks', file: 'sql/purge_tasks.sql', line: 1 };
 const sections = apps.map(({ app, rows }) => `### ${app}\n\n${rows.length} export rows.\n\n${render(rows)}`);
 sections.push(`### Oracle maintenance script\n\n${render([job]).replace('Shared and application components', 'Purge job')}`);

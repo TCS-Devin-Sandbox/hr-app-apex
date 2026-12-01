@@ -82,16 +82,87 @@ Open <http://localhost:4200/>. The [Angular dev proxy](frontend/proxy.conf.json)
 
 See the [API contract](docs/api-contract.md) for exact paths, fields, access and per-operation checks. Date values travel as ISO-8601, and authenticated calls use `Authorization: Bearer <token>`. Access below is the contract minimum, not a substitute for task ownership and other guards.
 
-| Area | Contract paths | Access / purpose |
+| Method | Path | Minimum access |
 |---|---|---|
-| Login and session | `POST /api/auth/login`, `GET /api/auth/me`, `GET /api/me` | Public login; authenticated identity, navigation and permissions |
-| Dashboard, charts and calendar | `/api/dashboard/*`, `/api/charts/*`, `/api/calendar` | Public reads, including dashboard drill-down |
-| HR records | `/api/employees`, `/api/departments`, `/api/locations`, `/api/jobs` and subresources | Public reads; employee/department/location writes (including Quick Edit) require EMPLOYEE or above |
-| Lookups | `/api/lovs`, `/api/lovs/{name}`, `/api/countries`, `/api/regions` | EMPLOYEE or above |
-| Leave requests | `/api/requests` and subresources | Public list/detail reads; history and writes require EMPLOYEE or above |
-| Approval tasks | `/api/tasks` and subresources | Participant-scoped reads; operations use initiator, owner and/or role checks per contract |
-| Workflow console | `/api/workflows` and subresources | ADMIN |
-| API documentation | `/v3/api-docs`, `/swagger-ui.html` | Public target tooling |
+| `POST` | `/api/auth/login` | Public |
+| `GET` | `/api/auth/me` | EMPLOYEE |
+| `GET` | `/api/me` | EMPLOYEE |
+| `GET` | `/api/dashboard/kpis` | Public |
+| `GET` | `/api/dashboard/employees-by-department` | Public |
+| `GET` | `/api/dashboard/employees-by-hire-year` | Public |
+| `GET` | `/api/dashboard/employees-by-job` | Public |
+| `GET` | `/api/dashboard/salary-growth` | Public |
+| `GET` | `/api/dashboard/salary-distribution` | Public |
+| `GET` | `/api/dashboard/drill-down` | Public |
+| `GET` | `/api/charts/employees-by-job` | Public |
+| `GET` | `/api/charts/average-salary-by-job` | Public |
+| `GET` | `/api/charts/salary-range-by-job` | Public |
+| `GET` | `/api/calendar` | Public |
+| `GET` | `/api/employees` | Public |
+| `POST` | `/api/employees` | EMPLOYEE |
+| `GET` | `/api/employees/{id}` | Public |
+| `PUT` | `/api/employees/{id}` | EMPLOYEE |
+| `PATCH` | `/api/employees/{id}` | EMPLOYEE |
+| `DELETE` | `/api/employees/{id}` | EMPLOYEE |
+| `POST` | `/api/employees/batch` | EMPLOYEE |
+| `GET` | `/api/employees/hierarchy` | Public |
+| `GET` | `/api/employees/{id}/hierarchy` | Public |
+| `GET` | `/api/employees/{id}/department` | Public |
+| `GET` | `/api/employees/{id}/job-history` | Public |
+| `GET` | `/api/departments` | Public |
+| `GET` | `/api/departments/facets` | Public |
+| `POST` | `/api/departments` | EMPLOYEE |
+| `GET` | `/api/departments/{id}` | Public |
+| `PUT` | `/api/departments/{id}` | EMPLOYEE |
+| `DELETE` | `/api/departments/{id}` | EMPLOYEE |
+| `GET` | `/api/locations` | Public |
+| `GET` | `/api/locations/facets` | Public |
+| `POST` | `/api/locations` | EMPLOYEE |
+| `GET` | `/api/locations/{id}` | Public |
+| `PUT` | `/api/locations/{id}` | EMPLOYEE |
+| `DELETE` | `/api/locations/{id}` | EMPLOYEE |
+| `GET` | `/api/jobs` | Public |
+| `GET` | `/api/jobs/{id}/current-employees` | Public |
+| `GET` | `/api/jobs/{id}/past-employees` | Public |
+| `GET` | `/api/lovs` | EMPLOYEE |
+| `GET` | `/api/lovs/{name}` | EMPLOYEE |
+| `GET` | `/api/countries` | EMPLOYEE |
+| `GET` | `/api/regions` | EMPLOYEE |
+| `GET` | `/api/requests` | Public |
+| `GET` | `/api/requests/{id}` | Public |
+| `GET` | `/api/requests/{id}/history` | EMPLOYEE |
+| `POST` | `/api/requests` | EMPLOYEE |
+| `PUT` | `/api/requests/{id}` | EMPLOYEE |
+| `DELETE` | `/api/requests/{id}` | EMPLOYEE |
+| `GET` | `/api/tasks` | Authenticated |
+| `GET` | `/api/tasks/{id}` | Task participant |
+| `POST` | `/api/tasks/{id}/claim` | MANAGER |
+| `POST` | `/api/tasks/{id}/release` | MANAGER |
+| `POST` | `/api/tasks/{id}/approve` | MANAGER |
+| `POST` | `/api/tasks/{id}/reject` | MANAGER |
+| `POST` | `/api/tasks/{id}/delegate` | MANAGER |
+| `POST` | `/api/tasks/{id}/priority` | ADMIN |
+| `POST` | `/api/tasks/{id}/due-date` | ADMIN |
+| `POST` | `/api/tasks/{id}/cancel` | ADMIN |
+| `POST` | `/api/tasks/{id}/request-information` | MANAGER who owns the task |
+| `POST` | `/api/tasks/{id}/submit-information` | Authenticated task initiator |
+| `POST` | `/api/tasks/{id}/invite-participant` | ADMIN |
+| `POST` | `/api/tasks/{id}/remove-participant` | ADMIN |
+| `POST` | `/api/tasks/{id}/update-parameter` | ADMIN or MANAGER who owns the task |
+| `GET` | `/api/tasks/{id}/comments` | Task participant |
+| `POST` | `/api/tasks/{id}/comments` | MANAGER |
+| `GET` | `/api/tasks/{id}/history` | MANAGER |
+| `GET` | `/api/tasks/{id}/delegates` | MANAGER |
+| `GET` | `/api/workflows` | ADMIN |
+| `GET` | `/api/workflows/{id}` | ADMIN |
+| `GET` | `/api/workflows/{id}/activities/{activityId}/audit` | ADMIN |
+| `POST` | `/api/workflows/{id}/suspend` | ADMIN |
+| `POST` | `/api/workflows/{id}/resume` | ADMIN |
+| `POST` | `/api/workflows/{id}/terminate` | ADMIN |
+| `POST` | `/api/workflows/{id}/retry` | ADMIN |
+| `PUT` | `/api/workflows/{id}/variables/{staticId}` | ADMIN |
+| `GET` | `/v3/api-docs` | Public |
+| `GET` | `/swagger-ui.html` | Public |
 
 ### Tests and checks
 

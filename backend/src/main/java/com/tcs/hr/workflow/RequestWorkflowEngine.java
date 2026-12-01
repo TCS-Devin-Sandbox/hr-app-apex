@@ -114,6 +114,7 @@ public class RequestWorkflowEngine {
                 initiator, user.role(), null, null);
         complete(workflow, Activity.REQUEST_SUBMITTED, now, initiator, statusNote(from, RequestStatus.SUBMITTED));
 
+        // APEX: f101 Request Workflow v1.3, Evaluate days connection, export/f101/readable/application/shared_components/workflows.yaml:509–517.
         boolean review = WorkflowRules.moreThanOneDay(request.getStartDate(), request.getEndDate());
         complete(workflow, Activity.MORE_THAN_ONE_DAY, now, initiator, "result " + (review ? "TRUE" : "FALSE"));
         if (review) {
@@ -121,6 +122,7 @@ public class RequestWorkflowEngine {
                     initiator, null, null, null);
             complete(workflow, Activity.REQUEST_UNDER_REVIEW, now, initiator,
                     statusNote(RequestStatus.SUBMITTED, RequestStatus.UNDER_REVIEW));
+            // APEX: f101 Request Workflow v1.3, Manual Approval connection, export/f101/readable/application/shared_components/workflows.yaml:596–604.
             WorkflowActivity waiting = activity(workflow, Activity.MANUAL_APPROVAL, ACTIVITY_WAITING, now, null);
             audit(workflow, waiting.getActivityId(), "WAIT_ACTIVITY",
                     "Activity \"" + Activity.MANUAL_APPROVAL.displayName() + "\" is waiting for the task", initiator);
@@ -196,7 +198,8 @@ public class RequestWorkflowEngine {
         audits.save(row);
     }
 
-    // APEX: f101 Request Workflow v1.3 activities (Start through End), export/f101/readable/application/shared_components/workflows.yaml:459.
+    // APEX: f101 Request Workflow v1.3, Approved/Rejected connections to End and End activity,
+    // export/f101/readable/application/shared_components/workflows.yaml:761–769, 795–812.
     private void finish(WorkflowInstance workflow, LocalDateTime now, String user) {
         complete(workflow, Activity.END, now, user, null);
         workflow.setState(STATE_COMPLETED);
