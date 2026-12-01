@@ -40783,7 +40783,7 @@
         {
           "key": "settings.code",
           "line": 1315,
-          "lang": "text",
+          "lang": "javascript",
           "text": "if ( this.data.successMessage ) {\n    apex.message.showPageSuccess(this.data.successMessage.text);\n}"
         }
       ]
@@ -41051,7 +41051,7 @@
         {
           "key": "settings.code",
           "line": 1394,
-          "lang": "text",
+          "lang": "javascript",
           "text": "apex.message.showPageSuccess('Task claimed' );"
         }
       ]
@@ -41425,7 +41425,7 @@
         {
           "key": "settings.code",
           "line": 1503,
-          "lang": "text",
+          "lang": "javascript",
           "text": "apex.message.showPageSuccess('Task approved' );"
         }
       ]
@@ -41799,7 +41799,7 @@
         {
           "key": "settings.code",
           "line": 1612,
-          "lang": "text",
+          "lang": "javascript",
           "text": "apex.message.showPageSuccess('Task rejected' );"
         }
       ]
@@ -45492,6 +45492,11 @@
           "key": "settings.name(s)",
           "value": "Admin Role",
           "line": 15
+        },
+        {
+          "key": "server-cache.evaluation-point",
+          "value": "Once per Session",
+          "line": 18
         }
       ],
       "code": []
@@ -45528,6 +45533,11 @@
           "key": "settings.name(s)",
           "value": "Admin Role,User Role",
           "line": 33
+        },
+        {
+          "key": "server-cache.evaluation-point",
+          "value": "Once per Session",
+          "line": 36
         }
       ],
       "code": []
