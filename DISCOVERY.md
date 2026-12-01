@@ -1,3361 +1,2331 @@
 # DISCOVERY — Oracle APEX HR app (f101 / f102)
 
-Phase 0 of the modernization of the APEX "HR APP" to React + TypeScript (`frontend/`), Java Spring Boot (`backend/`) and PostgreSQL (`ddl/`). This document is analysis only: no application code is added and no legacy file (`export/`, `sql/`) is changed.
+Phase 0 of the modernization to Angular 21 + Java 21 / Spring Boot 3.3.x + PostgreSQL 14+.
+The only source of truth is the export (`export/f101`, `export/f102`, the two zips) and `sql/`.
+Tables marked "generated" below are produced by `node tools/build-discovery.mjs` from
+`docs/analysis/raw/*.json`, which `node tools/apex-dump.mjs` writes from the export; do not edit them by hand.
+Every row carries `file:line` relative to `export/` (YAML line in `readable/application/...`).
 
-## 1. Scope, sources and method
+## 0. Export layout and method
 
-| Source | Content | Role |
+- Each application is exported twice: a split install script (`fNNN/fNNN.sql` plus the
+  `fNNN.zip` archive) and the APEX 24.1 "readable" YAML tree (`fNNN/readable/application/`):
+  `fNNN.yaml` (application), `pages/pNNNNN.yaml` (one per page), `shared_components/*.yaml`
+  (LOVs, lists, breadcrumbs, authentication, authorization, ACL roles, build options, static
+  files, plugins, `workflows.yaml`, `task_definitions.yaml`), `shared_components/theme_42/`,
+  `supporting_objects/`. There is no JSON and no DDL.
+- `tools/apex-dump.mjs <appDir> --format tsv|json|md` parses the YAML with a line-aware parser
+  (`tools/lib/apex-yaml.mjs`), emits one row per construct (page, region, item, button,
+  validation, process with its PL/SQL, branch, dynamic action and its actions, computation,
+  LOV, authorization scheme and every reference to one, plus lists, breadcrumbs, workflow,
+  task definition, templates) with YAML file and line and, where the component id is found, the
+  line in `fNNN.sql`. Raw output: `docs/analysis/raw/f101.*`, `docs/analysis/raw/f102.*`.
+  Theme template-option groups and global template options are not dumped (they are
+  presentation-only switches; the templates themselves are).
+- Row counts per construct (generated):
+
+<!-- GEN:counts -->
+| construct (rows in docs/analysis/raw/fNNN.tsv) | f101 | f102 |
 |---|---|---|
-| `export/f101/f101.sql` (30,335 lines, APEX 24.1.7) | full install script of application 101 | **primary application** |
-| `export/f101/readable/application/` | readable YAML: `f101.yaml`, `page_groups.yaml`, `pages/pNNNNN.yaml` (22 pages), `shared_components/*.yaml`, `supporting_objects/` | primary, used for all line references |
-| `export/f102/f102.sql` (29,002 lines, APEX 24.1.0), `export/f102/readable/application/` | application 102 (19 pages) | **variant**: differences are documented in section 9, never merged |
-| `export/f101.zip`, `export/f102.zip` | original archives | untouched |
-| `sql/purge_tasks.sql` | maintenance script | documented in section 8 |
-| `README.md` | says the app is "built on the Oracle HR sample schema" | basis for the inferred DDL |
+| page | 22 | 19 |
+| region | 83 | 75 |
+| item | 65 | 63 |
+| button | 59 | 59 |
+| validation | 2 | 2 |
+| process | 41 | 40 |
+| branch | 1 | 1 |
+| dynamic-action | 35 | 35 |
+| dynamic-action.action | 63 | 63 |
+| computation | 0 | 0 |
+| region.facet | 26 | 26 |
+| region.column | 158 | 132 |
+| lov (shared definitions + inline) | 35 | 35 |
+| authorization scheme (definitions) | 2 | 2 |
+| list.entry | 16 | 14 |
+| workflow.version | 2 | 2 |
+| workflow.version.activity | 18 | 18 |
+| workflow.version.activity.connection | 20 | 20 |
+| task-definition | 1 | 1 |
+<!-- /GEN:counts -->
 
-Method: four analysis slices (DB objects and SQL, HR data pages, request/workflow pages, shared components and workflow) were merged and checked against the files. The page list (section 3), the component census (section 13) and both code appendices are generated mechanically from the YAML, and every SQL/PL/SQL/JavaScript block quoted in this document was compared with the export text.
+## 1. Applications
 
-Legend used throughout:
+| | f101 | f102 |
+|---|---|---|
+| Name / alias | `HR APP` (`f101/readable/application/f101.yaml:1`) | `HR APP` (`f102/readable/application/f102.yaml:1`) |
+| APEX version of export | 24.1.7 | 24.1.0 |
+| Pages | 22 (0, 1–11, 13–19, 21, 22, 9999) | 19 (no 9, 10, 22) |
+| Parsing schema | `HR` | `HR` |
+| Current authentication | Oracle APEX Accounts | Oracle APEX Accounts |
+| Page security | 16 pages `Page Is Public` | every page except login requires authentication |
+| Request Workflow active version | 1.3 (1.4 in development) | 1.1 (1.2 in development) |
 
-| Mark | Meaning |
-|---|---|
-| **EXP** / [V] | stated in the export |
-| **HR** | taken from the standard Oracle HR sample schema; not present in the export |
-| **INF** / [I] | inferred from usage or from documented APEX behaviour; every inference that drives a design decision is listed in section 11 |
-| `pNN` | `export/f101/readable/application/pages/p000NN.yaml` |
+What the export shows the application is for: an HR demo on the Oracle HR sample schema
+(`README.md`): dashboard charts (p1), employee report/form/drill-down (p2, p3, p5, p10, p22),
+organisation chart (p4), department search and form (p6, p13), job titles (p8), salary charts
+(p9), locations map and form (p11, p14), and an absence-request process (p15 list, p16 form,
+p17 calendar) approved through the APEX Request Workflow and the Request Approval human task
+(p18/p19 workflow console, p21/p7 task inbox and details). f102 is an earlier variant of the
+same application: same pages minus 9, 10, 22, login required everywhere, an older workflow
+version. Differences are listed in section 7.
 
-## 2. Summary
+## 2. Pages
 
-| Topic | Finding |
-|---|---|
-| Application | "HR APP", parsing schema `HR`, Universal Theme 42, PWA enabled, authentication scheme "Oracle APEX Accounts" in both apps |
-| Pages | f101: 22 pages (0, 1-11, 13-19, 21, 22, 9999). f102: 19 pages (no 9, 10, 22) |
-| Business areas | dashboard (1), employees (2, 3, 4, 5, 22), departments (6, 13), locations (11, 14), job titles (8, 9), drill-down (10), leave requests (15, 16, 17), approval tasks (21, 7), workflow console (18, 19), login (9999) |
-| Workflow | one workflow "Request Workflow" that sets `REQUESTS.STATUS` and creates one approval task for requests longer than one day; f101 active version 1.3, f102 active version 1.1 (different threshold) |
-| Security in the export | no page has an authorization scheme or page group. f101: 16 public pages, write components guarded by the built-in "Must Not Be Public User". f102: every page except Login requires authentication. "Admin Auth Scheme" hides two menu entries only; "User Auth Scheme" is unused |
-| DDL | **none in either export** (no tables, views, sequences, triggers, packages, seed data; `supporting_objects` is an empty definition in f101 and absent in f102). All DDL in section 6 is inferred |
-| Custom database code | none available: the only custom function referenced, `validate_token`, has no source |
-| Hand-written logic | SQL queries of reports/charts, 6 workflow SQL/PL/SQL blocks, one PL/SQL process on page 5, the page 16 workflow start, and the APEX-generated task/workflow console code on pages 7, 18, 19, 21 (section 7, Appendix A) |
+All pages from both exports (generated). Authorization column = page-level authorization scheme; component
+level schemes are in section 4.
 
-## 3. Page list
+<!-- GEN:pages -->
+| app | id | name | alias | mode / template | authentication | page authorization scheme | regions (type) | items | processes | dynamic actions | buttons | validations | branches | source |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| f101 | 0 | Global Page |  | Global / Theme Default |  | none |  | 0 | 0 | 0 | 0 | 0 | 0 | f101/readable/application/pages/p00000.yaml:3 |
+| f101 | 1 | Home | HOME | Normal / Theme Default | Page Is Public | none | Employees Distribution by Department (Chart); Salary Growth Over the Years by Department (Chart); Employees Distribution by Job Title (Chart); KPI Cards (Cards); Salary Distribution by Department (Chart); Employees by Hire Date (Chart) | 0 | 0 | 0 | 0 | 0 | 0 | f101/readable/application/pages/p00001.yaml:3 |
+| f101 | 2 | Employees | EMPLOYEES | Normal / Theme Default | Page Is Public | none | Employees (Interactive Report); Breadcrumb (Breadcrumb) | 0 | 0 | 1 | 1 | 0 | 0 | f101/readable/application/pages/p00002.yaml:3 |
+| f101 | 3 | Employee Form | EMPLOYEE-FORM | Modal Dialog / Drawer | Page Requires Authentication | none | Employee Form (Form); Buttons (Static Content) | 11 | 3 | 1 | 4 | 0 | 0 | f101/readable/application/pages/p00003.yaml:3 |
+| f101 | 4 | Employee Hierarchy | EMPLOYEE-HIERARCHY | Normal / Theme Default | Page Is Public | none | Breadcrumb (Breadcrumb); Hierarchy (Tree) | 0 | 0 | 2 | 2 | 0 | 0 | f101/readable/application/pages/p00004.yaml:3 |
+| f101 | 5 | Employee Details | EMPLOYEE-DETAILS | Normal / Left Side Column | Page Is Public | none | Employee (Static Content); Details (Classic Report); Breadcrumb (Breadcrumb); Region Display Selector (Region Display Selector); Job History (Classic Report); Department (Classic Report); Hierarchy (Tree) | 3 | 1 | 1 | 1 | 0 | 0 | f101/readable/application/pages/p00005.yaml:3 |
+| f101 | 6 | Departments | DEPARTMENTS | Normal / Left Side Column | Page Is Public | none | Breadcrumb (Breadcrumb); Search Results (Cards); Search (Faceted Search); Button Bar (Static Content) | 1 + 5 facets | 0 | 0 | 1 | 0 | 0 | f101/readable/application/pages/p00006.yaml:3 |
+| f101 | 7 | Task Details |  | Modal Dialog / Drawer | Page Requires Authentication | none | Subject (Dynamic Content); Overview (Classic Report); Details (Classic Report); Edit Task (Static Content); Delegate (Static Content); Priority (Static Content); Due (Static Content); Request Information (Static Content); Submit Information (Static Content); Invite Participant (Static Content); Remove Participant (Static Content); Cancel Task (Static Content); Edit Parameters (Static Content); Comments (Classic Report); History (Static Content); History (Classic Report); Buttons (Static Content) | 14 | 16 | 13 | 25 | 2 | 1 | f101/readable/application/pages/p00007.yaml:3 |
+| f101 | 8 | Job Titles | JOB-TITLES | Normal / Theme Default | Page Is Public | none | Region Display Selector (Region Display Selector); Current Employees (Interactive Grid); Breadcrumb (Breadcrumb); Job Titles (Interactive Grid); Past Employees (Interactive Grid) | 0 | 0 | 0 | 0 | 0 | 0 | f101/readable/application/pages/p00008.yaml:3 |
+| f101 | 9 | Charts | CHARTS | Normal / Theme Default | Page Is Public | none | Breadcrumb (Breadcrumb); Percentage of Employees by Job Title (Chart); Average Salary by Job Title (Chart); Salary Range for Each Job (Chart); Minimum and Maximum Salary for Each Job Title (Chart) | 0 | 0 | 0 | 0 | 0 | 0 | f101/readable/application/pages/p00009.yaml:3 |
+| f101 | 10 | Employee Drill Down | EMPLOYEE-DRILL-DOWN | Modal Dialog / Theme Default | Page Is Public | none | Employee Drill Down (Interactive Report) | 2 | 0 | 0 | 0 | 0 | 0 | f101/readable/application/pages/p00010.yaml:3 |
+| f101 | 11 | Locations | LOCATIONS | Normal / Left Side Column | Page Is Public | none | Breadcrumb (Breadcrumb); Locations (Map); Search (Faceted Search); Button Bar (Static Content) | 0 + 5 facets | 0 | 0 | 1 | 0 | 0 | f101/readable/application/pages/p00011.yaml:3 |
+| f101 | 13 | Department Form | DEPARTMENT-FORM | Modal Dialog / Theme Default | Page Is Public | none | Department Form (Form); Buttons (Static Content) | 4 | 3 | 1 | 4 | 0 | 0 | f101/readable/application/pages/p00013.yaml:3 |
+| f101 | 14 | Location Form | LOCATION-FORM | Modal Dialog / Theme Default | Page Is Public | none | Location Form (Form); Buttons (Static Content) | 8 | 3 | 1 | 4 | 0 | 0 | f101/readable/application/pages/p00014.yaml:3 |
+| f101 | 15 | Requests | REQUESTS | Normal / Theme Default | Page Is Public | none | Requests (Interactive Report); Breadcrumb (Breadcrumb) | 0 | 0 | 1 | 1 | 0 | 0 | f101/readable/application/pages/p00015.yaml:3 |
+| f101 | 16 | Request Form | REQUEST-FORM | Modal Dialog / Theme Default | Page Is Public | none | Request Form (Form); Buttons (Static Content) | 8 | 4 | 1 | 6 | 0 | 0 | f101/readable/application/pages/p00016.yaml:3 |
+| f101 | 17 | Calendar | CALENDAR | Normal / Theme Default | Page Is Public | none | Breadcrumb (Breadcrumb); Calendar (Calendar) | 0 | 0 | 0 | 0 | 0 | 0 | f101/readable/application/pages/p00017.yaml:3 |
+| f101 | 18 | Workflows | WORKFLOWS | Normal / Theme Default | Page Requires Authentication | none | Breadcrumb (Breadcrumb); Initiated by Me - Smart Filters (Smart Filters); My Workflows  - Report (Content Row) | 2 + 6 facets | 0 | 1 | 0 | 0 | 0 | f101/readable/application/pages/p00018.yaml:3 |
+| f101 | 19 | Workflow Form |  | Modal Dialog / Drawer | Page Requires Authentication | none | Subject (Content Row); Activities (Content Row); Activity Audit (Comments); Variables (Content Row); Edit Variable (Static Content); Parameters (Content Row); History (Comments); Workflow Diagram (Workflow Diagram); Buttons (Static Content) | 6 | 6 | 6 | 8 | 0 | 0 | f101/readable/application/pages/p00019.yaml:3 |
+| f101 | 21 | Tasks | TASKS | Normal / Theme Default | Page Requires Authentication | none | Breadcrumb (Breadcrumb); My Tasks - Smart Filters (Smart Filters); My Tasks - Report (Cards) | 3 + 10 facets | 0 | 6 | 0 | 0 | 0 | f101/readable/application/pages/p00021.yaml:3 |
+| f101 | 22 | Quick Edit | QUICK-EDIT | Normal / Theme Default | Page Is Public | none | Breadcrumb (Breadcrumb); Quick Edit (Interactive Grid) | 0 | 1 | 0 | 0 | 0 | 0 | f101/readable/application/pages/p00022.yaml:3 |
+| f101 | 9999 | Login Page | LOGIN | Normal / Login | Page Is Public | none | HR APP (Static Content) | 3 | 4 | 0 | 1 | 0 | 0 | f101/readable/application/pages/p09999.yaml:3 |
+| f102 | 0 | Global Page |  | Global / Theme Default |  | none |  | 0 | 0 | 0 | 0 | 0 | 0 | f102/readable/application/pages/p00000.yaml:3 |
+| f102 | 1 | Home | HOME | Normal / Theme Default | Page Requires Authentication | none | Employees Distribution by Department (Chart); Salary Growth Over the Years by Department (Chart); Employees Distribution by Job Title (Chart); KPI Cards (Cards); Salary Distribution by Department (Chart); Employees by Hire Date (Chart) | 0 | 0 | 0 | 0 | 0 | 0 | f102/readable/application/pages/p00001.yaml:3 |
+| f102 | 2 | Employees | EMPLOYEES | Normal / Theme Default | Page Requires Authentication | none | Employees (Interactive Report); Breadcrumb (Breadcrumb) | 0 | 0 | 1 | 1 | 0 | 0 | f102/readable/application/pages/p00002.yaml:3 |
+| f102 | 3 | Employee Form | EMPLOYEE-FORM | Modal Dialog / Drawer | Page Requires Authentication | none | Employee Form (Form); Buttons (Static Content) | 11 | 3 | 1 | 4 | 0 | 0 | f102/readable/application/pages/p00003.yaml:3 |
+| f102 | 4 | Employee Hierarchy | EMPLOYEE-HIERARCHY | Normal / Theme Default | Page Requires Authentication | none | Breadcrumb (Breadcrumb); Hierarchy (Tree) | 0 | 0 | 2 | 2 | 0 | 0 | f102/readable/application/pages/p00004.yaml:3 |
+| f102 | 5 | Employee Details | EMPLOYEE-DETAILS | Normal / Left Side Column | Page Requires Authentication | none | Employee (Static Content); Details (Classic Report); Breadcrumb (Breadcrumb); Region Display Selector (Region Display Selector); Job History (Classic Report); Department (Classic Report); Hierarchy (Tree) | 3 | 1 | 1 | 1 | 0 | 0 | f102/readable/application/pages/p00005.yaml:3 |
+| f102 | 6 | Departments | DEPARTMENTS | Normal / Left Side Column | Page Requires Authentication | none | Breadcrumb (Breadcrumb); Search Results (Cards); Search (Faceted Search); Button Bar (Static Content) | 1 + 5 facets | 0 | 0 | 1 | 0 | 0 | f102/readable/application/pages/p00006.yaml:3 |
+| f102 | 7 | Task Details |  | Modal Dialog / Drawer | Page Requires Authentication | none | Subject (Dynamic Content); Overview (Classic Report); Details (Classic Report); Edit Task (Static Content); Delegate (Static Content); Priority (Static Content); Due (Static Content); Request Information (Static Content); Submit Information (Static Content); Invite Participant (Static Content); Remove Participant (Static Content); Cancel Task (Static Content); Edit Parameters (Static Content); Comments (Classic Report); History (Static Content); History (Classic Report); Buttons (Static Content) | 14 | 16 | 13 | 25 | 2 | 1 | f102/readable/application/pages/p00007.yaml:3 |
+| f102 | 8 | Job Titles | JOB-TITLES | Normal / Theme Default | Page Requires Authentication | none | Region Display Selector (Region Display Selector); Current Employees (Interactive Grid); Breadcrumb (Breadcrumb); Job Titles (Interactive Grid); Past Employees (Interactive Grid) | 0 | 0 | 0 | 0 | 0 | 0 | f102/readable/application/pages/p00008.yaml:3 |
+| f102 | 11 | Locations | LOCATIONS | Normal / Left Side Column | Page Requires Authentication | none | Breadcrumb (Breadcrumb); Locations (Map); Search (Faceted Search); Button Bar (Static Content) | 0 + 5 facets | 0 | 0 | 1 | 0 | 0 | f102/readable/application/pages/p00011.yaml:3 |
+| f102 | 13 | Department Form | DEPARTMENT-FORM | Modal Dialog / Theme Default | Page Requires Authentication | none | Department Form (Form); Buttons (Static Content) | 4 | 3 | 1 | 4 | 0 | 0 | f102/readable/application/pages/p00013.yaml:3 |
+| f102 | 14 | Location Form | LOCATION-FORM | Modal Dialog / Theme Default | Page Requires Authentication | none | Location Form (Form); Buttons (Static Content) | 8 | 3 | 1 | 4 | 0 | 0 | f102/readable/application/pages/p00014.yaml:3 |
+| f102 | 15 | Requests | REQUESTS | Normal / Theme Default | Page Requires Authentication | none | Requests (Interactive Report); Breadcrumb (Breadcrumb) | 0 | 0 | 1 | 1 | 0 | 0 | f102/readable/application/pages/p00015.yaml:3 |
+| f102 | 16 | Request Form | REQUEST-FORM | Modal Dialog / Theme Default | Page Requires Authentication | none | Request Form (Form); Buttons (Static Content) | 8 | 4 | 1 | 6 | 0 | 0 | f102/readable/application/pages/p00016.yaml:3 |
+| f102 | 17 | Calendar | CALENDAR | Normal / Theme Default | Page Requires Authentication | none | Breadcrumb (Breadcrumb); Calendar (Calendar) | 0 | 0 | 0 | 0 | 0 | 0 | f102/readable/application/pages/p00017.yaml:3 |
+| f102 | 18 | Workflows | WORKFLOWS | Normal / Theme Default | Page Requires Authentication | none | Breadcrumb (Breadcrumb); Initiated by Me - Smart Filters (Smart Filters); My Workflows  - Report (Content Row) | 2 + 6 facets | 0 | 1 | 0 | 0 | 0 | f102/readable/application/pages/p00018.yaml:3 |
+| f102 | 19 | Workflow Form |  | Modal Dialog / Drawer | Page Requires Authentication | none | Subject (Content Row); Activities (Content Row); Activity Audit (Comments); Variables (Content Row); Edit Variable (Static Content); Parameters (Content Row); History (Comments); Workflow Diagram (Workflow Diagram); Buttons (Static Content) | 6 | 6 | 6 | 8 | 0 | 0 | f102/readable/application/pages/p00019.yaml:3 |
+| f102 | 21 | Tasks | TASKS | Normal / Theme Default | Page Requires Authentication | none | Breadcrumb (Breadcrumb); My Tasks - Smart Filters (Smart Filters); My Tasks - Report (Cards) | 3 + 10 facets | 0 | 6 | 0 | 0 | 0 | f102/readable/application/pages/p00021.yaml:3 |
+| f102 | 9999 | Login Page | LOGIN | Normal / Login | Page Is Public | none | HR APP (Static Content) | 3 | 4 | 0 | 1 | 0 | 0 | f102/readable/application/pages/p09999.yaml:3 |
+<!-- /GEN:pages -->
 
-Generated from the YAML of both apps. "Page group" and "Page authorization scheme" are `none` for every page; the group "Administration" exists in `page_groups.yaml` but is not assigned. No page has computations or page-level JavaScript/CSS. Details per page are in section 13.
+### 2.1 Page components and what each does (both applications, generated)
 
-| Id | Name | Alias | Page mode | Page group | Page authorization scheme | Authentication f101 | Authentication f102 | Main regions (type) | Items | Buttons | Validations | Computations | Processes | Dynamic actions | Branches |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 0 | Global Page | — | — | none | none | n/a (global page) | n/a (global page) | — | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| 1 | Home | HOME | Normal | none | none | Page Is Public | Page Requires Authentication | Employees Distribution by Department (Chart); Salary Growth Over the Years by Department (Chart); Employees Distribution by Job Title (Chart); KPI Cards (Cards); Salary Distribution by Department (Chart); Employees by Hire Date (Chart) | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| 2 | Employees | EMPLOYEES | Normal | none | none | Page Is Public | Page Requires Authentication | Employees (Interactive Report) | 0 | 1 | 0 | 0 | 0 | 1 | 0 |
-| 3 | Employee Form | EMPLOYEE-FORM | Modal Dialog (Drawer) | none | none | Page Requires Authentication | Page Requires Authentication | Employee Form (Form); Buttons (Static Content) | 11 | 4 | 0 | 0 | 3 | 1 | 0 |
-| 4 | Employee Hierarchy | EMPLOYEE-HIERARCHY | Normal | none | none | Page Is Public | Page Requires Authentication | Hierarchy (Tree) | 0 | 2 | 0 | 0 | 0 | 2 | 0 |
-| 5 | Employee Details | EMPLOYEE-DETAILS | Normal, template Left Side Column | none | none | Page Is Public | Page Requires Authentication | Employee (Static Content); Details (Classic Report); Region Display Selector (Region Display Selector); Job History (Classic Report); Department (Classic Report); Hierarchy (Tree) | 3 | 1 | 0 | 0 | 1 | 1 | 0 |
-| 6 | Departments | DEPARTMENTS | Normal, template Left Side Column | none | none | Page Is Public | Page Requires Authentication | Search Results (Cards); Search (Faceted Search); Button Bar (Static Content) | 1 | 1 | 0 | 0 | 0 | 0 | 0 |
-| 7 | Task Details | — | Modal Dialog (Drawer) | none | none | Page Requires Authentication | Page Requires Authentication | Subject (Dynamic Content); Overview (Classic Report); Details (Classic Report); Edit Task (Static Content); Delegate (Static Content); Priority (Static Content); Due (Static Content); Request Information (Static Content); Submit Information (Static Content); Invite Participant (Static Content); Remove Participant (Static Content); Cancel Task (Static Content); Edit Parameters (Static Content); Comments (Classic Report); History (Static Content); History (Classic Report); Buttons (Static Content) | 14 | 25 | 2 | 0 | 16 | 13 | 1 |
-| 8 | Job Titles | JOB-TITLES | Normal | none | none | Page Is Public | Page Requires Authentication | Region Display Selector (Region Display Selector); Current Employees (Interactive Grid); Job Titles (Interactive Grid); Past Employees (Interactive Grid) | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| 9 | Charts | CHARTS | Normal | none | none | Page Is Public | **page absent** | Percentage of Employees by Job Title (Chart); Average Salary by Job Title (Chart); Salary Range for Each Job (Chart); Minimum and Maximum Salary for Each Job Title (Chart) | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| 10 | Employee Drill Down | EMPLOYEE-DRILL-DOWN | Modal Dialog | none | none | Page Is Public | **page absent** | Employee Drill Down (Interactive Report) | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
-| 11 | Locations | LOCATIONS | Normal, template Left Side Column | none | none | Page Is Public | Page Requires Authentication | Locations (Map); Search (Faceted Search); Button Bar (Static Content) | 0 | 1 | 0 | 0 | 0 | 0 | 0 |
-| 13 | Department Form | DEPARTMENT-FORM | Modal Dialog | none | none | Page Is Public | Page Requires Authentication | Department Form (Form); Buttons (Static Content) | 4 | 4 | 0 | 0 | 3 | 1 | 0 |
-| 14 | Location Form | LOCATION-FORM | Modal Dialog | none | none | Page Is Public | Page Requires Authentication | Location Form (Form); Buttons (Static Content) | 8 | 4 | 0 | 0 | 3 | 1 | 0 |
-| 15 | Requests | REQUESTS | Normal | none | none | Page Is Public | Page Requires Authentication | Requests (Interactive Report) | 0 | 1 | 0 | 0 | 0 | 1 | 0 |
-| 16 | Request Form | REQUEST-FORM | Modal Dialog | none | none | Page Is Public | Page Requires Authentication | Request Form (Form); Buttons (Static Content) | 8 | 6 | 0 | 0 | 4 | 1 | 0 |
-| 17 | Calendar | CALENDAR | Normal | none | none | Page Is Public | Page Requires Authentication | Calendar (Calendar) | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| 18 | Workflows | WORKFLOWS | Normal | none | none | Page Requires Authentication | Page Requires Authentication | Initiated by Me - Smart Filters (Smart Filters); My Workflows  - Report (Content Row) | 2 | 0 | 0 | 0 | 0 | 1 | 0 |
-| 19 | Workflow Form | — | Modal Dialog (Drawer) | none | none | Page Requires Authentication | Page Requires Authentication | Subject (Content Row); Activities (Content Row); Activity Audit (Comments); Variables (Content Row); Edit Variable (Static Content); Parameters (Content Row); History (Comments); Workflow Diagram (Workflow Diagram); Buttons (Static Content) | 6 | 8 | 0 | 0 | 6 | 6 | 0 |
-| 21 | Tasks | TASKS | Normal | none | none | Page Requires Authentication | Page Requires Authentication | My Tasks - Smart Filters (Smart Filters); My Tasks - Report (Cards) | 3 | 0 | 0 | 0 | 0 | 6 | 0 |
-| 22 | Quick Edit | QUICK-EDIT | Normal | none | none | Page Is Public | **page absent** | Quick Edit (Interactive Grid) | 0 | 0 | 0 | 0 | 1 | 0 | 0 |
-| 9999 | Login Page | LOGIN | Normal, template Login | none | none | Page Is Public | Page Is Public | HR APP (Static Content) | 3 | 1 | 0 | 0 | 4 | 0 | 0 |
+<!-- GEN:page-details -->
+#### f101 Page 0: Global Page
 
-## 4. Workflow and task definitions
+Global Page: no page components defined.
 
-Sources: `shared_components/workflows.yaml`, `shared_components/task_definitions.yaml`, page 16 process "Request Workflow". Full attribute tables and verbatim code are in section 14 and Appendix A.
+#### f101 Page 1: Home
 
-### 4.1 Versions found
+| region | type | source type / object | condition | export source |
+|---|---|---|---|---|
+| Employees Distribution by Department | Chart |  |  | f101/readable/application/pages/p00001.yaml:41 |
+| Salary Growth Over the Years by Department | Chart |  |  | f101/readable/application/pages/p00001.yaml:158 |
+| Employees Distribution by Job Title | Chart |  |  | f101/readable/application/pages/p00001.yaml:678 |
+| KPI Cards | Cards | SQL Query |  | f101/readable/application/pages/p00001.yaml:797 |
+| Salary Distribution by Department | Chart |  |  | f101/readable/application/pages/p00001.yaml:910 |
+| Employees by Hire Date | Chart |  |  | f101/readable/application/pages/p00001.yaml:1073 |
 
-| App | Version | State | Switch "More than 1 day ?" | Human task subject | Used for the target |
+#### f101 Page 2: Employees
+
+| region | type | source type / object | condition | export source |
+|---|---|---|---|---|
+| Employees | Interactive Report | SQL Query |  | f101/readable/application/pages/p00002.yaml:41 |
+| Breadcrumb | Breadcrumb |  |  | f101/readable/application/pages/p00002.yaml:774 |
+
+| button | label | what it does | condition / authorization | source |
+|---|---|---|---|---|
+| CREATE | Create | Redirect to Page in this Application → page 3 (Employee Form) | if User is Authenticated (not public) | f101/readable/application/pages/p00002.yaml:818 |
+
+| dynamic action | event | on | actions | source |
+|---|---|---|---|---|
+| Edit Report - Dialog Closed | Dialog Closed | Region Employees | Refresh: Employees | f101/readable/application/pages/p00002.yaml:853 |
+
+#### f101 Page 3: Employee Form
+
+| region | type | source type / object | condition | export source |
+|---|---|---|---|---|
+| Employee Form | Form | Table / View / EMPLOYEES |  | f101/readable/application/pages/p00003.yaml:44 |
+| Buttons | Static Content |  |  | f101/readable/application/pages/p00003.yaml:93 |
+
+| button | label | what it does | condition / authorization | source |
+|---|---|---|---|---|
+| CANCEL | Cancel | Defined by Dynamic Action: Cancel Dialog |  | f101/readable/application/pages/p00003.yaml:794 |
+| DELETE | Delete | Submit Page (SQL DELETE action): process Process form Employee Form (Form - Automatic Row Processing (DML)); process Close Dialog (Close Dialog) [if Request is contained in Value `CREATE,SAVE,DELETE`] | if Item is NOT NULL `P3_EMPLOYEE_ID`; authorization: Must Not Be Public User | f101/readable/application/pages/p00003.yaml:820 |
+| SAVE | Apply Changes | Submit Page (SQL UPDATE action): process Process form Employee Form (Form - Automatic Row Processing (DML)); process Close Dialog (Close Dialog) [if Request is contained in Value `CREATE,SAVE,DELETE`] | if Item is NOT NULL `P3_EMPLOYEE_ID`; authorization: Must Not Be Public User | f101/readable/application/pages/p00003.yaml:861 |
+| CREATE | Create | Submit Page (SQL INSERT action): process Process form Employee Form (Form - Automatic Row Processing (DML)); process Close Dialog (Close Dialog) [if Request is contained in Value `CREATE,SAVE,DELETE`] | if Item is NULL `P3_EMPLOYEE_ID`; authorization: Must Not Be Public User | f101/readable/application/pages/p00003.yaml:897 |
+
+| item | type | label | required | column | format / LOV / default | condition | source |
+|---|---|---|---|---|---|---|---|
+| P3_EMPLOYEE_ID | Display Only | Employee Id |  | EMPLOYEE_ID |  |  | f101/readable/application/pages/p00003.yaml:132 |
+| P3_FIRST_NAME | Text Field | First Name | yes | FIRST_NAME | max 20 |  | f101/readable/application/pages/p00003.yaml:184 |
+| P3_LAST_NAME | Text Field | Last Name | yes | LAST_NAME | max 25 |  | f101/readable/application/pages/p00003.yaml:244 |
+| P3_EMAIL | Text Field | Email | yes | EMAIL | max 25 |  | f101/readable/application/pages/p00003.yaml:304 |
+| P3_PHONE_NUMBER | Text Field | Phone Number |  | PHONE_NUMBER | max 20 |  | f101/readable/application/pages/p00003.yaml:364 |
+| P3_HIRE_DATE | Date Picker | Hire Date | yes | HIRE_DATE | YYYY-MM-DD; max 255 |  | f101/readable/application/pages/p00003.yaml:424 |
+| P3_JOB_ID | Select List | Job | yes | JOB_ID | JOBS |  | f101/readable/application/pages/p00003.yaml:486 |
+| P3_SALARY | Number Field | Salary | yes | SALARY | FML999G999G999G999G990D00; max 255 |  | f101/readable/application/pages/p00003.yaml:550 |
+| P3_COMMISSION_PCT | Number Field | Commission % |  | COMMISSION_PCT | max 255 |  | f101/readable/application/pages/p00003.yaml:608 |
+| P3_MANAGER_ID | Select List | Manager |  | MANAGER_ID | MANAGERS |  | f101/readable/application/pages/p00003.yaml:665 |
+| P3_DEPARTMENT_ID | Select List | Department | yes | DEPARTMENT_ID | DEPARTMENTS |  | f101/readable/application/pages/p00003.yaml:729 |
+
+| process | type | point | condition | tables / DML | success message (verbatim) | error message (verbatim) | source |
+|---|---|---|---|---|---|---|---|
+| Initialize form Employee Form | Form - Initialization | Before Header |  | Employee Form |  |  | f101/readable/application/pages/p00003.yaml:962 |
+| Process form Employee Form | Form - Automatic Row Processing (DML) | Processing |  | Employee Form |  |  | f101/readable/application/pages/p00003.yaml:975 |
+| Close Dialog | Close Dialog | Processing | if Request is contained in Value `CREATE,SAVE,DELETE` |  |  |  | f101/readable/application/pages/p00003.yaml:997 |
+
+| dynamic action | event | on | actions | source |
+|---|---|---|---|---|
+| Cancel Dialog | Click | Button CANCEL | Cancel Dialog | f101/readable/application/pages/p00003.yaml:934 |
+
+#### f101 Page 4: Employee Hierarchy
+
+| region | type | source type / object | condition | export source |
+|---|---|---|---|---|
+| Breadcrumb | Breadcrumb |  |  | f101/readable/application/pages/p00004.yaml:41 |
+| Hierarchy | Tree | SQL Query |  | f101/readable/application/pages/p00004.yaml:84 |
+
+| button | label | what it does | condition / authorization | source |
+|---|---|---|---|---|
+| CONTRACT_ALL | Collapse All | Defined by Dynamic Action: Collapse Tree: Hierarchy |  | f101/readable/application/pages/p00004.yaml:165 |
+| EXPAND_ALL | Expand All | Defined by Dynamic Action: Expand Tree: Hierarchy |  | f101/readable/application/pages/p00004.yaml:189 |
+
+| dynamic action | event | on | actions | source |
+|---|---|---|---|---|
+| CONTRACT_ALL | Click | Button CONTRACT_ALL | Collapse Tree: Hierarchy | f101/readable/application/pages/p00004.yaml:214 |
+| EXPAND_ALL | Click | Button EXPAND_ALL | Expand Tree: Hierarchy | f101/readable/application/pages/p00004.yaml:245 |
+
+#### f101 Page 5: Employee Details
+
+| region | type | source type / object | condition | export source |
+|---|---|---|---|---|
+| Employee | Static Content |  |  | f101/readable/application/pages/p00005.yaml:41 |
+| Details | Classic Report | Table / View / EMPLOYEES |  | f101/readable/application/pages/p00005.yaml:81 |
+| Breadcrumb | Breadcrumb |  |  | f101/readable/application/pages/p00005.yaml:522 |
+| Region Display Selector | Region Display Selector |  |  | f101/readable/application/pages/p00005.yaml:567 |
+| Job History | Classic Report | SQL Query |  | f101/readable/application/pages/p00005.yaml:607 |
+| Department | Classic Report | SQL Query |  | f101/readable/application/pages/p00005.yaml:876 |
+| Hierarchy | Tree | SQL Query |  | f101/readable/application/pages/p00005.yaml:1268 |
+
+| button | label | what it does | condition / authorization | source |
+|---|---|---|---|---|
+| Up | Navigate Up | Redirect to Page in this Application → page 2 (Employees) |  | f101/readable/application/pages/p00005.yaml:1458 |
+
+| item | type | label | required | column | format / LOV / default | condition | source |
+|---|---|---|---|---|---|---|---|
+| P5_EMPLOYEE_ID | Hidden |  |  |  |  |  | f101/readable/application/pages/p00005.yaml:1367 |
+| P5_FIRST_NAME | Hidden |  |  |  |  |  | f101/readable/application/pages/p00005.yaml:1397 |
+| P5_LAST_NAME | Hidden |  |  |  |  |  | f101/readable/application/pages/p00005.yaml:1427 |
+
+| process | type | point | condition | tables / DML | success message (verbatim) | error message (verbatim) | source |
+|---|---|---|---|---|---|---|---|
+| Select First and Last Name | Execute Code | Before Header |  | EMPLOYEES |  |  | f101/readable/application/pages/p00005.yaml:1520 |
+
+| dynamic action | event | on | actions | source |
+|---|---|---|---|---|
+| Expand Tree | Page Load |  | Expand Tree: Hierarchy | f101/readable/application/pages/p00005.yaml:1490 |
+
+#### f101 Page 6: Departments
+
+| region | type | source type / object | condition | export source |
+|---|---|---|---|---|
+| Breadcrumb | Breadcrumb |  |  | f101/readable/application/pages/p00006.yaml:41 |
+| Search Results | Cards | SQL Query |  | f101/readable/application/pages/p00006.yaml:84 |
+| Search | Faceted Search |  |  | f101/readable/application/pages/p00006.yaml:206 |
+| Button Bar | Static Content |  |  | f101/readable/application/pages/p00006.yaml:646 |
+
+| button | label | what it does | condition / authorization | source |
+|---|---|---|---|---|
+| RESET | Reset | Redirect to Page in this Application → page 6 (Departments) |  | f101/readable/application/pages/p00006.yaml:756 |
+
+| item | type | label | required | column | format / LOV / default | condition | source |
+|---|---|---|---|---|---|---|---|
+| P6_ORDER_BY | Select List | Order By | yes |  | STATIC2:Department Name;DEPARTMENT_NAME; default DEPARTMENT_NAME |  | f101/readable/application/pages/p00006.yaml:690 |
+
+#### f101 Page 7: Task Details
+
+| region | type | source type / object | condition | export source |
+|---|---|---|---|---|
+| Subject | Dynamic Content |  |  | f101/readable/application/pages/p00007.yaml:43 |
+| Overview | Classic Report | SQL Query |  | f101/readable/application/pages/p00007.yaml:118 |
+| Details | Classic Report | SQL Query |  | f101/readable/application/pages/p00007.yaml:441 |
+| Edit Task | Static Content |  |  | f101/readable/application/pages/p00007.yaml:595 |
+| Delegate | Static Content |  | if Expression | f101/readable/application/pages/p00007.yaml:635 |
+| Priority | Static Content |  | if Expression | f101/readable/application/pages/p00007.yaml:687 |
+| Due | Static Content |  | if Expression | f101/readable/application/pages/p00007.yaml:739 |
+| Request Information | Static Content |  | if Expression | f101/readable/application/pages/p00007.yaml:791 |
+| Submit Information | Static Content |  | if Expression | f101/readable/application/pages/p00007.yaml:843 |
+| Invite Participant | Static Content |  | if Expression | f101/readable/application/pages/p00007.yaml:895 |
+| Remove Participant | Static Content |  | if Expression | f101/readable/application/pages/p00007.yaml:947 |
+| Cancel Task | Static Content |  | if Expression | f101/readable/application/pages/p00007.yaml:999 |
+| Edit Parameters | Static Content |  | if Expression | f101/readable/application/pages/p00007.yaml:1056 |
+| Comments | Classic Report | SQL Query |  | f101/readable/application/pages/p00007.yaml:1108 |
+| History | Static Content |  |  | f101/readable/application/pages/p00007.yaml:1608 |
+| History | Classic Report | SQL Query |  | f101/readable/application/pages/p00007.yaml:1650 |
+| Buttons | Static Content |  |  | f101/readable/application/pages/p00007.yaml:1881 |
+
+| button | label | what it does | condition / authorization | source |
+|---|---|---|---|---|
+| RELEASE | Release | Submit Page: process Release (Human Task - Manage); process Set Success Message (Execute Code); process Close Dialog (Close Dialog) [if Request is NOT contained in Value `CLAIM,SET_PRIORITY,SET_DUE,INVITE_PARTICIPANT,REMOVE_PARTICIPANT,RENEW,UPDATE_PARAMETER,SAVE`]; branch Reload Dialog → current page | if Expression | f101/readable/application/pages/p00007.yaml:2714 |
+| OPEN_DELEGATE_DIALOG | Delegate | Defined by Dynamic Action: Open Region: Delegate | if Expression | f101/readable/application/pages/p00007.yaml:2755 |
+| OPEN_PRIORITY_DIALOG | Change Priority | Defined by Dynamic Action: Open Region: Priority | if Expression | f101/readable/application/pages/p00007.yaml:2794 |
+| OPEN_DUE_DIALOG | Change Due Date | Defined by Dynamic Action: Open Region: Due | if Expression | f101/readable/application/pages/p00007.yaml:2833 |
+| OPEN_REQUEST_INFORMATION_DIALOG | Request Information | Defined by Dynamic Action: Open Region: Request Information | if Expression | f101/readable/application/pages/p00007.yaml:2872 |
+| OPEN_SUBMIT_INFORMATION_DIALOG | Submit Information | Defined by Dynamic Action: Open Region: Submit Information | if Expression | f101/readable/application/pages/p00007.yaml:2911 |
+| OPEN_INVITE_PARTICIPANT_DIALOG | Invite Participant | Defined by Dynamic Action: Open Region: Invite Participant | if Expression | f101/readable/application/pages/p00007.yaml:2950 |
+| OPEN_REMOVE_PARTICIPANT_DIALOG | Remove Participant | Defined by Dynamic Action: Open Region: Remove Participant | if Expression | f101/readable/application/pages/p00007.yaml:2989 |
+| OPEN_CANCEL_TASK_DIALOG | Cancel Task | Defined by Dynamic Action: Open Region: Cancel Task | if Expression | f101/readable/application/pages/p00007.yaml:3028 |
+| RENEW | Renew Task | Submit Page: process Renew Task (Human Task - Manage); process Set Success Message (Execute Code); branch Reload Dialog → current page | if Expression | f101/readable/application/pages/p00007.yaml:3067 |
+| OPEN_EDIT_PARAMETERS_DIALOG | Edit | Defined by Dynamic Action: Open Region: Edit Parameters | if Expression | f101/readable/application/pages/p00007.yaml:3108 |
+| DELEGATE | Delegate | Submit Page: process Delegate (Human Task - Manage); process Set Success Message (Execute Code); process Close Dialog (Close Dialog) [if Request is NOT contained in Value `CLAIM,SET_PRIORITY,SET_DUE,INVITE_PARTICIPANT,REMOVE_PARTICIPANT,RENEW,UPDATE_PARAMETER,SAVE`]; branch Reload Dialog → current page |  | f101/readable/application/pages/p00007.yaml:3148 |
+| SET_PRIORITY | Change Priority | Submit Page: process Change Priority (Human Task - Manage); process Set Success Message (Execute Code); branch Reload Dialog → current page |  | f101/readable/application/pages/p00007.yaml:3176 |
+| SET_DUE | Change Due Date | Submit Page: process Change Due Date (Human Task - Manage); process Set Success Message (Execute Code); branch Reload Dialog → current page |  | f101/readable/application/pages/p00007.yaml:3204 |
+| REQUEST_INFORMATION | Request Information | Submit Page: process Request Information (Human Task - Manage); process Set Success Message (Execute Code); process Close Dialog (Close Dialog) [if Request is NOT contained in Value `CLAIM,SET_PRIORITY,SET_DUE,INVITE_PARTICIPANT,REMOVE_PARTICIPANT,RENEW,UPDATE_PARAMETER,SAVE`]; branch Reload Dialog → current page |  | f101/readable/application/pages/p00007.yaml:3232 |
+| SUBMIT_INFORMATION | Submit Information | Submit Page: process Submit Information (Human Task - Manage); process Set Success Message (Execute Code); process Close Dialog (Close Dialog) [if Request is NOT contained in Value `CLAIM,SET_PRIORITY,SET_DUE,INVITE_PARTICIPANT,REMOVE_PARTICIPANT,RENEW,UPDATE_PARAMETER,SAVE`]; branch Reload Dialog → current page |  | f101/readable/application/pages/p00007.yaml:3260 |
+| INVITE_PARTICIPANT | Invite Participant | Submit Page: process Invite Participant (Human Task - Manage); process Set Success Message (Execute Code); branch Reload Dialog → current page |  | f101/readable/application/pages/p00007.yaml:3288 |
+| REMOVE_PARTICIPANT | Remove Participant | Submit Page: process Remove Participant (Human Task - Manage); process Set Success Message (Execute Code); branch Reload Dialog → current page |  | f101/readable/application/pages/p00007.yaml:3316 |
+| CANCEL_TASK | Cancel Task | Submit Page: process Cancel Task (Human Task - Manage); process Set Success Message (Execute Code); process Close Dialog (Close Dialog) [if Request is NOT contained in Value `CLAIM,SET_PRIORITY,SET_DUE,INVITE_PARTICIPANT,REMOVE_PARTICIPANT,RENEW,UPDATE_PARAMETER,SAVE`]; branch Reload Dialog → current page |  | f101/readable/application/pages/p00007.yaml:3344 |
+| UPDATE_PARAMETER | Apply Changes | Submit Page: process Update Parameter (Human Task - Manage); process Set Success Message (Execute Code); branch Reload Dialog → current page |  | f101/readable/application/pages/p00007.yaml:3374 |
+| ADD_COMMENT | Add Comment | Defined by Dynamic Action: Execute Server-side Code (Adds a comment to the human task via apex_approval.add_task_comment), Refresh: Comments, Clear: P7_COMMENT_TEXT, Set Focus: P7_COMMENT_TEXT, Refresh: History |  | f101/readable/application/pages/p00007.yaml:3402 |
+| CANCEL | Cancel | Defined by Dynamic Action: Cancel Dialog |  | f101/readable/application/pages/p00007.yaml:3429 |
+| CLAIM | Claim Task | Submit Page: process Claim (Human Task - Manage); process Set Success Message (Execute Code); branch Reload Dialog → current page | if Expression | f101/readable/application/pages/p00007.yaml:3455 |
+| REJECT | Reject | Submit Page: process Reject (Human Task - Manage); process Set Success Message (Execute Code); process Close Dialog (Close Dialog) [if Request is NOT contained in Value `CLAIM,SET_PRIORITY,SET_DUE,INVITE_PARTICIPANT,REMOVE_PARTICIPANT,RENEW,UPDATE_PARAMETER,SAVE`]; branch Reload Dialog → current page | if Expression | f101/readable/application/pages/p00007.yaml:3491 |
+| APPROVE | Approve | Submit Page: process Approve (Human Task - Manage); process Set Success Message (Execute Code); process Close Dialog (Close Dialog) [if Request is NOT contained in Value `CLAIM,SET_PRIORITY,SET_DUE,INVITE_PARTICIPANT,REMOVE_PARTICIPANT,RENEW,UPDATE_PARAMETER,SAVE`]; branch Reload Dialog → current page | if Expression | f101/readable/application/pages/p00007.yaml:3531 |
+
+| item | type | label | required | column | format / LOV / default | condition | source |
+|---|---|---|---|---|---|---|---|
+| P7_TASK_ID | Hidden |  |  |  |  |  | f101/readable/application/pages/p00007.yaml:1923 |
+| P7_SUCCESS_MESSAGE | Hidden |  |  |  |  |  | f101/readable/application/pages/p00007.yaml:1953 |
+| P7_NEW_OWNER | Select List | New Owner |  |  |  |  | f101/readable/application/pages/p00007.yaml:1983 |
+| P7_NEW_PRIORITY | Radio Group | New Priority |  |  | UNIFIED_TASK_LIST.LOV.PRIORITY |  | f101/readable/application/pages/p00007.yaml:2047 |
+| P7_NEW_DUE_DATE | Date Picker | New Due Date |  |  | YYYY-MM-DD HH24:MI |  | f101/readable/application/pages/p00007.yaml:2107 |
+| P7_REQUEST_TEXT | Textarea | Message |  |  | max 4000 |  | f101/readable/application/pages/p00007.yaml:2173 |
+| P7_SUBMIT_TEXT | Textarea | Message |  |  | max 4000 |  | f101/readable/application/pages/p00007.yaml:2231 |
+| P7_NEW_POTENTIAL_OWNER | Text Field | New Potential Owner |  |  | max 100 |  | f101/readable/application/pages/p00007.yaml:2289 |
+| P7_POTENTIAL_OWNER | Select List | Potential Owner |  |  |  |  | f101/readable/application/pages/p00007.yaml:2346 |
+| P7_PARAMETER | Select List | Parameter |  |  |  |  | f101/readable/application/pages/p00007.yaml:2410 |
+| P7_NEW_VALUE | Text Field | New Value |  |  | max 100 |  | f101/readable/application/pages/p00007.yaml:2476 |
+| P7_ALL_COMMENTS | Checkbox | Include comments from expired tasks |  |  |  | if Rows returned | f101/readable/application/pages/p00007.yaml:2533 |
+| P7_COMMENT_TEXT | Textarea | Comment |  |  | max 2000 |  | f101/readable/application/pages/p00007.yaml:2592 |
+| P7_ALL_HISTORY | Checkbox | Include history from expired tasks |  |  |  | if Rows returned | f101/readable/application/pages/p00007.yaml:2651 |
+
+| process | type | point | condition | tables / DML | success message (verbatim) | error message (verbatim) | source |
+|---|---|---|---|---|---|---|---|
+| Claim | Human Task - Manage | Processing | when button CLAIM pressed |  |  | #SQLERRM_TEXT# [f101/readable/application/pages/p00007.yaml:4107] | f101/readable/application/pages/p00007.yaml:4090 |
+| Approve | Human Task - Manage | Processing | when button APPROVE pressed |  | Task approved [f101/readable/application/pages/p00007.yaml:4130] | #SQLERRM_TEXT# [f101/readable/application/pages/p00007.yaml:4133] | f101/readable/application/pages/p00007.yaml:4113 |
+| Reject | Human Task - Manage | Processing | when button REJECT pressed |  | Task rejected [f101/readable/application/pages/p00007.yaml:4156] | #SQLERRM_TEXT# [f101/readable/application/pages/p00007.yaml:4159] | f101/readable/application/pages/p00007.yaml:4139 |
+| Release | Human Task - Manage | Processing | when button RELEASE pressed |  | Task released - can now be claimed by others [f101/readable/application/pages/p00007.yaml:4182] | #SQLERRM_TEXT# [f101/readable/application/pages/p00007.yaml:4185] | f101/readable/application/pages/p00007.yaml:4165 |
+| Delegate | Human Task - Manage | Processing | when button DELEGATE pressed |  | Task delegated to &P7_NEW_OWNER!HTML. [f101/readable/application/pages/p00007.yaml:4209] | #SQLERRM_TEXT# [f101/readable/application/pages/p00007.yaml:4212] | f101/readable/application/pages/p00007.yaml:4191 |
+| Change Priority | Human Task - Manage | Processing | when button SET_PRIORITY pressed |  | Task priority changed [f101/readable/application/pages/p00007.yaml:4236] | #SQLERRM_TEXT# [f101/readable/application/pages/p00007.yaml:4239] | f101/readable/application/pages/p00007.yaml:4218 |
+| Change Due Date | Human Task - Manage | Processing | when button SET_DUE pressed |  | Task due date updated [f101/readable/application/pages/p00007.yaml:4263] | #SQLERRM_TEXT# [f101/readable/application/pages/p00007.yaml:4266] | f101/readable/application/pages/p00007.yaml:4245 |
+| Request Information | Human Task - Manage | Processing | when button REQUEST_INFORMATION pressed |  | Information requested [f101/readable/application/pages/p00007.yaml:4290] | #SQLERRM_TEXT# [f101/readable/application/pages/p00007.yaml:4293] | f101/readable/application/pages/p00007.yaml:4272 |
+| Submit Information | Human Task - Manage | Processing | when button SUBMIT_INFORMATION pressed |  | Information submitted [f101/readable/application/pages/p00007.yaml:4317] | #SQLERRM_TEXT# [f101/readable/application/pages/p00007.yaml:4320] | f101/readable/application/pages/p00007.yaml:4299 |
+| Invite Participant | Human Task - Manage | Processing | when button INVITE_PARTICIPANT pressed |  | Participant &P7_NEW_POTENTIAL_OWNER!HTML. added to task as potential owner [f101/readable/application/pages/p00007.yaml:4344] | #SQLERRM_TEXT# [f101/readable/application/pages/p00007.yaml:4347] | f101/readable/application/pages/p00007.yaml:4326 |
+| Remove Participant | Human Task - Manage | Processing | when button REMOVE_PARTICIPANT pressed |  | Participant &P7_POTENTIAL_OWNER!HTML. removed from task. [f101/readable/application/pages/p00007.yaml:4371] | #SQLERRM_TEXT# [f101/readable/application/pages/p00007.yaml:4374] | f101/readable/application/pages/p00007.yaml:4353 |
+| Cancel Task | Human Task - Manage | Processing | when button CANCEL_TASK pressed |  | Task canceled [f101/readable/application/pages/p00007.yaml:4397] | #SQLERRM_TEXT# [f101/readable/application/pages/p00007.yaml:4400] | f101/readable/application/pages/p00007.yaml:4380 |
+| Renew Task | Human Task - Manage | Processing | when button RENEW pressed |  | Task renewed [f101/readable/application/pages/p00007.yaml:4424] | #SQLERRM_TEXT# [f101/readable/application/pages/p00007.yaml:4427] | f101/readable/application/pages/p00007.yaml:4406 |
+| Update Parameter | Human Task - Manage | Processing | when button UPDATE_PARAMETER pressed |  | Parameter updated [f101/readable/application/pages/p00007.yaml:4452] | #SQLERRM_TEXT# [f101/readable/application/pages/p00007.yaml:4455] | f101/readable/application/pages/p00007.yaml:4433 |
+| Set Success Message | Execute Code | Processing |  |  |  | #SQLERRM_TEXT# [f101/readable/application/pages/p00007.yaml:4479] | f101/readable/application/pages/p00007.yaml:4461 |
+| Close Dialog | Close Dialog | Processing | if Request is NOT contained in Value `CLAIM,SET_PRIORITY,SET_DUE,INVITE_PARTICIPANT,REMOVE_PARTICIPANT,RENEW,UPDATE_PARAMETER,SAVE` |  | &P7_SUCCESS_MESSAGE. [f101/readable/application/pages/p00007.yaml:4498] |  | f101/readable/application/pages/p00007.yaml:4482 |
+
+| validation | type | item | message (verbatim) | condition | source |
 |---|---|---|---|---|---|
-| f101 | Version 1.3 | **Active** | `HAVING SUM(trunc(end_date) - trunc(start_date) + 1) > 1` | `&REQUEST_SUBJECT.` | **yes, this is the version to port** |
-| f101 | Version 1.4 | In Development | same as 1.3 | same as 1.3 | no (identical to 1.3 apart from ids) |
-| f102 | Version 1.1 | **Active** (in f102) | `WHERE request_id = :request_id AND trunc(end_date) - trunc(start_date) > 1;` | `Request from &EMPLOYEE.` | no, documented variant |
-| f102 | Version 1.2 | In Development | same as f101 1.3 | same as f101 1.3 | no |
+| New Potential Owner | Item is NOT NULL | P7_NEW_POTENTIAL_OWNER | Please provide a new potential owner [f101/readable/application/pages/p00007.yaml:4061] | when button INVITE_PARTICIPANT pressed | f101/readable/application/pages/p00007.yaml:4047 |
+| New Value | Item is NOT NULL | P7_NEW_VALUE | Please provide a new parameter value [f101/readable/application/pages/p00007.yaml:4082] | when button UPDATE_PARAMETER pressed | f101/readable/application/pages/p00007.yaml:4068 |
 
-All four versions have the same nine activities, the same variable `TASK_OUTCOME` (VARCHAR2), the same parameters `REQUEST_SUBJECT` (VARCHAR2, required) and `REQUEST_ID` (NUMBER, required), and the same participants (`HR_ADMIN` = Workflow Administrator, `ALICE` = Workflow Owner).
+| dynamic action | event | on | actions | source |
+|---|---|---|---|---|
+| Delegate | Click | Button OPEN_DELEGATE_DIALOG | Open Region: Delegate | f101/readable/application/pages/p00007.yaml:3571 |
+| Change Priority | Click | Button OPEN_PRIORITY_DIALOG | Open Region: Priority | f101/readable/application/pages/p00007.yaml:3602 |
+| Change Due Date | Click | Button OPEN_DUE_DIALOG | Open Region: Due | f101/readable/application/pages/p00007.yaml:3633 |
+| Request Information | Click | Button OPEN_REQUEST_INFORMATION_DIALOG | Open Region: Request Information | f101/readable/application/pages/p00007.yaml:3664 |
+| Submit Information | Click | Button OPEN_SUBMIT_INFORMATION_DIALOG | Open Region: Submit Information | f101/readable/application/pages/p00007.yaml:3695 |
+| Invite Participant | Click | Button OPEN_INVITE_PARTICIPANT_DIALOG | Open Region: Invite Participant | f101/readable/application/pages/p00007.yaml:3726 |
+| Remove Participant | Click | Button OPEN_REMOVE_PARTICIPANT_DIALOG | Open Region: Remove Participant | f101/readable/application/pages/p00007.yaml:3757 |
+| Open Cancel Task Dialog | Click | Button OPEN_CANCEL_TASK_DIALOG | Open Region: Cancel Task | f101/readable/application/pages/p00007.yaml:3788 |
+| Edit Parameters | Click | Button OPEN_EDIT_PARAMETERS_DIALOG | Open Region: Edit Parameters | f101/readable/application/pages/p00007.yaml:3819 |
+| Refresh - Comments | Change | Item(s) P7_ALL_COMMENTS | Refresh: Comments | f101/readable/application/pages/p00007.yaml:3850 |
+| Refresh - History | Change | Item(s) P7_ALL_HISTORY | Refresh: History | f101/readable/application/pages/p00007.yaml:3882 |
+| Add Comment | Click | Button ADD_COMMENT | Execute Server-side Code (Adds a comment to the human task via apex_approval.add_task_comment); Refresh: Comments; Clear: P7_COMMENT_TEXT; Set Focus: P7_COMMENT_TEXT; Refresh: History | f101/readable/application/pages/p00007.yaml:3914 |
+| Cancel | Click | Button CANCEL | Cancel Dialog | f101/readable/application/pages/p00007.yaml:4019 |
 
-### 4.2 Request status values and transitions (f101 active version 1.3)
+| branch | type | target | source |
+|---|---|---|---|
+| Reload Dialog | Page or URL (Redirect) | f?p=&APP_ID.:&APP_PAGE_ID.:&APP_SESSION.::&DEBUG.::P7_TASK_ID:&P7_TASK_ID.&success_msg=#SUCCESS_MSG# | f101/readable/application/pages/p00007.yaml:4508 |
 
-`REQUESTS.STATUS` takes five values, written with exactly this spelling: `Draft`, `Submitted`, `Under Review`, `Approved`, `Rejected`. `Draft` is the default of item `P16_STATUS`; the other four are written only by the workflow.
+#### f101 Page 8: Job Titles
+
+| region | type | source type / object | condition | export source |
+|---|---|---|---|---|
+| Region Display Selector | Region Display Selector |  |  | f101/readable/application/pages/p00008.yaml:41 |
+| Current Employees | Interactive Grid | SQL Query |  | f101/readable/application/pages/p00008.yaml:81 |
+| Breadcrumb | Breadcrumb |  |  | f101/readable/application/pages/p00008.yaml:578 |
+| Job Titles | Interactive Grid | Table / View / JOB_DETAILS_VIEW |  | f101/readable/application/pages/p00008.yaml:621 |
+| Past Employees | Interactive Grid | SQL Query |  | f101/readable/application/pages/p00008.yaml:1109 |
+
+#### f101 Page 9: Charts
+
+| region | type | source type / object | condition | export source |
+|---|---|---|---|---|
+| Breadcrumb | Breadcrumb |  |  | f101/readable/application/pages/p00009.yaml:41 |
+| Percentage of Employees by Job Title | Chart |  |  | f101/readable/application/pages/p00009.yaml:84 |
+| Average Salary by Job Title | Chart |  |  | f101/readable/application/pages/p00009.yaml:195 |
+| Salary Range for Each Job | Chart |  |  | f101/readable/application/pages/p00009.yaml:359 |
+| Minimum and Maximum Salary for Each Job Title | Chart |  |  | f101/readable/application/pages/p00009.yaml:561 |
+
+#### f101 Page 10: Employee Drill Down
+
+| region | type | source type / object | condition | export source |
+|---|---|---|---|---|
+| Employee Drill Down | Interactive Report | Table / View / EMPLOYEES |  | f101/readable/application/pages/p00010.yaml:44 |
+
+| item | type | label | required | column | format / LOV / default | condition | source |
+|---|---|---|---|---|---|---|---|
+| P10_DEPARTMENT_ID | Hidden |  |  |  |  |  | f101/readable/application/pages/p00010.yaml:472 |
+| P10_JOB_ID | Hidden |  |  |  |  |  | f101/readable/application/pages/p00010.yaml:502 |
+
+#### f101 Page 11: Locations
+
+| region | type | source type / object | condition | export source |
+|---|---|---|---|---|
+| Breadcrumb | Breadcrumb |  |  | f101/readable/application/pages/p00011.yaml:41 |
+| Locations | Map | SQL Query |  | f101/readable/application/pages/p00011.yaml:84 |
+| Search | Faceted Search |  |  | f101/readable/application/pages/p00011.yaml:215 |
+| Button Bar | Static Content |  |  | f101/readable/application/pages/p00011.yaml:655 |
+
+| button | label | what it does | condition / authorization | source |
+|---|---|---|---|---|
+| RESET | Reset | Redirect to Page in this Application → page 11 (Locations) |  | f101/readable/application/pages/p00011.yaml:699 |
+
+#### f101 Page 13: Department Form
+
+| region | type | source type / object | condition | export source |
+|---|---|---|---|---|
+| Department Form | Form | Table / View / DEPARTMENTS |  | f101/readable/application/pages/p00013.yaml:44 |
+| Buttons | Static Content |  |  | f101/readable/application/pages/p00013.yaml:93 |
+
+| button | label | what it does | condition / authorization | source |
+|---|---|---|---|---|
+| CANCEL | Cancel | Defined by Dynamic Action: Cancel Dialog |  | f101/readable/application/pages/p00013.yaml:373 |
+| DELETE | Delete | Submit Page (SQL DELETE action): process Process form Department Form (Form - Automatic Row Processing (DML)); process Close Dialog (Close Dialog) [if Request is contained in Value `CREATE,SAVE,DELETE`] | if Item is NOT NULL `P13_DEPARTMENT_ID`; authorization: Must Not Be Public User | f101/readable/application/pages/p00013.yaml:399 |
+| SAVE | Apply Changes | Submit Page (SQL UPDATE action): process Process form Department Form (Form - Automatic Row Processing (DML)); process Close Dialog (Close Dialog) [if Request is contained in Value `CREATE,SAVE,DELETE`] | if Item is NOT NULL `P13_DEPARTMENT_ID`; authorization: Must Not Be Public User | f101/readable/application/pages/p00013.yaml:440 |
+| CREATE | Create | Submit Page (SQL INSERT action): process Process form Department Form (Form - Automatic Row Processing (DML)); process Close Dialog (Close Dialog) [if Request is contained in Value `CREATE,SAVE,DELETE`] | if Item is NULL `P13_DEPARTMENT_ID`; authorization: Must Not Be Public User | f101/readable/application/pages/p00013.yaml:476 |
+
+| item | type | label | required | column | format / LOV / default | condition | source |
+|---|---|---|---|---|---|---|---|
+| P13_DEPARTMENT_ID | Display Only | Department ID |  | DEPARTMENT_ID |  |  | f101/readable/application/pages/p00013.yaml:132 |
+| P13_DEPARTMENT_NAME | Text Field | Department Name | yes | DEPARTMENT_NAME | max 30 |  | f101/readable/application/pages/p00013.yaml:184 |
+| P13_MANAGER_ID | Select List | Manager |  | MANAGER_ID | MANAGERS |  | f101/readable/application/pages/p00013.yaml:244 |
+| P13_LOCATION_ID | Select List | Location |  | LOCATION_ID | LOCATIONS |  | f101/readable/application/pages/p00013.yaml:308 |
+
+| process | type | point | condition | tables / DML | success message (verbatim) | error message (verbatim) | source |
+|---|---|---|---|---|---|---|---|
+| Initialize form Department Form | Form - Initialization | Before Header |  | Department Form |  |  | f101/readable/application/pages/p00013.yaml:541 |
+| Process form Department Form | Form - Automatic Row Processing (DML) | Processing |  | Department Form |  |  | f101/readable/application/pages/p00013.yaml:554 |
+| Close Dialog | Close Dialog | Processing | if Request is contained in Value `CREATE,SAVE,DELETE` |  |  |  | f101/readable/application/pages/p00013.yaml:576 |
+
+| dynamic action | event | on | actions | source |
+|---|---|---|---|---|
+| Cancel Dialog | Click | Button CANCEL | Cancel Dialog | f101/readable/application/pages/p00013.yaml:513 |
+
+#### f101 Page 14: Location Form
+
+| region | type | source type / object | condition | export source |
+|---|---|---|---|---|
+| Location Form | Form | Table / View / LOCATIONS |  | f101/readable/application/pages/p00014.yaml:44 |
+| Buttons | Static Content |  |  | f101/readable/application/pages/p00014.yaml:93 |
+
+| button | label | what it does | condition / authorization | source |
+|---|---|---|---|---|
+| CANCEL | Cancel | Defined by Dynamic Action: Cancel Dialog |  | f101/readable/application/pages/p00014.yaml:603 |
+| DELETE | Delete | Submit Page (SQL DELETE action): process Process form Location Form (Form - Automatic Row Processing (DML)); process Close Dialog (Close Dialog) [if Request is contained in Value `CREATE,SAVE,DELETE`] | if Item is NOT NULL `P14_LOCATION_ID`; authorization: Must Not Be Public User | f101/readable/application/pages/p00014.yaml:629 |
+| SAVE | Apply Changes | Submit Page (SQL UPDATE action): process Process form Location Form (Form - Automatic Row Processing (DML)); process Close Dialog (Close Dialog) [if Request is contained in Value `CREATE,SAVE,DELETE`] | if Item is NOT NULL `P14_LOCATION_ID`; authorization: Must Not Be Public User | f101/readable/application/pages/p00014.yaml:670 |
+| CREATE | Create | Submit Page (SQL INSERT action): process Process form Location Form (Form - Automatic Row Processing (DML)); process Close Dialog (Close Dialog) [if Request is contained in Value `CREATE,SAVE,DELETE`] | if Item is NULL `P14_LOCATION_ID`; authorization: Must Not Be Public User | f101/readable/application/pages/p00014.yaml:706 |
+
+| item | type | label | required | column | format / LOV / default | condition | source |
+|---|---|---|---|---|---|---|---|
+| P14_LOCATION_ID | Display Only | Location ID |  | LOCATION_ID |  |  | f101/readable/application/pages/p00014.yaml:132 |
+| P14_STREET_ADDRESS | Text Field | Street Address |  | STREET_ADDRESS | max 40 |  | f101/readable/application/pages/p00014.yaml:184 |
+| P14_POSTAL_CODE | Text Field | Postal Code |  | POSTAL_CODE | max 12 |  | f101/readable/application/pages/p00014.yaml:244 |
+| P14_CITY | Text Field | City | yes | CITY | max 30 |  | f101/readable/application/pages/p00014.yaml:304 |
+| P14_STATE_PROVINCE | Text Field | State Province |  | STATE_PROVINCE | max 25 |  | f101/readable/application/pages/p00014.yaml:364 |
+| P14_COUNTRY_ID | Select List | Country |  | COUNTRY_ID | COUNTRIES |  | f101/readable/application/pages/p00014.yaml:424 |
+| P14_LATITUDE | Number Field | Latitude |  | LATITUDE | max 255 |  | f101/readable/application/pages/p00014.yaml:488 |
+| P14_LONGITUDE | Number Field | Longitude |  | LONGITUDE | max 255 |  | f101/readable/application/pages/p00014.yaml:545 |
+
+| process | type | point | condition | tables / DML | success message (verbatim) | error message (verbatim) | source |
+|---|---|---|---|---|---|---|---|
+| Initialize form Location Form | Form - Initialization | Before Header |  | Location Form |  |  | f101/readable/application/pages/p00014.yaml:771 |
+| Process form Location Form | Form - Automatic Row Processing (DML) | Processing |  | Location Form |  |  | f101/readable/application/pages/p00014.yaml:784 |
+| Close Dialog | Close Dialog | Processing | if Request is contained in Value `CREATE,SAVE,DELETE` |  |  |  | f101/readable/application/pages/p00014.yaml:806 |
+
+| dynamic action | event | on | actions | source |
+|---|---|---|---|---|
+| Cancel Dialog | Click | Button CANCEL | Cancel Dialog | f101/readable/application/pages/p00014.yaml:743 |
+
+#### f101 Page 15: Requests
+
+| region | type | source type / object | condition | export source |
+|---|---|---|---|---|
+| Requests | Interactive Report | Table / View / REQUESTS |  | f101/readable/application/pages/p00015.yaml:41 |
+| Breadcrumb | Breadcrumb |  |  | f101/readable/application/pages/p00015.yaml:545 |
+
+| button | label | what it does | condition / authorization | source |
+|---|---|---|---|---|
+| CREATE | Create | Redirect to Page in this Application → page 16 (Request Form) | authorization: Must Not Be Public User | f101/readable/application/pages/p00015.yaml:589 |
+
+| dynamic action | event | on | actions | source |
+|---|---|---|---|---|
+| Edit Report - Dialog Closed | Dialog Closed | Region Requests | Refresh: Requests | f101/readable/application/pages/p00015.yaml:624 |
+
+#### f101 Page 16: Request Form
+
+| region | type | source type / object | condition | export source |
+|---|---|---|---|---|
+| Request Form | Form | Table / View / REQUESTS |  | f101/readable/application/pages/p00016.yaml:44 |
+| Buttons | Static Content |  |  | f101/readable/application/pages/p00016.yaml:93 |
+
+| button | label | what it does | condition / authorization | source |
+|---|---|---|---|---|
+| UPDATE-BEFORE-SUBMIT | Submit Request | Submit Page (SQL UPDATE action): process Process Form (Form - Automatic Row Processing (DML)); process Close Dialog (Close Dialog); process Request Workflow (Workflow) [if Expression `:REQUEST IN ('INSERT-BEFORE-SUBMIT','UPDATE-BEFORE-SUBMIT')`] | if Expression `:P16_REQUEST_ID IS NOT NULL AND :P16_STATUS = 'Draft'`; authorization: Must Not Be Public User | f101/readable/application/pages/p00016.yaml:599 |
+| INSERT-BEFORE-SUBMIT | Submit Request | Submit Page (SQL INSERT action): process Process Form (Form - Automatic Row Processing (DML)); process Close Dialog (Close Dialog); process Request Workflow (Workflow) [if Expression `:REQUEST IN ('INSERT-BEFORE-SUBMIT','UPDATE-BEFORE-SUBMIT')`] | if Expression `:P16_REQUEST_ID IS NULL`; authorization: Must Not Be Public User | f101/readable/application/pages/p00016.yaml:636 |
+| CANCEL | Cancel | Defined by Dynamic Action: Cancel Dialog |  | f101/readable/application/pages/p00016.yaml:673 |
+| DELETE | Delete | Submit Page (SQL DELETE action): process Process Form (Form - Automatic Row Processing (DML)); process Close Dialog (Close Dialog) | if Item is NOT NULL `P16_REQUEST_ID`; authorization: Must Not Be Public User | f101/readable/application/pages/p00016.yaml:699 |
+| UPDATE | Save Only | Submit Page (SQL UPDATE action): process Process Form (Form - Automatic Row Processing (DML)); process Close Dialog (Close Dialog) | if Expression `:P16_REQUEST_ID IS NOT NULL AND :P16_STATUS = 'Draft'`; authorization: Must Not Be Public User | f101/readable/application/pages/p00016.yaml:741 |
+| INSERT | Save Only | Submit Page (SQL INSERT action): process Process Form (Form - Automatic Row Processing (DML)); process Close Dialog (Close Dialog) | if Expression `:P16_REQUEST_ID IS NULL`; authorization: Must Not Be Public User | f101/readable/application/pages/p00016.yaml:778 |
+
+| item | type | label | required | column | format / LOV / default | condition | source |
+|---|---|---|---|---|---|---|---|
+| P16_REQUEST_ID | Display Only | Request ID |  | REQUEST_ID |  |  | f101/readable/application/pages/p00016.yaml:132 |
+| P16_EMPLOYEE_ID | Select List | Employee | yes | EMPLOYEE_ID | EMPLOYEES |  | f101/readable/application/pages/p00016.yaml:184 |
+| P16_START_DATE | Date Picker | Start Date | yes | START_DATE | YYYY-MM-DD; max 255 |  | f101/readable/application/pages/p00016.yaml:248 |
+| P16_END_DATE | Date Picker | End Date | yes | END_DATE | YYYY-MM-DD; max 255 |  | f101/readable/application/pages/p00016.yaml:310 |
+| P16_REASON | Select List | Reason | yes | REASON | STATIC:Maternity Leave;Maternity Leave,Medical Appointment;Medical Appointment,Sick Leave;Sick Leave,Vacation;Vacation |  | f101/readable/application/pages/p00016.yaml:372 |
+| P16_STATUS | Display Only | Status |  | STATUS | default Draft |  | f101/readable/application/pages/p00016.yaml:436 |
+| P16_CREATED | Display Only | Created |  | CREATED | YYYY-MM-DD HH24:MI:SS |  | f101/readable/application/pages/p00016.yaml:492 |
+| P16_UPDATED | Display Only | Updated |  | UPDATED | YYYY-MM-DD HH24:MI:SS |  | f101/readable/application/pages/p00016.yaml:545 |
+
+| process | type | point | condition | tables / DML | success message (verbatim) | error message (verbatim) | source |
+|---|---|---|---|---|---|---|---|
+| Initialize Form | Form - Initialization | Before Header |  | Request Form |  |  | f101/readable/application/pages/p00016.yaml:844 |
+| Process Form | Form - Automatic Row Processing (DML) | Processing |  | Request Form |  |  | f101/readable/application/pages/p00016.yaml:857 |
+| Close Dialog | Close Dialog | Processing |  |  |  |  | f101/readable/application/pages/p00016.yaml:879 |
+| Request Workflow | Workflow | Processing | if Expression `:REQUEST IN ('INSERT-BEFORE-SUBMIT','UPDATE-BEFORE-SUBMIT')` |  |  |  | f101/readable/application/pages/p00016.yaml:897 |
+
+| dynamic action | event | on | actions | source |
+|---|---|---|---|---|
+| Cancel Dialog | Click | Button CANCEL | Cancel Dialog | f101/readable/application/pages/p00016.yaml:816 |
+
+#### f101 Page 17: Calendar
+
+| region | type | source type / object | condition | export source |
+|---|---|---|---|---|
+| Breadcrumb | Breadcrumb |  |  | f101/readable/application/pages/p00017.yaml:41 |
+| Calendar | Calendar | SQL Query |  | f101/readable/application/pages/p00017.yaml:84 |
+
+#### f101 Page 18: Workflows
+
+| region | type | source type / object | condition | export source |
+|---|---|---|---|---|
+| Breadcrumb | Breadcrumb |  |  | f101/readable/application/pages/p00018.yaml:40 |
+| Initiated by Me - Smart Filters | Smart Filters |  |  | f101/readable/application/pages/p00018.yaml:83 |
+| My Workflows  - Report | Content Row | SQL Query |  | f101/readable/application/pages/p00018.yaml:586 |
+
+| item | type | label | required | column | format / LOV / default | condition | source |
+|---|---|---|---|---|---|---|---|
+| P18_WORKFLOW_ID | Hidden |  |  |  |  |  | f101/readable/application/pages/p00018.yaml:925 |
+| P18_SORT_BY | Select List | Sort By |  |  | STATIC2:Create Date;CREATED_ON,Last Update;LAST_UPDATED_ON |  | f101/readable/application/pages/p00018.yaml:955 |
+
+| dynamic action | event | on | actions | source |
+|---|---|---|---|---|
+| Refresh - Initiated by Me - Report | Dialog Closed or Canceled | Region My Workflows  - Report | Refresh: My Workflows  - Report; Refresh: Initiated by Me - Smart Filters | f101/readable/application/pages/p00018.yaml:1021 |
+
+#### f101 Page 19: Workflow Form
+
+| region | type | source type / object | condition | export source |
+|---|---|---|---|---|
+| Subject | Content Row | SQL Query |  | f101/readable/application/pages/p00019.yaml:43 |
+| Activities | Content Row | SQL Query |  | f101/readable/application/pages/p00019.yaml:209 |
+| Activity Audit | Comments | SQL Query |  | f101/readable/application/pages/p00019.yaml:540 |
+| Variables | Content Row | SQL Query |  | f101/readable/application/pages/p00019.yaml:686 |
+| Edit Variable | Static Content |  |  | f101/readable/application/pages/p00019.yaml:847 |
+| Parameters | Content Row | SQL Query |  | f101/readable/application/pages/p00019.yaml:887 |
+| History | Comments | SQL Query |  | f101/readable/application/pages/p00019.yaml:999 |
+| Workflow Diagram | Workflow Diagram |  |  | f101/readable/application/pages/p00019.yaml:1145 |
+| Buttons | Static Content |  |  | f101/readable/application/pages/p00019.yaml:1187 |
+
+| button | label | what it does | condition / authorization | source |
+|---|---|---|---|---|
+| CANCEL_ACTIVITY_AUDIT | Cancel | Defined by Dynamic Action: Close Region: Activity Audit |  | f101/readable/application/pages/p00019.yaml:1457 |
+| CANCEL_EDIT_VARIABLE | Cancel | Defined by Dynamic Action: Set Value: P48_NEW_VALUE, Close Region: Edit Variable |  | f101/readable/application/pages/p00019.yaml:1483 |
+| UPDATE_VARIABLE | Apply Changes | Submit Page: process Update Variable (Execute Code) |  | f101/readable/application/pages/p00019.yaml:1509 |
+| CANCEL | Cancel | Defined by Dynamic Action: Cancel Dialog |  | f101/readable/application/pages/p00019.yaml:1537 |
+| SUSPEND | Suspend | Submit Page: process Suspend (Workflow); process Close Dialog (Close Dialog) [if Request is NOT contained in Value `UPDATE_VARIABLE`] | if Expression | f101/readable/application/pages/p00019.yaml:1563 |
+| RESUME | Resume | Submit Page: process Resume (Workflow); process Close Dialog (Close Dialog) [if Request is NOT contained in Value `UPDATE_VARIABLE`] | if Expression | f101/readable/application/pages/p00019.yaml:1601 |
+| TERMINATE | Terminate | Submit Page: process Terminate (Workflow); process Close Dialog (Close Dialog) [if Request is NOT contained in Value `UPDATE_VARIABLE`] | if Expression | f101/readable/application/pages/p00019.yaml:1639 |
+| RETRY | Retry | Submit Page: process Retry (Workflow); process Close Dialog (Close Dialog) [if Request is NOT contained in Value `UPDATE_VARIABLE`] | if Expression | f101/readable/application/pages/p00019.yaml:1677 |
+
+| item | type | label | required | column | format / LOV / default | condition | source |
+|---|---|---|---|---|---|---|---|
+| P19_WORKFLOW_ID | Hidden |  |  |  |  |  | f101/readable/application/pages/p00019.yaml:1229 |
+| P19_ACTIVITY_ID | Hidden |  |  |  |  |  | f101/readable/application/pages/p00019.yaml:1259 |
+| P19_VARIABLE_ID | Hidden |  |  |  |  |  | f101/readable/application/pages/p00019.yaml:1289 |
+| P19_VARIABLE_LABEL | Display Only | Variable |  |  |  |  | f101/readable/application/pages/p00019.yaml:1319 |
+| P19_CURRENT_VALUE | Hidden |  |  |  |  |  | f101/readable/application/pages/p00019.yaml:1368 |
+| P19_NEW_VALUE | Textarea | New Value |  |  | max 4000 |  | f101/readable/application/pages/p00019.yaml:1398 |
+
+| process | type | point | condition | tables / DML | success message (verbatim) | error message (verbatim) | source |
+|---|---|---|---|---|---|---|---|
+| Update Variable | Execute Code | Processing | when button UPDATE_VARIABLE pressed |  | Variable updated [f101/readable/application/pages/p00019.yaml:2105] | #SQLERRM_TEXT# [f101/readable/application/pages/p00019.yaml:2108] | f101/readable/application/pages/p00019.yaml:2081 |
+| Suspend | Workflow | Processing | when button SUSPEND pressed |  | Workflow suspended [f101/readable/application/pages/p00019.yaml:2131] | #SQLERRM_TEXT# [f101/readable/application/pages/p00019.yaml:2134] | f101/readable/application/pages/p00019.yaml:2114 |
+| Resume | Workflow | Processing | when button RESUME pressed |  | Workflow resumed [f101/readable/application/pages/p00019.yaml:2157] | #SQLERRM_TEXT# [f101/readable/application/pages/p00019.yaml:2160] | f101/readable/application/pages/p00019.yaml:2140 |
+| Terminate | Workflow | Processing | when button TERMINATE pressed |  | Workflow terminated [f101/readable/application/pages/p00019.yaml:2183] | #SQLERRM_TEXT# [f101/readable/application/pages/p00019.yaml:2186] | f101/readable/application/pages/p00019.yaml:2166 |
+| Retry | Workflow | Processing | when button RETRY pressed |  | Workflow retried [f101/readable/application/pages/p00019.yaml:2209] | #SQLERRM_TEXT# [f101/readable/application/pages/p00019.yaml:2212] | f101/readable/application/pages/p00019.yaml:2192 |
+| Close Dialog | Close Dialog | Processing | if Request is NOT contained in Value `UPDATE_VARIABLE` |  |  |  | f101/readable/application/pages/p00019.yaml:2218 |
+
+| dynamic action | event | on | actions | source |
+|---|---|---|---|---|
+| Activity Audit | Click | jQuery Selector a.audit | Open Region: Activity Audit; Set Value: P19_ACTIVITY_ID (Reads the triggering element's data-id for Activity Audit); Refresh: Activity Audit | f101/readable/application/pages/p00019.yaml:1716 |
+| Cancel Activity Audit | Click | Button CANCEL_ACTIVITY_AUDIT | Close Region: Activity Audit | f101/readable/application/pages/p00019.yaml:1785 |
+| Edit Variable | Click | jQuery Selector a.variable | Open Region: Edit Variable; Disable; Set Value: P19_VARIABLE_ID (Reads the triggering element's data-id for Edit Variable); Set Value: P19_VARIABLE_LABEL (Reads the triggering element's data-label for Edit Variable); Set Value: P19_CURRENT_VALUE, P19_NEW_VALUE (Reads the triggering element's data-value for Edit Variable); Set Focus: P19_NEW_VALUE | f101/readable/application/pages/p00019.yaml:1816 |
+| Cancel Edit Variable | Click | Button CANCEL_EDIT_VARIABLE | Set Value: P48_NEW_VALUE; Close Region: Edit Variable | f101/readable/application/pages/p00019.yaml:1949 |
+| Cancel Dialog | Click | Button CANCEL | Cancel Dialog | f101/readable/application/pages/p00019.yaml:2002 |
+| Disable/Enable Update Button | Key Release | Item(s) P19_NEW_VALUE | Enable; Disable | f101/readable/application/pages/p00019.yaml:2029 |
+
+#### f101 Page 21: Tasks
+
+| region | type | source type / object | condition | export source |
+|---|---|---|---|---|
+| Breadcrumb | Breadcrumb |  |  | f101/readable/application/pages/p00021.yaml:40 |
+| My Tasks - Smart Filters | Smart Filters |  |  | f101/readable/application/pages/p00021.yaml:83 |
+| My Tasks - Report | Cards | SQL Query |  | f101/readable/application/pages/p00021.yaml:923 |
+
+| item | type | label | required | column | format / LOV / default | condition | source |
+|---|---|---|---|---|---|---|---|
+| P21_TASK_ID | Hidden |  |  |  |  |  | f101/readable/application/pages/p00021.yaml:1143 |
+| P21_SORT_BY | Select List | Sort by |  |  | STATIC2:Create Date;CREATED_ON,Due Date;DUE_ON |  | f101/readable/application/pages/p00021.yaml:1173 |
+| P21_SHOW_EXPIRED | Checkbox | Show expired tasks |  |  |  |  | f101/readable/application/pages/p00021.yaml:1238 |
+
+| dynamic action | event | on | actions | source |
+|---|---|---|---|---|
+| Show Success Message | Dialog Closed or Canceled | jQuery Selector body | Execute JavaScript Code (Displays the success text supplied by the triggering event) | f101/readable/application/pages/p00021.yaml:1293 |
+| Claim | Click | jQuery Selector a.claim | Set Value: P21_TASK_ID (Reads the triggering element's data-id for Claim); Execute Server-side Code (Claims the human task via apex_approval.claim_task); Execute JavaScript Code (Displays the success message “Task claimed”); Refresh: My Tasks - Smart Filters; Refresh: My Tasks - Report | f101/readable/application/pages/p00021.yaml:1326 |
+| Approve | Click | jQuery Selector a.approve | Set Value: P21_TASK_ID (Reads the triggering element's data-id for Approve); Execute Server-side Code (Approves the human task via apex_approval.approve_task); Execute JavaScript Code (Displays the success message “Task approved”); Refresh: My Tasks - Smart Filters; Refresh: My Tasks - Report | f101/readable/application/pages/p00021.yaml:1435 |
+| Reject | Click | jQuery Selector a.reject | Set Value: P21_TASK_ID (Reads the triggering element's data-id for Reject); Execute Server-side Code (Rejects the human task via apex_approval.reject_task); Execute JavaScript Code (Displays the success message “Task rejected”); Refresh: My Tasks - Smart Filters; Refresh: My Tasks - Report | f101/readable/application/pages/p00021.yaml:1544 |
+| Refresh - My Tasks - Report | Dialog Closed or Canceled | Region My Tasks - Report | Refresh: My Tasks - Report; Refresh: My Tasks - Smart Filters; Refresh: My Tasks - Report; Refresh: My Tasks - Smart Filters | f101/readable/application/pages/p00021.yaml:1653 |
+| Refresh - My Tasks - Report | Change | Item(s) P21_SHOW_EXPIRED | Refresh: My Tasks - Report; Refresh: My Tasks - Smart Filters; Refresh: My Tasks - Report; Refresh: My Tasks - Smart Filters | f101/readable/application/pages/p00021.yaml:1699 |
+
+#### f101 Page 22: Quick Edit
+
+| region | type | source type / object | condition | export source |
+|---|---|---|---|---|
+| Breadcrumb | Breadcrumb |  |  | f101/readable/application/pages/p00022.yaml:41 |
+| Quick Edit | Interactive Grid | Table / View / EMPLOYEES |  | f101/readable/application/pages/p00022.yaml:84 |
+
+| process | type | point | condition | tables / DML | success message (verbatim) | error message (verbatim) | source |
+|---|---|---|---|---|---|---|---|
+| Quick Edit - Save Interactive Grid Data | Interactive Grid - Automatic Row Processing (DML) | Processing |  | Quick Edit |  |  | f101/readable/application/pages/p00022.yaml:839 |
+
+#### f101 Page 9999: Login Page
+
+| region | type | source type / object | condition | export source |
+|---|---|---|---|---|
+| HR APP | Static Content |  |  | f101/readable/application/pages/p09999.yaml:41 |
+
+| button | label | what it does | condition / authorization | source |
+|---|---|---|---|---|
+| LOGIN | Sign In | Submit Page: process Login (Invoke API); process Set Username Cookie (Invoke API); process Clear Page(s) Cache (Clear Session State) |  | f101/readable/application/pages/p09999.yaml:252 |
+
+| item | type | label | required | column | format / LOV / default | condition | source |
+|---|---|---|---|---|---|---|---|
+| P9999_USERNAME | Text Field | Username |  |  | max 100 |  | f101/readable/application/pages/p09999.yaml:83 |
+| P9999_PASSWORD | Password | Password |  |  | max 100 |  | f101/readable/application/pages/p09999.yaml:144 |
+| P9999_REMEMBER | Checkbox | Remember username |  |  |  | if Expression `apex_authentication.persistent_cookies_enabled` | f101/readable/application/pages/p09999.yaml:198 |
+
+| process | type | point | condition | tables / DML | success message (verbatim) | error message (verbatim) | source |
+|---|---|---|---|---|---|---|---|
+| Login | Invoke API | Processing |  |  |  |  | f101/readable/application/pages/p09999.yaml:281 |
+| Set Username Cookie | Invoke API | Processing |  |  |  |  | f101/readable/application/pages/p09999.yaml:353 |
+| Get Username Cookie | Execute Code | Before Header |  |  |  |  | f101/readable/application/pages/p09999.yaml:410 |
+| Clear Page(s) Cache | Clear Session State | Processing |  |  |  |  | f101/readable/application/pages/p09999.yaml:429 |
+
+#### f102 Page 0: Global Page
+
+Global Page: no page components defined.
+
+#### f102 Page 1: Home
+
+| region | type | source type / object | condition | export source |
+|---|---|---|---|---|
+| Employees Distribution by Department | Chart |  |  | f102/readable/application/pages/p00001.yaml:40 |
+| Salary Growth Over the Years by Department | Chart |  |  | f102/readable/application/pages/p00001.yaml:147 |
+| Employees Distribution by Job Title | Chart |  |  | f102/readable/application/pages/p00001.yaml:667 |
+| KPI Cards | Cards | SQL Query |  | f102/readable/application/pages/p00001.yaml:776 |
+| Salary Distribution by Department | Chart |  |  | f102/readable/application/pages/p00001.yaml:889 |
+| Employees by Hire Date | Chart |  |  | f102/readable/application/pages/p00001.yaml:1052 |
+
+#### f102 Page 2: Employees
+
+| region | type | source type / object | condition | export source |
+|---|---|---|---|---|
+| Employees | Interactive Report | SQL Query |  | f102/readable/application/pages/p00002.yaml:40 |
+| Breadcrumb | Breadcrumb |  |  | f102/readable/application/pages/p00002.yaml:772 |
+
+| button | label | what it does | condition / authorization | source |
+|---|---|---|---|---|
+| CREATE | Create | Redirect to Page in this Application → page 3 (Employee Form) |  | f102/readable/application/pages/p00002.yaml:816 |
+
+| dynamic action | event | on | actions | source |
+|---|---|---|---|---|
+| Edit Report - Dialog Closed | Dialog Closed | Region Employees | Refresh: Employees | f102/readable/application/pages/p00002.yaml:848 |
+
+#### f102 Page 3: Employee Form
+
+| region | type | source type / object | condition | export source |
+|---|---|---|---|---|
+| Employee Form | Form | Table / View / EMPLOYEES |  | f102/readable/application/pages/p00003.yaml:44 |
+| Buttons | Static Content |  |  | f102/readable/application/pages/p00003.yaml:93 |
+
+| button | label | what it does | condition / authorization | source |
+|---|---|---|---|---|
+| CANCEL | Cancel | Defined by Dynamic Action: Cancel Dialog |  | f102/readable/application/pages/p00003.yaml:794 |
+| DELETE | Delete | Submit Page (SQL DELETE action): process Process form Employee Form (Form - Automatic Row Processing (DML)); process Close Dialog (Close Dialog) [if Request is contained in Value `CREATE,SAVE,DELETE`] | if Item is NOT NULL `P3_EMPLOYEE_ID` | f102/readable/application/pages/p00003.yaml:820 |
+| SAVE | Apply Changes | Submit Page (SQL UPDATE action): process Process form Employee Form (Form - Automatic Row Processing (DML)); process Close Dialog (Close Dialog) [if Request is contained in Value `CREATE,SAVE,DELETE`] | if Item is NOT NULL `P3_EMPLOYEE_ID` | f102/readable/application/pages/p00003.yaml:857 |
+| CREATE | Create | Submit Page (SQL INSERT action): process Process form Employee Form (Form - Automatic Row Processing (DML)); process Close Dialog (Close Dialog) [if Request is contained in Value `CREATE,SAVE,DELETE`] | if Item is NULL `P3_EMPLOYEE_ID` | f102/readable/application/pages/p00003.yaml:890 |
+
+| item | type | label | required | column | format / LOV / default | condition | source |
+|---|---|---|---|---|---|---|---|
+| P3_EMPLOYEE_ID | Display Only | Employee Id |  | EMPLOYEE_ID |  |  | f102/readable/application/pages/p00003.yaml:132 |
+| P3_FIRST_NAME | Text Field | First Name | yes | FIRST_NAME | max 20 |  | f102/readable/application/pages/p00003.yaml:184 |
+| P3_LAST_NAME | Text Field | Last Name | yes | LAST_NAME | max 25 |  | f102/readable/application/pages/p00003.yaml:244 |
+| P3_EMAIL | Text Field | Email | yes | EMAIL | max 25 |  | f102/readable/application/pages/p00003.yaml:304 |
+| P3_PHONE_NUMBER | Text Field | Phone Number |  | PHONE_NUMBER | max 20 |  | f102/readable/application/pages/p00003.yaml:364 |
+| P3_HIRE_DATE | Date Picker | Hire Date | yes | HIRE_DATE | YYYY-MM-DD; max 255 |  | f102/readable/application/pages/p00003.yaml:424 |
+| P3_JOB_ID | Select List | Job | yes | JOB_ID | JOBS |  | f102/readable/application/pages/p00003.yaml:486 |
+| P3_SALARY | Number Field | Salary | yes | SALARY | FML999G999G999G999G990D00; max 255 |  | f102/readable/application/pages/p00003.yaml:550 |
+| P3_COMMISSION_PCT | Number Field | Commission % |  | COMMISSION_PCT | max 255 |  | f102/readable/application/pages/p00003.yaml:608 |
+| P3_MANAGER_ID | Select List | Manager |  | MANAGER_ID | MANAGERS |  | f102/readable/application/pages/p00003.yaml:665 |
+| P3_DEPARTMENT_ID | Select List | Department | yes | DEPARTMENT_ID | DEPARTMENTS |  | f102/readable/application/pages/p00003.yaml:729 |
+
+| process | type | point | condition | tables / DML | success message (verbatim) | error message (verbatim) | source |
+|---|---|---|---|---|---|---|---|
+| Initialize form Employee Form | Form - Initialization | Before Header |  | Employee Form |  |  | f102/readable/application/pages/p00003.yaml:952 |
+| Process form Employee Form | Form - Automatic Row Processing (DML) | Processing |  | Employee Form |  |  | f102/readable/application/pages/p00003.yaml:965 |
+| Close Dialog | Close Dialog | Processing | if Request is contained in Value `CREATE,SAVE,DELETE` |  |  |  | f102/readable/application/pages/p00003.yaml:987 |
+
+| dynamic action | event | on | actions | source |
+|---|---|---|---|---|
+| Cancel Dialog | Click | Button CANCEL | Cancel Dialog | f102/readable/application/pages/p00003.yaml:924 |
+
+#### f102 Page 4: Employee Hierarchy
+
+| region | type | source type / object | condition | export source |
+|---|---|---|---|---|
+| Breadcrumb | Breadcrumb |  |  | f102/readable/application/pages/p00004.yaml:40 |
+| Hierarchy | Tree | SQL Query |  | f102/readable/application/pages/p00004.yaml:83 |
+
+| button | label | what it does | condition / authorization | source |
+|---|---|---|---|---|
+| CONTRACT_ALL | Collapse All | Defined by Dynamic Action: Collapse Tree: Hierarchy |  | f102/readable/application/pages/p00004.yaml:164 |
+| EXPAND_ALL | Expand All | Defined by Dynamic Action: Expand Tree: Hierarchy |  | f102/readable/application/pages/p00004.yaml:188 |
+
+| dynamic action | event | on | actions | source |
+|---|---|---|---|---|
+| CONTRACT_ALL | Click | Button CONTRACT_ALL | Collapse Tree: Hierarchy | f102/readable/application/pages/p00004.yaml:213 |
+| EXPAND_ALL | Click | Button EXPAND_ALL | Expand Tree: Hierarchy | f102/readable/application/pages/p00004.yaml:244 |
+
+#### f102 Page 5: Employee Details
+
+| region | type | source type / object | condition | export source |
+|---|---|---|---|---|
+| Employee | Static Content |  |  | f102/readable/application/pages/p00005.yaml:40 |
+| Details | Classic Report | Table / View / EMPLOYEES |  | f102/readable/application/pages/p00005.yaml:80 |
+| Breadcrumb | Breadcrumb |  |  | f102/readable/application/pages/p00005.yaml:521 |
+| Region Display Selector | Region Display Selector |  |  | f102/readable/application/pages/p00005.yaml:566 |
+| Job History | Classic Report | SQL Query |  | f102/readable/application/pages/p00005.yaml:606 |
+| Department | Classic Report | SQL Query |  | f102/readable/application/pages/p00005.yaml:875 |
+| Hierarchy | Tree | SQL Query |  | f102/readable/application/pages/p00005.yaml:1267 |
+
+| button | label | what it does | condition / authorization | source |
+|---|---|---|---|---|
+| Up | Navigate Up | Redirect to Page in this Application → page 2 (Employees) |  | f102/readable/application/pages/p00005.yaml:1457 |
+
+| item | type | label | required | column | format / LOV / default | condition | source |
+|---|---|---|---|---|---|---|---|
+| P5_EMPLOYEE_ID | Hidden |  |  |  |  |  | f102/readable/application/pages/p00005.yaml:1366 |
+| P5_FIRST_NAME | Hidden |  |  |  |  |  | f102/readable/application/pages/p00005.yaml:1396 |
+| P5_LAST_NAME | Hidden |  |  |  |  |  | f102/readable/application/pages/p00005.yaml:1426 |
+
+| process | type | point | condition | tables / DML | success message (verbatim) | error message (verbatim) | source |
+|---|---|---|---|---|---|---|---|
+| Select First and Last Name | Execute Code | Before Header |  | EMPLOYEES |  |  | f102/readable/application/pages/p00005.yaml:1519 |
+
+| dynamic action | event | on | actions | source |
+|---|---|---|---|---|
+| Expand Tree | Page Load |  | Expand Tree: Hierarchy | f102/readable/application/pages/p00005.yaml:1489 |
+
+#### f102 Page 6: Departments
+
+| region | type | source type / object | condition | export source |
+|---|---|---|---|---|
+| Breadcrumb | Breadcrumb |  |  | f102/readable/application/pages/p00006.yaml:40 |
+| Search Results | Cards | SQL Query |  | f102/readable/application/pages/p00006.yaml:83 |
+| Search | Faceted Search |  |  | f102/readable/application/pages/p00006.yaml:205 |
+| Button Bar | Static Content |  |  | f102/readable/application/pages/p00006.yaml:645 |
+
+| button | label | what it does | condition / authorization | source |
+|---|---|---|---|---|
+| RESET | Reset | Redirect to Page in this Application → page 6 (Departments) |  | f102/readable/application/pages/p00006.yaml:755 |
+
+| item | type | label | required | column | format / LOV / default | condition | source |
+|---|---|---|---|---|---|---|---|
+| P6_ORDER_BY | Select List | Order By | yes |  | STATIC2:Department Name;DEPARTMENT_NAME; default DEPARTMENT_NAME |  | f102/readable/application/pages/p00006.yaml:689 |
+
+#### f102 Page 7: Task Details
+
+| region | type | source type / object | condition | export source |
+|---|---|---|---|---|
+| Subject | Dynamic Content |  |  | f102/readable/application/pages/p00007.yaml:43 |
+| Overview | Classic Report | SQL Query |  | f102/readable/application/pages/p00007.yaml:118 |
+| Details | Classic Report | SQL Query |  | f102/readable/application/pages/p00007.yaml:441 |
+| Edit Task | Static Content |  |  | f102/readable/application/pages/p00007.yaml:595 |
+| Delegate | Static Content |  | if Expression | f102/readable/application/pages/p00007.yaml:635 |
+| Priority | Static Content |  | if Expression | f102/readable/application/pages/p00007.yaml:687 |
+| Due | Static Content |  | if Expression | f102/readable/application/pages/p00007.yaml:739 |
+| Request Information | Static Content |  | if Expression | f102/readable/application/pages/p00007.yaml:791 |
+| Submit Information | Static Content |  | if Expression | f102/readable/application/pages/p00007.yaml:843 |
+| Invite Participant | Static Content |  | if Expression | f102/readable/application/pages/p00007.yaml:895 |
+| Remove Participant | Static Content |  | if Expression | f102/readable/application/pages/p00007.yaml:947 |
+| Cancel Task | Static Content |  | if Expression | f102/readable/application/pages/p00007.yaml:999 |
+| Edit Parameters | Static Content |  | if Expression | f102/readable/application/pages/p00007.yaml:1056 |
+| Comments | Classic Report | SQL Query |  | f102/readable/application/pages/p00007.yaml:1108 |
+| History | Static Content |  |  | f102/readable/application/pages/p00007.yaml:1608 |
+| History | Classic Report | SQL Query |  | f102/readable/application/pages/p00007.yaml:1650 |
+| Buttons | Static Content |  |  | f102/readable/application/pages/p00007.yaml:1881 |
+
+| button | label | what it does | condition / authorization | source |
+|---|---|---|---|---|
+| RELEASE | Release | Submit Page: process Release (Human Task - Manage); process Set Success Message (Execute Code); process Close Dialog (Close Dialog) [if Request is NOT contained in Value `CLAIM,SET_PRIORITY,SET_DUE,INVITE_PARTICIPANT,REMOVE_PARTICIPANT,RENEW,UPDATE_PARAMETER,SAVE`]; branch Reload Dialog → current page | if Expression | f102/readable/application/pages/p00007.yaml:2714 |
+| OPEN_DELEGATE_DIALOG | Delegate | Defined by Dynamic Action: Open Region: Delegate | if Expression | f102/readable/application/pages/p00007.yaml:2755 |
+| OPEN_PRIORITY_DIALOG | Change Priority | Defined by Dynamic Action: Open Region: Priority | if Expression | f102/readable/application/pages/p00007.yaml:2794 |
+| OPEN_DUE_DIALOG | Change Due Date | Defined by Dynamic Action: Open Region: Due | if Expression | f102/readable/application/pages/p00007.yaml:2833 |
+| OPEN_REQUEST_INFORMATION_DIALOG | Request Information | Defined by Dynamic Action: Open Region: Request Information | if Expression | f102/readable/application/pages/p00007.yaml:2872 |
+| OPEN_SUBMIT_INFORMATION_DIALOG | Submit Information | Defined by Dynamic Action: Open Region: Submit Information | if Expression | f102/readable/application/pages/p00007.yaml:2911 |
+| OPEN_INVITE_PARTICIPANT_DIALOG | Invite Participant | Defined by Dynamic Action: Open Region: Invite Participant | if Expression | f102/readable/application/pages/p00007.yaml:2950 |
+| OPEN_REMOVE_PARTICIPANT_DIALOG | Remove Participant | Defined by Dynamic Action: Open Region: Remove Participant | if Expression | f102/readable/application/pages/p00007.yaml:2989 |
+| OPEN_CANCEL_TASK_DIALOG | Cancel Task | Defined by Dynamic Action: Open Region: Cancel Task | if Expression | f102/readable/application/pages/p00007.yaml:3028 |
+| RENEW | Renew Task | Submit Page: process Renew Task (Human Task - Manage); process Set Success Message (Execute Code); branch Reload Dialog → current page | if Expression | f102/readable/application/pages/p00007.yaml:3067 |
+| OPEN_EDIT_PARAMETERS_DIALOG | Edit | Defined by Dynamic Action: Open Region: Edit Parameters | if Expression | f102/readable/application/pages/p00007.yaml:3108 |
+| DELEGATE | Delegate | Submit Page: process Delegate (Human Task - Manage); process Set Success Message (Execute Code); process Close Dialog (Close Dialog) [if Request is NOT contained in Value `CLAIM,SET_PRIORITY,SET_DUE,INVITE_PARTICIPANT,REMOVE_PARTICIPANT,RENEW,UPDATE_PARAMETER,SAVE`]; branch Reload Dialog → current page |  | f102/readable/application/pages/p00007.yaml:3148 |
+| SET_PRIORITY | Change Priority | Submit Page: process Change Priority (Human Task - Manage); process Set Success Message (Execute Code); branch Reload Dialog → current page |  | f102/readable/application/pages/p00007.yaml:3176 |
+| SET_DUE | Change Due Date | Submit Page: process Change Due Date (Human Task - Manage); process Set Success Message (Execute Code); branch Reload Dialog → current page |  | f102/readable/application/pages/p00007.yaml:3204 |
+| REQUEST_INFORMATION | Request Information | Submit Page: process Request Information (Human Task - Manage); process Set Success Message (Execute Code); process Close Dialog (Close Dialog) [if Request is NOT contained in Value `CLAIM,SET_PRIORITY,SET_DUE,INVITE_PARTICIPANT,REMOVE_PARTICIPANT,RENEW,UPDATE_PARAMETER,SAVE`]; branch Reload Dialog → current page |  | f102/readable/application/pages/p00007.yaml:3232 |
+| SUBMIT_INFORMATION | Submit Information | Submit Page: process Submit Information (Human Task - Manage); process Set Success Message (Execute Code); process Close Dialog (Close Dialog) [if Request is NOT contained in Value `CLAIM,SET_PRIORITY,SET_DUE,INVITE_PARTICIPANT,REMOVE_PARTICIPANT,RENEW,UPDATE_PARAMETER,SAVE`]; branch Reload Dialog → current page |  | f102/readable/application/pages/p00007.yaml:3260 |
+| INVITE_PARTICIPANT | Invite Participant | Submit Page: process Invite Participant (Human Task - Manage); process Set Success Message (Execute Code); branch Reload Dialog → current page |  | f102/readable/application/pages/p00007.yaml:3288 |
+| REMOVE_PARTICIPANT | Remove Participant | Submit Page: process Remove Participant (Human Task - Manage); process Set Success Message (Execute Code); branch Reload Dialog → current page |  | f102/readable/application/pages/p00007.yaml:3316 |
+| CANCEL_TASK | Cancel Task | Submit Page: process Cancel Task (Human Task - Manage); process Set Success Message (Execute Code); process Close Dialog (Close Dialog) [if Request is NOT contained in Value `CLAIM,SET_PRIORITY,SET_DUE,INVITE_PARTICIPANT,REMOVE_PARTICIPANT,RENEW,UPDATE_PARAMETER,SAVE`]; branch Reload Dialog → current page |  | f102/readable/application/pages/p00007.yaml:3344 |
+| UPDATE_PARAMETER | Apply Changes | Submit Page: process Update Parameter (Human Task - Manage); process Set Success Message (Execute Code); branch Reload Dialog → current page |  | f102/readable/application/pages/p00007.yaml:3374 |
+| ADD_COMMENT | Add Comment | Defined by Dynamic Action: Execute Server-side Code (Adds a comment to the human task via apex_approval.add_task_comment), Refresh: Comments, Clear: P7_COMMENT_TEXT, Set Focus: P7_COMMENT_TEXT, Refresh: History |  | f102/readable/application/pages/p00007.yaml:3402 |
+| CANCEL | Cancel | Defined by Dynamic Action: Cancel Dialog |  | f102/readable/application/pages/p00007.yaml:3429 |
+| CLAIM | Claim Task | Submit Page: process Claim (Human Task - Manage); process Set Success Message (Execute Code); branch Reload Dialog → current page | if Expression | f102/readable/application/pages/p00007.yaml:3455 |
+| REJECT | Reject | Submit Page: process Reject (Human Task - Manage); process Set Success Message (Execute Code); process Close Dialog (Close Dialog) [if Request is NOT contained in Value `CLAIM,SET_PRIORITY,SET_DUE,INVITE_PARTICIPANT,REMOVE_PARTICIPANT,RENEW,UPDATE_PARAMETER,SAVE`]; branch Reload Dialog → current page | if Expression | f102/readable/application/pages/p00007.yaml:3491 |
+| APPROVE | Approve | Submit Page: process Approve (Human Task - Manage); process Set Success Message (Execute Code); process Close Dialog (Close Dialog) [if Request is NOT contained in Value `CLAIM,SET_PRIORITY,SET_DUE,INVITE_PARTICIPANT,REMOVE_PARTICIPANT,RENEW,UPDATE_PARAMETER,SAVE`]; branch Reload Dialog → current page | if Expression | f102/readable/application/pages/p00007.yaml:3531 |
+
+| item | type | label | required | column | format / LOV / default | condition | source |
+|---|---|---|---|---|---|---|---|
+| P7_TASK_ID | Hidden |  |  |  |  |  | f102/readable/application/pages/p00007.yaml:1923 |
+| P7_SUCCESS_MESSAGE | Hidden |  |  |  |  |  | f102/readable/application/pages/p00007.yaml:1953 |
+| P7_NEW_OWNER | Select List | New Owner |  |  |  |  | f102/readable/application/pages/p00007.yaml:1983 |
+| P7_NEW_PRIORITY | Radio Group | New Priority |  |  | UNIFIED_TASK_LIST.LOV.PRIORITY |  | f102/readable/application/pages/p00007.yaml:2047 |
+| P7_NEW_DUE_DATE | Date Picker | New Due Date |  |  | YYYY-MM-DD HH24:MI |  | f102/readable/application/pages/p00007.yaml:2107 |
+| P7_REQUEST_TEXT | Textarea | Message |  |  | max 4000 |  | f102/readable/application/pages/p00007.yaml:2173 |
+| P7_SUBMIT_TEXT | Textarea | Message |  |  | max 4000 |  | f102/readable/application/pages/p00007.yaml:2231 |
+| P7_NEW_POTENTIAL_OWNER | Text Field | New Potential Owner |  |  | max 100 |  | f102/readable/application/pages/p00007.yaml:2289 |
+| P7_POTENTIAL_OWNER | Select List | Potential Owner |  |  |  |  | f102/readable/application/pages/p00007.yaml:2346 |
+| P7_PARAMETER | Select List | Parameter |  |  |  |  | f102/readable/application/pages/p00007.yaml:2410 |
+| P7_NEW_VALUE | Text Field | New Value |  |  | max 100 |  | f102/readable/application/pages/p00007.yaml:2476 |
+| P7_ALL_COMMENTS | Checkbox | Include comments from expired tasks |  |  |  | if Rows returned | f102/readable/application/pages/p00007.yaml:2533 |
+| P7_COMMENT_TEXT | Textarea | Comment |  |  | max 2000 |  | f102/readable/application/pages/p00007.yaml:2592 |
+| P7_ALL_HISTORY | Checkbox | Include history from expired tasks |  |  |  | if Rows returned | f102/readable/application/pages/p00007.yaml:2651 |
+
+| process | type | point | condition | tables / DML | success message (verbatim) | error message (verbatim) | source |
+|---|---|---|---|---|---|---|---|
+| Claim | Human Task - Manage | Processing | when button CLAIM pressed |  |  | #SQLERRM_TEXT# [f102/readable/application/pages/p00007.yaml:4107] | f102/readable/application/pages/p00007.yaml:4090 |
+| Approve | Human Task - Manage | Processing | when button APPROVE pressed |  | Task approved [f102/readable/application/pages/p00007.yaml:4130] | #SQLERRM_TEXT# [f102/readable/application/pages/p00007.yaml:4133] | f102/readable/application/pages/p00007.yaml:4113 |
+| Reject | Human Task - Manage | Processing | when button REJECT pressed |  | Task rejected [f102/readable/application/pages/p00007.yaml:4156] | #SQLERRM_TEXT# [f102/readable/application/pages/p00007.yaml:4159] | f102/readable/application/pages/p00007.yaml:4139 |
+| Release | Human Task - Manage | Processing | when button RELEASE pressed |  | Task released - can now be claimed by others [f102/readable/application/pages/p00007.yaml:4182] | #SQLERRM_TEXT# [f102/readable/application/pages/p00007.yaml:4185] | f102/readable/application/pages/p00007.yaml:4165 |
+| Delegate | Human Task - Manage | Processing | when button DELEGATE pressed |  | Task delegated to &P7_NEW_OWNER!HTML. [f102/readable/application/pages/p00007.yaml:4209] | #SQLERRM_TEXT# [f102/readable/application/pages/p00007.yaml:4212] | f102/readable/application/pages/p00007.yaml:4191 |
+| Change Priority | Human Task - Manage | Processing | when button SET_PRIORITY pressed |  | Task priority changed [f102/readable/application/pages/p00007.yaml:4236] | #SQLERRM_TEXT# [f102/readable/application/pages/p00007.yaml:4239] | f102/readable/application/pages/p00007.yaml:4218 |
+| Change Due Date | Human Task - Manage | Processing | when button SET_DUE pressed |  | Task due date updated [f102/readable/application/pages/p00007.yaml:4263] | #SQLERRM_TEXT# [f102/readable/application/pages/p00007.yaml:4266] | f102/readable/application/pages/p00007.yaml:4245 |
+| Request Information | Human Task - Manage | Processing | when button REQUEST_INFORMATION pressed |  | Information requested [f102/readable/application/pages/p00007.yaml:4290] | #SQLERRM_TEXT# [f102/readable/application/pages/p00007.yaml:4293] | f102/readable/application/pages/p00007.yaml:4272 |
+| Submit Information | Human Task - Manage | Processing | when button SUBMIT_INFORMATION pressed |  | Information submitted [f102/readable/application/pages/p00007.yaml:4317] | #SQLERRM_TEXT# [f102/readable/application/pages/p00007.yaml:4320] | f102/readable/application/pages/p00007.yaml:4299 |
+| Invite Participant | Human Task - Manage | Processing | when button INVITE_PARTICIPANT pressed |  | Participant &P7_NEW_POTENTIAL_OWNER!HTML. added to task as potential owner [f102/readable/application/pages/p00007.yaml:4344] | #SQLERRM_TEXT# [f102/readable/application/pages/p00007.yaml:4347] | f102/readable/application/pages/p00007.yaml:4326 |
+| Remove Participant | Human Task - Manage | Processing | when button REMOVE_PARTICIPANT pressed |  | Participant &P7_POTENTIAL_OWNER!HTML. removed from task. [f102/readable/application/pages/p00007.yaml:4371] | #SQLERRM_TEXT# [f102/readable/application/pages/p00007.yaml:4374] | f102/readable/application/pages/p00007.yaml:4353 |
+| Cancel Task | Human Task - Manage | Processing | when button CANCEL_TASK pressed |  | Task canceled [f102/readable/application/pages/p00007.yaml:4397] | #SQLERRM_TEXT# [f102/readable/application/pages/p00007.yaml:4400] | f102/readable/application/pages/p00007.yaml:4380 |
+| Renew Task | Human Task - Manage | Processing | when button RENEW pressed |  | Task renewed [f102/readable/application/pages/p00007.yaml:4424] | #SQLERRM_TEXT# [f102/readable/application/pages/p00007.yaml:4427] | f102/readable/application/pages/p00007.yaml:4406 |
+| Update Parameter | Human Task - Manage | Processing | when button UPDATE_PARAMETER pressed |  | Parameter updated [f102/readable/application/pages/p00007.yaml:4452] | #SQLERRM_TEXT# [f102/readable/application/pages/p00007.yaml:4455] | f102/readable/application/pages/p00007.yaml:4433 |
+| Set Success Message | Execute Code | Processing |  |  |  | #SQLERRM_TEXT# [f102/readable/application/pages/p00007.yaml:4479] | f102/readable/application/pages/p00007.yaml:4461 |
+| Close Dialog | Close Dialog | Processing | if Request is NOT contained in Value `CLAIM,SET_PRIORITY,SET_DUE,INVITE_PARTICIPANT,REMOVE_PARTICIPANT,RENEW,UPDATE_PARAMETER,SAVE` |  | &P7_SUCCESS_MESSAGE. [f102/readable/application/pages/p00007.yaml:4498] |  | f102/readable/application/pages/p00007.yaml:4482 |
+
+| validation | type | item | message (verbatim) | condition | source |
+|---|---|---|---|---|---|
+| New Potential Owner | Item is NOT NULL | P7_NEW_POTENTIAL_OWNER | Please provide a new potential owner [f102/readable/application/pages/p00007.yaml:4061] | when button INVITE_PARTICIPANT pressed | f102/readable/application/pages/p00007.yaml:4047 |
+| New Value | Item is NOT NULL | P7_NEW_VALUE | Please provide a new parameter value [f102/readable/application/pages/p00007.yaml:4082] | when button UPDATE_PARAMETER pressed | f102/readable/application/pages/p00007.yaml:4068 |
+
+| dynamic action | event | on | actions | source |
+|---|---|---|---|---|
+| Delegate | Click | Button OPEN_DELEGATE_DIALOG | Open Region: Delegate | f102/readable/application/pages/p00007.yaml:3571 |
+| Change Priority | Click | Button OPEN_PRIORITY_DIALOG | Open Region: Priority | f102/readable/application/pages/p00007.yaml:3602 |
+| Change Due Date | Click | Button OPEN_DUE_DIALOG | Open Region: Due | f102/readable/application/pages/p00007.yaml:3633 |
+| Request Information | Click | Button OPEN_REQUEST_INFORMATION_DIALOG | Open Region: Request Information | f102/readable/application/pages/p00007.yaml:3664 |
+| Submit Information | Click | Button OPEN_SUBMIT_INFORMATION_DIALOG | Open Region: Submit Information | f102/readable/application/pages/p00007.yaml:3695 |
+| Invite Participant | Click | Button OPEN_INVITE_PARTICIPANT_DIALOG | Open Region: Invite Participant | f102/readable/application/pages/p00007.yaml:3726 |
+| Remove Participant | Click | Button OPEN_REMOVE_PARTICIPANT_DIALOG | Open Region: Remove Participant | f102/readable/application/pages/p00007.yaml:3757 |
+| Open Cancel Task Dialog | Click | Button OPEN_CANCEL_TASK_DIALOG | Open Region: Cancel Task | f102/readable/application/pages/p00007.yaml:3788 |
+| Edit Parameters | Click | Button OPEN_EDIT_PARAMETERS_DIALOG | Open Region: Edit Parameters | f102/readable/application/pages/p00007.yaml:3819 |
+| Refresh - Comments | Change | Item(s) P7_ALL_COMMENTS | Refresh: Comments | f102/readable/application/pages/p00007.yaml:3850 |
+| Refresh - History | Change | Item(s) P7_ALL_HISTORY | Refresh: History | f102/readable/application/pages/p00007.yaml:3882 |
+| Add Comment | Click | Button ADD_COMMENT | Execute Server-side Code (Adds a comment to the human task via apex_approval.add_task_comment); Refresh: Comments; Clear: P7_COMMENT_TEXT; Set Focus: P7_COMMENT_TEXT; Refresh: History | f102/readable/application/pages/p00007.yaml:3914 |
+| Cancel | Click | Button CANCEL | Cancel Dialog | f102/readable/application/pages/p00007.yaml:4019 |
+
+| branch | type | target | source |
+|---|---|---|---|
+| Reload Dialog | Page or URL (Redirect) | f?p=&APP_ID.:&APP_PAGE_ID.:&APP_SESSION.::&DEBUG.::P7_TASK_ID:&P7_TASK_ID.&success_msg=#SUCCESS_MSG# | f102/readable/application/pages/p00007.yaml:4508 |
+
+#### f102 Page 8: Job Titles
+
+| region | type | source type / object | condition | export source |
+|---|---|---|---|---|
+| Region Display Selector | Region Display Selector |  |  | f102/readable/application/pages/p00008.yaml:40 |
+| Current Employees | Interactive Grid | SQL Query |  | f102/readable/application/pages/p00008.yaml:80 |
+| Breadcrumb | Breadcrumb |  |  | f102/readable/application/pages/p00008.yaml:577 |
+| Job Titles | Interactive Grid | Table / View / JOB_DETAILS_VIEW |  | f102/readable/application/pages/p00008.yaml:620 |
+| Past Employees | Interactive Grid | SQL Query |  | f102/readable/application/pages/p00008.yaml:1108 |
+
+#### f102 Page 11: Locations
+
+| region | type | source type / object | condition | export source |
+|---|---|---|---|---|
+| Breadcrumb | Breadcrumb |  |  | f102/readable/application/pages/p00011.yaml:40 |
+| Locations | Map | SQL Query |  | f102/readable/application/pages/p00011.yaml:83 |
+| Search | Faceted Search |  |  | f102/readable/application/pages/p00011.yaml:214 |
+| Button Bar | Static Content |  |  | f102/readable/application/pages/p00011.yaml:654 |
+
+| button | label | what it does | condition / authorization | source |
+|---|---|---|---|---|
+| RESET | Reset | Redirect to Page in this Application → page 11 (Locations) |  | f102/readable/application/pages/p00011.yaml:698 |
+
+#### f102 Page 13: Department Form
+
+| region | type | source type / object | condition | export source |
+|---|---|---|---|---|
+| Department Form | Form | Table / View / DEPARTMENTS |  | f102/readable/application/pages/p00013.yaml:43 |
+| Buttons | Static Content |  |  | f102/readable/application/pages/p00013.yaml:92 |
+
+| button | label | what it does | condition / authorization | source |
+|---|---|---|---|---|
+| CANCEL | Cancel | Defined by Dynamic Action: Cancel Dialog |  | f102/readable/application/pages/p00013.yaml:372 |
+| DELETE | Delete | Submit Page (SQL DELETE action): process Process form Department Form (Form - Automatic Row Processing (DML)); process Close Dialog (Close Dialog) [if Request is contained in Value `CREATE,SAVE,DELETE`] | if Item is NOT NULL `P13_DEPARTMENT_ID` | f102/readable/application/pages/p00013.yaml:398 |
+| SAVE | Apply Changes | Submit Page (SQL UPDATE action): process Process form Department Form (Form - Automatic Row Processing (DML)); process Close Dialog (Close Dialog) [if Request is contained in Value `CREATE,SAVE,DELETE`] | if Item is NOT NULL `P13_DEPARTMENT_ID` | f102/readable/application/pages/p00013.yaml:435 |
+| CREATE | Create | Submit Page (SQL INSERT action): process Process form Department Form (Form - Automatic Row Processing (DML)); process Close Dialog (Close Dialog) [if Request is contained in Value `CREATE,SAVE,DELETE`] | if Item is NULL `P13_DEPARTMENT_ID` | f102/readable/application/pages/p00013.yaml:468 |
+
+| item | type | label | required | column | format / LOV / default | condition | source |
+|---|---|---|---|---|---|---|---|
+| P13_DEPARTMENT_ID | Display Only | Department ID |  | DEPARTMENT_ID |  |  | f102/readable/application/pages/p00013.yaml:131 |
+| P13_DEPARTMENT_NAME | Text Field | Department Name | yes | DEPARTMENT_NAME | max 30 |  | f102/readable/application/pages/p00013.yaml:183 |
+| P13_MANAGER_ID | Select List | Manager |  | MANAGER_ID | MANAGERS |  | f102/readable/application/pages/p00013.yaml:243 |
+| P13_LOCATION_ID | Select List | Location |  | LOCATION_ID | LOCATIONS |  | f102/readable/application/pages/p00013.yaml:307 |
+
+| process | type | point | condition | tables / DML | success message (verbatim) | error message (verbatim) | source |
+|---|---|---|---|---|---|---|---|
+| Initialize form Department Form | Form - Initialization | Before Header |  | Department Form |  |  | f102/readable/application/pages/p00013.yaml:530 |
+| Process form Department Form | Form - Automatic Row Processing (DML) | Processing |  | Department Form |  |  | f102/readable/application/pages/p00013.yaml:543 |
+| Close Dialog | Close Dialog | Processing | if Request is contained in Value `CREATE,SAVE,DELETE` |  |  |  | f102/readable/application/pages/p00013.yaml:565 |
+
+| dynamic action | event | on | actions | source |
+|---|---|---|---|---|
+| Cancel Dialog | Click | Button CANCEL | Cancel Dialog | f102/readable/application/pages/p00013.yaml:502 |
+
+#### f102 Page 14: Location Form
+
+| region | type | source type / object | condition | export source |
+|---|---|---|---|---|
+| Location Form | Form | Table / View / LOCATIONS |  | f102/readable/application/pages/p00014.yaml:43 |
+| Buttons | Static Content |  |  | f102/readable/application/pages/p00014.yaml:92 |
+
+| button | label | what it does | condition / authorization | source |
+|---|---|---|---|---|
+| CANCEL | Cancel | Defined by Dynamic Action: Cancel Dialog |  | f102/readable/application/pages/p00014.yaml:602 |
+| DELETE | Delete | Submit Page (SQL DELETE action): process Process form Location Form (Form - Automatic Row Processing (DML)); process Close Dialog (Close Dialog) [if Request is contained in Value `CREATE,SAVE,DELETE`] | if Item is NOT NULL `P14_LOCATION_ID` | f102/readable/application/pages/p00014.yaml:628 |
+| SAVE | Apply Changes | Submit Page (SQL UPDATE action): process Process form Location Form (Form - Automatic Row Processing (DML)); process Close Dialog (Close Dialog) [if Request is contained in Value `CREATE,SAVE,DELETE`] | if Item is NOT NULL `P14_LOCATION_ID` | f102/readable/application/pages/p00014.yaml:665 |
+| CREATE | Create | Submit Page (SQL INSERT action): process Process form Location Form (Form - Automatic Row Processing (DML)); process Close Dialog (Close Dialog) [if Request is contained in Value `CREATE,SAVE,DELETE`] | if Item is NULL `P14_LOCATION_ID` | f102/readable/application/pages/p00014.yaml:698 |
+
+| item | type | label | required | column | format / LOV / default | condition | source |
+|---|---|---|---|---|---|---|---|
+| P14_LOCATION_ID | Display Only | Location ID |  | LOCATION_ID |  |  | f102/readable/application/pages/p00014.yaml:131 |
+| P14_STREET_ADDRESS | Text Field | Street Address |  | STREET_ADDRESS | max 40 |  | f102/readable/application/pages/p00014.yaml:183 |
+| P14_POSTAL_CODE | Text Field | Postal Code |  | POSTAL_CODE | max 12 |  | f102/readable/application/pages/p00014.yaml:243 |
+| P14_CITY | Text Field | City | yes | CITY | max 30 |  | f102/readable/application/pages/p00014.yaml:303 |
+| P14_STATE_PROVINCE | Text Field | State Province |  | STATE_PROVINCE | max 25 |  | f102/readable/application/pages/p00014.yaml:363 |
+| P14_COUNTRY_ID | Select List | Country |  | COUNTRY_ID | COUNTRIES |  | f102/readable/application/pages/p00014.yaml:423 |
+| P14_LATITUDE | Number Field | Latitude |  | LATITUDE | max 255 |  | f102/readable/application/pages/p00014.yaml:487 |
+| P14_LONGITUDE | Number Field | Longitude |  | LONGITUDE | max 255 |  | f102/readable/application/pages/p00014.yaml:544 |
+
+| process | type | point | condition | tables / DML | success message (verbatim) | error message (verbatim) | source |
+|---|---|---|---|---|---|---|---|
+| Initialize form Location Form | Form - Initialization | Before Header |  | Location Form |  |  | f102/readable/application/pages/p00014.yaml:760 |
+| Process form Location Form | Form - Automatic Row Processing (DML) | Processing |  | Location Form |  |  | f102/readable/application/pages/p00014.yaml:773 |
+| Close Dialog | Close Dialog | Processing | if Request is contained in Value `CREATE,SAVE,DELETE` |  |  |  | f102/readable/application/pages/p00014.yaml:795 |
+
+| dynamic action | event | on | actions | source |
+|---|---|---|---|---|
+| Cancel Dialog | Click | Button CANCEL | Cancel Dialog | f102/readable/application/pages/p00014.yaml:732 |
+
+#### f102 Page 15: Requests
+
+| region | type | source type / object | condition | export source |
+|---|---|---|---|---|
+| Requests | Interactive Report | SQL Query |  | f102/readable/application/pages/p00015.yaml:40 |
+| Breadcrumb | Breadcrumb |  |  | f102/readable/application/pages/p00015.yaml:465 |
+
+| button | label | what it does | condition / authorization | source |
+|---|---|---|---|---|
+| CREATE | Create | Redirect to Page in this Application → page 16 (Request Form) |  | f102/readable/application/pages/p00015.yaml:509 |
+
+| dynamic action | event | on | actions | source |
+|---|---|---|---|---|
+| Edit Report - Dialog Closed | Dialog Closed | Region Requests | Refresh: Requests | f102/readable/application/pages/p00015.yaml:541 |
+
+#### f102 Page 16: Request Form
+
+| region | type | source type / object | condition | export source |
+|---|---|---|---|---|
+| Request Form | Form | Table / View / REQUESTS |  | f102/readable/application/pages/p00016.yaml:43 |
+| Buttons | Static Content |  |  | f102/readable/application/pages/p00016.yaml:92 |
+
+| button | label | what it does | condition / authorization | source |
+|---|---|---|---|---|
+| UPDATE-BEFORE-SUBMIT | Submit Request | Submit Page (SQL UPDATE action): process Process Form (Form - Automatic Row Processing (DML)); process Close Dialog (Close Dialog); process Request Workflow (Workflow) [if Expression `:REQUEST IN ('INSERT-BEFORE-SUBMIT','UPDATE-BEFORE-SUBMIT')`] | if Expression `:P16_REQUEST_ID IS NOT NULL AND :P16_STATUS = 'Draft'` | f102/readable/application/pages/p00016.yaml:598 |
+| INSERT-BEFORE-SUBMIT | Submit Request | Submit Page (SQL INSERT action): process Process Form (Form - Automatic Row Processing (DML)); process Close Dialog (Close Dialog); process Request Workflow (Workflow) [if Expression `:REQUEST IN ('INSERT-BEFORE-SUBMIT','UPDATE-BEFORE-SUBMIT')`] | if Expression `:P16_REQUEST_ID IS NULL` | f102/readable/application/pages/p00016.yaml:632 |
+| CANCEL | Cancel | Defined by Dynamic Action: Cancel Dialog |  | f102/readable/application/pages/p00016.yaml:666 |
+| DELETE | Delete | Submit Page (SQL DELETE action): process Process Form (Form - Automatic Row Processing (DML)); process Close Dialog (Close Dialog) | if Item is NOT NULL `P16_REQUEST_ID` | f102/readable/application/pages/p00016.yaml:692 |
+| UPDATE | Save Only | Submit Page (SQL UPDATE action): process Process Form (Form - Automatic Row Processing (DML)); process Close Dialog (Close Dialog) | if Expression `:P16_REQUEST_ID IS NOT NULL AND :P16_STATUS = 'Draft'` | f102/readable/application/pages/p00016.yaml:729 |
+| INSERT | Save Only | Submit Page (SQL INSERT action): process Process Form (Form - Automatic Row Processing (DML)); process Close Dialog (Close Dialog) | if Expression `:P16_REQUEST_ID IS NULL` | f102/readable/application/pages/p00016.yaml:763 |
+
+| item | type | label | required | column | format / LOV / default | condition | source |
+|---|---|---|---|---|---|---|---|
+| P16_REQUEST_ID | Display Only | Request ID |  | REQUEST_ID |  |  | f102/readable/application/pages/p00016.yaml:131 |
+| P16_EMPLOYEE_ID | Select List | Employee | yes | EMPLOYEE_ID | EMPLOYEES |  | f102/readable/application/pages/p00016.yaml:183 |
+| P16_START_DATE | Date Picker | Start Date | yes | START_DATE | YYYY-MM-DD; max 255 |  | f102/readable/application/pages/p00016.yaml:247 |
+| P16_END_DATE | Date Picker | End Date | yes | END_DATE | YYYY-MM-DD; max 255 |  | f102/readable/application/pages/p00016.yaml:309 |
+| P16_REASON | Select List | Reason | yes | REASON | STATIC:Maternity Leave;Maternity Leave,Medical Appointment;Medical Appointment,Sick Leave;Sick Leave,Vacation;Vacation |  | f102/readable/application/pages/p00016.yaml:371 |
+| P16_STATUS | Display Only | Status |  | STATUS | default Draft |  | f102/readable/application/pages/p00016.yaml:435 |
+| P16_CREATED | Display Only | Created |  | CREATED | YYYY-MM-DD HH24:MI:SS |  | f102/readable/application/pages/p00016.yaml:491 |
+| P16_UPDATED | Display Only | Updated |  | UPDATED | YYYY-MM-DD HH24:MI:SS |  | f102/readable/application/pages/p00016.yaml:544 |
+
+| process | type | point | condition | tables / DML | success message (verbatim) | error message (verbatim) | source |
+|---|---|---|---|---|---|---|---|
+| Initialize Form | Form - Initialization | Before Header |  | Request Form |  |  | f102/readable/application/pages/p00016.yaml:826 |
+| Process Form | Form - Automatic Row Processing (DML) | Processing |  | Request Form |  |  | f102/readable/application/pages/p00016.yaml:839 |
+| Close Dialog | Close Dialog | Processing |  |  |  |  | f102/readable/application/pages/p00016.yaml:861 |
+| Request Workflow | Workflow | Processing | if Expression `:REQUEST IN ('INSERT-BEFORE-SUBMIT','UPDATE-BEFORE-SUBMIT')` |  |  |  | f102/readable/application/pages/p00016.yaml:879 |
+
+| dynamic action | event | on | actions | source |
+|---|---|---|---|---|
+| Cancel Dialog | Click | Button CANCEL | Cancel Dialog | f102/readable/application/pages/p00016.yaml:798 |
+
+#### f102 Page 17: Calendar
+
+| region | type | source type / object | condition | export source |
+|---|---|---|---|---|
+| Breadcrumb | Breadcrumb |  |  | f102/readable/application/pages/p00017.yaml:40 |
+| Calendar | Calendar | SQL Query |  | f102/readable/application/pages/p00017.yaml:83 |
+
+#### f102 Page 18: Workflows
+
+| region | type | source type / object | condition | export source |
+|---|---|---|---|---|
+| Breadcrumb | Breadcrumb |  |  | f102/readable/application/pages/p00018.yaml:40 |
+| Initiated by Me - Smart Filters | Smart Filters |  |  | f102/readable/application/pages/p00018.yaml:83 |
+| My Workflows  - Report | Content Row | SQL Query |  | f102/readable/application/pages/p00018.yaml:586 |
+
+| item | type | label | required | column | format / LOV / default | condition | source |
+|---|---|---|---|---|---|---|---|
+| P18_WORKFLOW_ID | Hidden |  |  |  |  |  | f102/readable/application/pages/p00018.yaml:925 |
+| P18_SORT_BY | Select List | Sort By |  |  | STATIC2:Create Date;CREATED_ON,Last Update;LAST_UPDATED_ON |  | f102/readable/application/pages/p00018.yaml:955 |
+
+| dynamic action | event | on | actions | source |
+|---|---|---|---|---|
+| Refresh - Initiated by Me - Report | Dialog Closed or Canceled | Region My Workflows  - Report | Refresh: My Workflows  - Report; Refresh: Initiated by Me - Smart Filters | f102/readable/application/pages/p00018.yaml:1021 |
+
+#### f102 Page 19: Workflow Form
+
+| region | type | source type / object | condition | export source |
+|---|---|---|---|---|
+| Subject | Content Row | SQL Query |  | f102/readable/application/pages/p00019.yaml:43 |
+| Activities | Content Row | SQL Query |  | f102/readable/application/pages/p00019.yaml:209 |
+| Activity Audit | Comments | SQL Query |  | f102/readable/application/pages/p00019.yaml:540 |
+| Variables | Content Row | SQL Query |  | f102/readable/application/pages/p00019.yaml:686 |
+| Edit Variable | Static Content |  |  | f102/readable/application/pages/p00019.yaml:847 |
+| Parameters | Content Row | SQL Query |  | f102/readable/application/pages/p00019.yaml:887 |
+| History | Comments | SQL Query |  | f102/readable/application/pages/p00019.yaml:999 |
+| Workflow Diagram | Workflow Diagram |  |  | f102/readable/application/pages/p00019.yaml:1145 |
+| Buttons | Static Content |  |  | f102/readable/application/pages/p00019.yaml:1187 |
+
+| button | label | what it does | condition / authorization | source |
+|---|---|---|---|---|
+| CANCEL_ACTIVITY_AUDIT | Cancel | Defined by Dynamic Action: Close Region: Activity Audit |  | f102/readable/application/pages/p00019.yaml:1457 |
+| CANCEL_EDIT_VARIABLE | Cancel | Defined by Dynamic Action: Set Value: P48_NEW_VALUE, Close Region: Edit Variable |  | f102/readable/application/pages/p00019.yaml:1483 |
+| UPDATE_VARIABLE | Apply Changes | Submit Page: process Update Variable (Execute Code) |  | f102/readable/application/pages/p00019.yaml:1509 |
+| CANCEL | Cancel | Defined by Dynamic Action: Cancel Dialog |  | f102/readable/application/pages/p00019.yaml:1537 |
+| SUSPEND | Suspend | Submit Page: process Suspend (Workflow); process Close Dialog (Close Dialog) [if Request is NOT contained in Value `UPDATE_VARIABLE`] | if Expression | f102/readable/application/pages/p00019.yaml:1563 |
+| RESUME | Resume | Submit Page: process Resume (Workflow); process Close Dialog (Close Dialog) [if Request is NOT contained in Value `UPDATE_VARIABLE`] | if Expression | f102/readable/application/pages/p00019.yaml:1601 |
+| TERMINATE | Terminate | Submit Page: process Terminate (Workflow); process Close Dialog (Close Dialog) [if Request is NOT contained in Value `UPDATE_VARIABLE`] | if Expression | f102/readable/application/pages/p00019.yaml:1639 |
+| RETRY | Retry | Submit Page: process Retry (Workflow); process Close Dialog (Close Dialog) [if Request is NOT contained in Value `UPDATE_VARIABLE`] | if Expression | f102/readable/application/pages/p00019.yaml:1677 |
+
+| item | type | label | required | column | format / LOV / default | condition | source |
+|---|---|---|---|---|---|---|---|
+| P19_WORKFLOW_ID | Hidden |  |  |  |  |  | f102/readable/application/pages/p00019.yaml:1229 |
+| P19_ACTIVITY_ID | Hidden |  |  |  |  |  | f102/readable/application/pages/p00019.yaml:1259 |
+| P19_VARIABLE_ID | Hidden |  |  |  |  |  | f102/readable/application/pages/p00019.yaml:1289 |
+| P19_VARIABLE_LABEL | Display Only | Variable |  |  |  |  | f102/readable/application/pages/p00019.yaml:1319 |
+| P19_CURRENT_VALUE | Hidden |  |  |  |  |  | f102/readable/application/pages/p00019.yaml:1368 |
+| P19_NEW_VALUE | Textarea | New Value |  |  | max 4000 |  | f102/readable/application/pages/p00019.yaml:1398 |
+
+| process | type | point | condition | tables / DML | success message (verbatim) | error message (verbatim) | source |
+|---|---|---|---|---|---|---|---|
+| Update Variable | Execute Code | Processing | when button UPDATE_VARIABLE pressed |  | Variable updated [f102/readable/application/pages/p00019.yaml:2105] | #SQLERRM_TEXT# [f102/readable/application/pages/p00019.yaml:2108] | f102/readable/application/pages/p00019.yaml:2081 |
+| Suspend | Workflow | Processing | when button SUSPEND pressed |  | Workflow suspended [f102/readable/application/pages/p00019.yaml:2131] | #SQLERRM_TEXT# [f102/readable/application/pages/p00019.yaml:2134] | f102/readable/application/pages/p00019.yaml:2114 |
+| Resume | Workflow | Processing | when button RESUME pressed |  | Workflow resumed [f102/readable/application/pages/p00019.yaml:2157] | #SQLERRM_TEXT# [f102/readable/application/pages/p00019.yaml:2160] | f102/readable/application/pages/p00019.yaml:2140 |
+| Terminate | Workflow | Processing | when button TERMINATE pressed |  | Workflow terminated [f102/readable/application/pages/p00019.yaml:2183] | #SQLERRM_TEXT# [f102/readable/application/pages/p00019.yaml:2186] | f102/readable/application/pages/p00019.yaml:2166 |
+| Retry | Workflow | Processing | when button RETRY pressed |  | Workflow retried [f102/readable/application/pages/p00019.yaml:2209] | #SQLERRM_TEXT# [f102/readable/application/pages/p00019.yaml:2212] | f102/readable/application/pages/p00019.yaml:2192 |
+| Close Dialog | Close Dialog | Processing | if Request is NOT contained in Value `UPDATE_VARIABLE` |  |  |  | f102/readable/application/pages/p00019.yaml:2218 |
+
+| dynamic action | event | on | actions | source |
+|---|---|---|---|---|
+| Activity Audit | Click | jQuery Selector a.audit | Open Region: Activity Audit; Set Value: P19_ACTIVITY_ID (Reads the triggering element's data-id for Activity Audit); Refresh: Activity Audit | f102/readable/application/pages/p00019.yaml:1716 |
+| Cancel Activity Audit | Click | Button CANCEL_ACTIVITY_AUDIT | Close Region: Activity Audit | f102/readable/application/pages/p00019.yaml:1785 |
+| Edit Variable | Click | jQuery Selector a.variable | Open Region: Edit Variable; Disable; Set Value: P19_VARIABLE_ID (Reads the triggering element's data-id for Edit Variable); Set Value: P19_VARIABLE_LABEL (Reads the triggering element's data-label for Edit Variable); Set Value: P19_CURRENT_VALUE, P19_NEW_VALUE (Reads the triggering element's data-value for Edit Variable); Set Focus: P19_NEW_VALUE | f102/readable/application/pages/p00019.yaml:1816 |
+| Cancel Edit Variable | Click | Button CANCEL_EDIT_VARIABLE | Set Value: P48_NEW_VALUE; Close Region: Edit Variable | f102/readable/application/pages/p00019.yaml:1949 |
+| Cancel Dialog | Click | Button CANCEL | Cancel Dialog | f102/readable/application/pages/p00019.yaml:2002 |
+| Disable/Enable Update Button | Key Release | Item(s) P19_NEW_VALUE | Enable; Disable | f102/readable/application/pages/p00019.yaml:2029 |
+
+#### f102 Page 21: Tasks
+
+| region | type | source type / object | condition | export source |
+|---|---|---|---|---|
+| Breadcrumb | Breadcrumb |  |  | f102/readable/application/pages/p00021.yaml:40 |
+| My Tasks - Smart Filters | Smart Filters |  |  | f102/readable/application/pages/p00021.yaml:83 |
+| My Tasks - Report | Cards | SQL Query |  | f102/readable/application/pages/p00021.yaml:923 |
+
+| item | type | label | required | column | format / LOV / default | condition | source |
+|---|---|---|---|---|---|---|---|
+| P21_TASK_ID | Hidden |  |  |  |  |  | f102/readable/application/pages/p00021.yaml:1143 |
+| P21_SORT_BY | Select List | Sort by |  |  | STATIC2:Create Date;CREATED_ON,Due Date;DUE_ON |  | f102/readable/application/pages/p00021.yaml:1173 |
+| P21_SHOW_EXPIRED | Checkbox | Show expired tasks |  |  |  |  | f102/readable/application/pages/p00021.yaml:1238 |
+
+| dynamic action | event | on | actions | source |
+|---|---|---|---|---|
+| Show Success Message | Dialog Closed or Canceled | jQuery Selector body | Execute JavaScript Code (Displays the success text supplied by the triggering event) | f102/readable/application/pages/p00021.yaml:1293 |
+| Claim | Click | jQuery Selector a.claim | Set Value: P21_TASK_ID (Reads the triggering element's data-id for Claim); Execute Server-side Code (Claims the human task via apex_approval.claim_task); Execute JavaScript Code (Displays the success message “Task claimed”); Refresh: My Tasks - Smart Filters; Refresh: My Tasks - Report | f102/readable/application/pages/p00021.yaml:1326 |
+| Approve | Click | jQuery Selector a.approve | Set Value: P21_TASK_ID (Reads the triggering element's data-id for Approve); Execute Server-side Code (Approves the human task via apex_approval.approve_task); Execute JavaScript Code (Displays the success message “Task approved”); Refresh: My Tasks - Smart Filters; Refresh: My Tasks - Report | f102/readable/application/pages/p00021.yaml:1435 |
+| Reject | Click | jQuery Selector a.reject | Set Value: P21_TASK_ID (Reads the triggering element's data-id for Reject); Execute Server-side Code (Rejects the human task via apex_approval.reject_task); Execute JavaScript Code (Displays the success message “Task rejected”); Refresh: My Tasks - Smart Filters; Refresh: My Tasks - Report | f102/readable/application/pages/p00021.yaml:1544 |
+| Refresh - My Tasks - Report | Dialog Closed or Canceled | Region My Tasks - Report | Refresh: My Tasks - Report; Refresh: My Tasks - Smart Filters; Refresh: My Tasks - Report; Refresh: My Tasks - Smart Filters | f102/readable/application/pages/p00021.yaml:1653 |
+| Refresh - My Tasks - Report | Change | Item(s) P21_SHOW_EXPIRED | Refresh: My Tasks - Report; Refresh: My Tasks - Smart Filters; Refresh: My Tasks - Report; Refresh: My Tasks - Smart Filters | f102/readable/application/pages/p00021.yaml:1699 |
+
+#### f102 Page 9999: Login Page
+
+| region | type | source type / object | condition | export source |
+|---|---|---|---|---|
+| HR APP | Static Content |  |  | f102/readable/application/pages/p09999.yaml:41 |
+
+| button | label | what it does | condition / authorization | source |
+|---|---|---|---|---|
+| LOGIN | Sign In | Submit Page: process Login (Invoke API); process Set Username Cookie (Invoke API); process Clear Page(s) Cache (Clear Session State) |  | f102/readable/application/pages/p09999.yaml:252 |
+
+| item | type | label | required | column | format / LOV / default | condition | source |
+|---|---|---|---|---|---|---|---|
+| P9999_USERNAME | Text Field | Username |  |  | max 100 |  | f102/readable/application/pages/p09999.yaml:83 |
+| P9999_PASSWORD | Password | Password |  |  | max 100 |  | f102/readable/application/pages/p09999.yaml:144 |
+| P9999_REMEMBER | Checkbox | Remember username |  |  |  | if Expression `apex_authentication.persistent_cookies_enabled` | f102/readable/application/pages/p09999.yaml:198 |
+
+| process | type | point | condition | tables / DML | success message (verbatim) | error message (verbatim) | source |
+|---|---|---|---|---|---|---|---|
+| Login | Invoke API | Processing |  |  |  |  | f102/readable/application/pages/p09999.yaml:281 |
+| Set Username Cookie | Invoke API | Processing |  |  |  |  | f102/readable/application/pages/p09999.yaml:353 |
+| Get Username Cookie | Execute Code | Before Header |  |  |  |  | f102/readable/application/pages/p09999.yaml:410 |
+| Clear Page(s) Cache | Clear Session State | Processing |  |  |  |  | f102/readable/application/pages/p09999.yaml:429 |
+
+<!-- /GEN:page-details -->
+
+### 2.2 Navigation map (both applications, generated)
+
+Every link target found in buttons, branches, report/card links, chart series links, list
+entries and breadcrumbs.
+
+<!-- GEN:navmap -->
+| app | from | to page | via | source |
+|---|---|---|---|---|
+| f101 | application | 1 | application HR APP | f101/readable/application/f101.yaml:85 |
+| f101 | 1 | 10 | region.series Employee Distribution | f101/readable/application/pages/p00001.yaml:149 |
+| f101 | 1 | 10 | region.series Employee Distribution | f101/readable/application/pages/p00001.yaml:788 |
+| f101 | 2 | 5 | region.column DETAILS | f101/readable/application/pages/p00002.yaml:274 |
+| f101 | 2 | 3 | region.column EDIT | f101/readable/application/pages/p00002.yaml:324 |
+| f101 | 2 | 3 | button CREATE | f101/readable/application/pages/p00002.yaml:844 |
+| f101 | 4 | 5 | region Hierarchy | f101/readable/application/pages/p00004.yaml:153 |
+| f101 | 5 | 5 | region Hierarchy | f101/readable/application/pages/p00005.yaml:1355 |
+| f101 | 5 | 2 | button Up | f101/readable/application/pages/p00005.yaml:1485 |
+| f101 | 6 | 13 | region.action Full Card | f101/readable/application/pages/p00006.yaml:202 |
+| f101 | 6 | 6 | button RESET | f101/readable/application/pages/p00006.yaml:785 |
+| f101 | 7 | 7 | branch Reload Dialog | f101/readable/application/pages/p00007.yaml:4521 |
+| f101 | 11 | 14 | region.layer Locations | f101/readable/application/pages/p00011.yaml:207 |
+| f101 | 11 | 11 | button RESET | f101/readable/application/pages/p00011.yaml:728 |
+| f101 | 15 | 16 | region Requests | f101/readable/application/pages/p00015.yaml:90 |
+| f101 | 15 | 16 | button CREATE | f101/readable/application/pages/p00015.yaml:615 |
+| f101 | 18 | 19 | region.action Title Link | f101/readable/application/pages/p00018.yaml:919 |
+| f101 | menu:Navigation Menu | 9 | list.entry Charts | f101/readable/application/shared_components/lists.yaml:34 |
+| f101 | menu:Navigation Menu | 8 | list.entry Job Titles | f101/readable/application/shared_components/lists.yaml:61 |
+| f101 | menu:Navigation Menu | 11 | list.entry Locations | f101/readable/application/shared_components/lists.yaml:89 |
+| f101 | menu:Navigation Menu | 15 | list.entry Requests | f101/readable/application/shared_components/lists.yaml:117 |
+| f101 | menu:Navigation Menu | 17 | list.entry Calendar | f101/readable/application/shared_components/lists.yaml:145 |
+| f101 | menu:Navigation Menu | 22 | list.entry Quick Edit | f101/readable/application/shared_components/lists.yaml:173 |
+| f101 | menu:Navigation Menu | 1 | list.entry Home | f101/readable/application/shared_components/lists.yaml:198 |
+| f101 | menu:Navigation Menu | 2 | list.entry Employees | f101/readable/application/shared_components/lists.yaml:226 |
+| f101 | menu:Navigation Menu | 4 | list.entry Hierarchy | f101/readable/application/shared_components/lists.yaml:254 |
+| f101 | menu:Navigation Menu | 6 | list.entry Departments | f101/readable/application/shared_components/lists.yaml:281 |
+| f101 | menu:Navigation Menu | 18 | list.entry Workflows | f101/readable/application/shared_components/lists.yaml:309 |
+| f101 | menu:Navigation Menu | 21 | list.entry Tasks | f101/readable/application/shared_components/lists.yaml:340 |
+| f101 | breadcrumb.entry | 9 | breadcrumb.entry Charts | f101/readable/application/shared_components/breadcrumbs.yaml:23 |
+| f101 | breadcrumb.entry | 5 | breadcrumb.entry &P5_FIRST_NAME. &P5_LAST_NAME. | f101/readable/application/shared_components/breadcrumbs.yaml:37 |
+| f101 | breadcrumb.entry | 8 | breadcrumb.entry Job Titles | f101/readable/application/shared_components/breadcrumbs.yaml:51 |
+| f101 | breadcrumb.entry | 11 | breadcrumb.entry Locations | f101/readable/application/shared_components/breadcrumbs.yaml:68 |
+| f101 | breadcrumb.entry | 15 | breadcrumb.entry Requests | f101/readable/application/shared_components/breadcrumbs.yaml:82 |
+| f101 | breadcrumb.entry | 17 | breadcrumb.entry Calendar | f101/readable/application/shared_components/breadcrumbs.yaml:99 |
+| f101 | breadcrumb.entry | 22 | breadcrumb.entry Quick Edit | f101/readable/application/shared_components/breadcrumbs.yaml:116 |
+| f101 | breadcrumb.entry | 1 | breadcrumb.entry Home | f101/readable/application/shared_components/breadcrumbs.yaml:130 |
+| f101 | breadcrumb.entry | 2 | breadcrumb.entry Employees | f101/readable/application/shared_components/breadcrumbs.yaml:144 |
+| f101 | breadcrumb.entry | 4 | breadcrumb.entry Hierarchy | f101/readable/application/shared_components/breadcrumbs.yaml:161 |
+| f101 | breadcrumb.entry | 6 | breadcrumb.entry Departments | f101/readable/application/shared_components/breadcrumbs.yaml:175 |
+| f101 | breadcrumb.entry | 18 | breadcrumb.entry Workflows | f101/readable/application/shared_components/breadcrumbs.yaml:192 |
+| f101 | breadcrumb.entry | 21 | breadcrumb.entry Tasks | f101/readable/application/shared_components/breadcrumbs.yaml:209 |
+| f101 | task-definition | 7 | task-definition Request Approval | f101/readable/application/shared_components/task_definitions.yaml:14 |
+| f101 | — | 0 | Global page, not routed | f101/readable/application/pages/p00000.yaml:3 |
+| f101 | — | 9999 | No explicit inbound page target found | f101/readable/application/pages/p09999.yaml:3 |
+| f102 | application | 1 | application HR APP | f102/readable/application/f102.yaml:85 |
+| f102 | 2 | 5 | region.column DETAILS | f102/readable/application/pages/p00002.yaml:273 |
+| f102 | 2 | 3 | region.column EDIT | f102/readable/application/pages/p00002.yaml:323 |
+| f102 | 2 | 3 | button CREATE | f102/readable/application/pages/p00002.yaml:842 |
+| f102 | 4 | 5 | region Hierarchy | f102/readable/application/pages/p00004.yaml:152 |
+| f102 | 5 | 5 | region Hierarchy | f102/readable/application/pages/p00005.yaml:1354 |
+| f102 | 5 | 2 | button Up | f102/readable/application/pages/p00005.yaml:1484 |
+| f102 | 6 | 13 | region.action Full Card | f102/readable/application/pages/p00006.yaml:201 |
+| f102 | 6 | 6 | button RESET | f102/readable/application/pages/p00006.yaml:784 |
+| f102 | 7 | 7 | branch Reload Dialog | f102/readable/application/pages/p00007.yaml:4521 |
+| f102 | 11 | 14 | region.layer Locations | f102/readable/application/pages/p00011.yaml:206 |
+| f102 | 11 | 11 | button RESET | f102/readable/application/pages/p00011.yaml:727 |
+| f102 | 15 | 16 | region Requests | f102/readable/application/pages/p00015.yaml:97 |
+| f102 | 15 | 16 | button CREATE | f102/readable/application/pages/p00015.yaml:535 |
+| f102 | 18 | 19 | region.action Title Link | f102/readable/application/pages/p00018.yaml:919 |
+| f102 | menu:Navigation Menu | 8 | list.entry Job Titles | f102/readable/application/shared_components/lists.yaml:33 |
+| f102 | menu:Navigation Menu | 11 | list.entry Locations | f102/readable/application/shared_components/lists.yaml:61 |
+| f102 | menu:Navigation Menu | 15 | list.entry Requests | f102/readable/application/shared_components/lists.yaml:89 |
+| f102 | menu:Navigation Menu | 17 | list.entry Calendar | f102/readable/application/shared_components/lists.yaml:117 |
+| f102 | menu:Navigation Menu | 1 | list.entry Home | f102/readable/application/shared_components/lists.yaml:142 |
+| f102 | menu:Navigation Menu | 2 | list.entry Employees | f102/readable/application/shared_components/lists.yaml:170 |
+| f102 | menu:Navigation Menu | 4 | list.entry Hierarchy | f102/readable/application/shared_components/lists.yaml:198 |
+| f102 | menu:Navigation Menu | 6 | list.entry Departments | f102/readable/application/shared_components/lists.yaml:225 |
+| f102 | menu:Navigation Menu | 18 | list.entry Workflows | f102/readable/application/shared_components/lists.yaml:253 |
+| f102 | menu:Navigation Menu | 21 | list.entry Tasks | f102/readable/application/shared_components/lists.yaml:284 |
+| f102 | breadcrumb.entry | 5 | breadcrumb.entry &P5_FIRST_NAME. &P5_LAST_NAME. | f102/readable/application/shared_components/breadcrumbs.yaml:20 |
+| f102 | breadcrumb.entry | 8 | breadcrumb.entry Job Titles | f102/readable/application/shared_components/breadcrumbs.yaml:34 |
+| f102 | breadcrumb.entry | 11 | breadcrumb.entry Locations | f102/readable/application/shared_components/breadcrumbs.yaml:51 |
+| f102 | breadcrumb.entry | 15 | breadcrumb.entry Requests | f102/readable/application/shared_components/breadcrumbs.yaml:65 |
+| f102 | breadcrumb.entry | 17 | breadcrumb.entry Calendar | f102/readable/application/shared_components/breadcrumbs.yaml:82 |
+| f102 | breadcrumb.entry | 1 | breadcrumb.entry Home | f102/readable/application/shared_components/breadcrumbs.yaml:96 |
+| f102 | breadcrumb.entry | 2 | breadcrumb.entry Employees | f102/readable/application/shared_components/breadcrumbs.yaml:110 |
+| f102 | breadcrumb.entry | 4 | breadcrumb.entry Hierarchy | f102/readable/application/shared_components/breadcrumbs.yaml:127 |
+| f102 | breadcrumb.entry | 6 | breadcrumb.entry Departments | f102/readable/application/shared_components/breadcrumbs.yaml:141 |
+| f102 | breadcrumb.entry | 18 | breadcrumb.entry Workflows | f102/readable/application/shared_components/breadcrumbs.yaml:158 |
+| f102 | breadcrumb.entry | 21 | breadcrumb.entry Tasks | f102/readable/application/shared_components/breadcrumbs.yaml:175 |
+| f102 | task-definition | 7 | task-definition Request Approval | f102/readable/application/shared_components/task_definitions.yaml:14 |
+| f102 | — | 0 | Global page, not routed | f102/readable/application/pages/p00000.yaml:3 |
+| f102 | — | 9999 | No explicit inbound page target found | f102/readable/application/pages/p09999.yaml:3 |
+<!-- /GEN:navmap -->
+
+<!-- GEN:nav-mermaid -->
+```mermaid
+flowchart LR
+  P1["1 Home"]
+  P2["2 Employees"]
+  P3["3 Employee Form"]
+  P4["4 Employee Hierarchy"]
+  P5["5 Employee Details"]
+  P6["6 Departments"]
+  P7["7 Task Details"]
+  P8["8 Job Titles"]
+  P9["9 Charts"]
+  P10["10 Employee Drill Down"]
+  P11["11 Locations"]
+  P13["13 Department Form"]
+  P14["14 Location Form"]
+  P15["15 Requests"]
+  P16["16 Request Form"]
+  P17["17 Calendar"]
+  P18["18 Workflows"]
+  P19["19 Workflow Form"]
+  P21["21 Tasks"]
+  P22["22 Quick Edit"]
+  P9999["9999 Login Page"]
+  MENU(["Navigation Menu"])
+  P1 --> P10
+  P2 --> P5
+  P2 --> P3
+  P4 --> P5
+  P5 --> P2
+  P6 --> P13
+  P11 --> P14
+  P15 --> P16
+  P18 --> P19
+  MENU --> P9
+  MENU --> P8
+  MENU --> P11
+  MENU --> P15
+  MENU --> P17
+  MENU --> P22
+  MENU --> P1
+  MENU --> P2
+  MENU --> P4
+  MENU --> P6
+  MENU --> P18
+  MENU --> P21
+```
+<!-- /GEN:nav-mermaid -->
+
+Pages not reachable from any link: page 0 (global page, rendered on every page) and 9999 (login,
+reached by the authentication scheme). Modal dialogs (3, 7, 13, 14, 16, 22, 10 where marked
+modal) are opened from their parent report and close back to it.
+
+## 3. Shared components
+
+Application items, application processes and application computations: **none** in either
+export (no such files under `shared_components/`, none in `fNNN.yaml`). Navigation bar entries are
+the "Navigation Bar" list in 3.2 (Install App, `&APP_USER.`, Sign Out).
+
+### 3.1 LOVs (generated)
+
+<!-- GEN:lovs -->
+| LOV | source type | query / table | return / display | used by (f101) | source |
+|---|---|---|---|---|---|
+| MANAGERS | SQL Query | SELECT employee_id, first_name \|\| ' ' \|\| last_name as first_and_last_name FROM employees ; | EMPLOYEE_ID / FIRST_AND_LAST_NAME | p2 region.column:MANAGER_ID, p3 P3_MANAGER_ID, p5 region.column:MANAGER_ID, p5 region.column:MANAGER_ID, p13 P13_MANAGER_ID, p22 region.column:MANAGER_ID | f101/readable/application/shared_components/lovs.yaml:2 |
+| LOCATIONS | SQL Query | select l.street_address \|\| nvl2(l.postal_code, ', ' \|\| l.postal_code, null) \|\| ', ' \|\| l.city \|\| nvl2(l.state_province, ', ' \|\| l.state_province, null) \|\| ', ' | RETURN_VALUE / DISPLAY_VALUE | p13 P13_LOCATION_ID | f101/readable/application/shared_components/lovs.yaml:27 |
+| COUNTRIES | Table / View | COUNTRIES | COUNTRY_ID / COUNTRY_NAME | p14 P14_COUNTRY_ID | f101/readable/application/shared_components/lovs.yaml:55 |
+| EMPLOYEES | SQL Query | SELECT employee_id as id, first_name \|\| ' ' \|\| last_name as name FROM employees | ID / NAME | p15 region.column:EMPLOYEE_ID, p16 P16_EMPLOYEE_ID | f101/readable/application/shared_components/lovs.yaml:75 |
+| JOBS | Table / View | JOBS | JOB_ID / JOB_TITLE | p2 region.column:JOB_ID, p3 P3_JOB_ID, p5 region.column:JOB_ID, p10 region.column:JOB_ID, p22 region.column:JOB_ID | f101/readable/application/shared_components/lovs.yaml:100 |
+| DEPARTMENTS | Table / View | DEPARTMENTS | DEPARTMENT_ID / DEPARTMENT_NAME | p2 region.column:DEPARTMENT_ID, p3 P3_DEPARTMENT_ID, p5 region.column:DEPARTMENT_ID, p10 region.column:DEPARTMENT_ID, p22 region.column:DEPARTMENT_ID | f101/readable/application/shared_components/lovs.yaml:120 |
+| UNIFIED_TASK_LIST.LOV.PRIORITY | SQL Query | select disp, val from table ( apex_approval.get_lov_priority ) order by insert_order | VAL / DISP | p7 P7_NEW_PRIORITY, p21 region.facet:P21_PRIORITY, p21 region.filter:P21_PRIORITY | f101/readable/application/shared_components/lovs.yaml:140 |
+| WORKFLOW_CONSOLE.LOV.WORKFLOW_STATE | SQL Query | select disp, val from table ( apex_workflow.get_lov_workflow_state ) order by insert_order | VAL / DISP | p18 region.facet:P18_STATE, p18 region.filter:P18_STATE | f101/readable/application/shared_components/lovs.yaml:162 |
+| WORKFLOW_CONSOLE.LOV.INITIATED | Static | Last hour, Last 24 hours, Last 7 days, Last 30 days, Older than 30 days | / | p18 region.facet:P18_INITIATED, p18 region.filter:P18_INITIATED | f101/readable/application/shared_components/lovs.yaml:184 |
+| UNIFIED_TASK_LIST.LOV.DUE | Static | Overdue, Next hour, Next 24 hours, Next 7 days, Next 30 days, More than 30 days | / | p21 region.facet:P21_DUE, p21 region.filter:P21_DUE | f101/readable/application/shared_components/lovs.yaml:231 |
+| UNIFIED_TASK_LIST.LOV.TYPE | SQL Query | select disp, val from table ( apex_approval.get_lov_type ) order by insert_order | VAL / DISP | p21 region.facet:P21_TYPE, p21 region.filter:P21_TYPE | f101/readable/application/shared_components/lovs.yaml:285 |
+| UNIFIED_TASK_LIST.LOV.STATE | SQL Query | select disp, val from table ( apex_approval.get_lov_state ) order by insert_order | VAL / DISP | p21 region.facet:P21_STATE, p21 region.filter:P21_STATE | f101/readable/application/shared_components/lovs.yaml:307 |
+| UNIFIED_TASK_LIST.LOV.INITIATED | Static | Last hour, Last 24 hours, Last 7 days, Last 30 days, Older than 30 days | / | p21 region.facet:P21_INITIATED, p21 region.filter:P21_INITIATED | f101/readable/application/shared_components/lovs.yaml:329 |
+
+Inline (page-level) LOVs:
+
+| page | item | type | values / query | source |
+|---|---|---|---|---|
+| 6 | P6_REGION_NAME | Distinct Values |  | f101/readable/application/pages/p00006.yaml:271 |
+| 6 | P6_COUNTRY_ID | Distinct Values |  | f101/readable/application/pages/p00006.yaml:318 |
+| 6 | P6_CITY | Distinct Values |  | f101/readable/application/pages/p00006.yaml:387 |
+| 6 | P6_STATE_PROVINCE | Distinct Values |  | f101/readable/application/pages/p00006.yaml:434 |
+| 6 | P6_ORDER_BY | Static Values | STATIC2:Department Name;DEPARTMENT_NAME | f101/readable/application/pages/p00006.yaml:728 |
+| 7 | P7_NEW_OWNER | SQL Query | select disp, val from table ( apex_approval.get_task_delegates ( p_task_id => :P7_TASK_ID ) ) | f101/readable/application/pages/p00007.yaml:2021 |
+| 7 | P7_POTENTIAL_OWNER | SQL Query | select disp, val from table ( apex_approval.get_task_delegates ( p_task_id => :P7_TASK_ID ) ) | f101/readable/application/pages/p00007.yaml:2384 |
+| 7 | P7_PARAMETER | SQL Query | select param_label, param_static_id from apex_task_parameters where task_id = :P7_TASK_ID and is_updatable = 'Y' | f101/readable/application/pages/p00007.yaml:2448 |
+| 11 | P11_CITY | Distinct Values |  | f101/readable/application/pages/p00011.yaml:280 |
+| 11 | P11_STATE_PROVINCE | Distinct Values |  | f101/readable/application/pages/p00011.yaml:327 |
+| 11 | P11_COUNTRY_ID | Distinct Values |  | f101/readable/application/pages/p00011.yaml:374 |
+| 11 | P11_DEPARTMENT_NAME | Distinct Values |  | f101/readable/application/pages/p00011.yaml:421 |
+| 16 | P16_REASON | Static Values | STATIC:Maternity Leave;Maternity Leave,Medical Appointment;Medical Appointment,Sick Leave;Sick Leave,Vacation;Vacation | f101/readable/application/pages/p00016.yaml:410 |
+| 18 | P18_TYPE | Distinct Values |  | f101/readable/application/pages/p00018.yaml:159 |
+| 18 | P18_APPLICATION | Distinct Values |  | f101/readable/application/pages/p00018.yaml:249 |
+| 18 | P18_INITIATOR | Distinct Values |  | f101/readable/application/pages/p00018.yaml:294 |
+| 18 | P18_SORT_BY | Static Values | STATIC2:Create Date;CREATED_ON,Last Update;LAST_UPDATED_ON | f101/readable/application/pages/p00018.yaml:994 |
+| 21 | P21_CATEGORY | Distinct Values |  | f101/readable/application/pages/p00021.yaml:248 |
+| 21 | P21_OUTCOME | Distinct Values |  | f101/readable/application/pages/p00021.yaml:383 |
+| 21 | P21_APPLICATION | Distinct Values |  | f101/readable/application/pages/p00021.yaml:428 |
+| 21 | P21_INITIATOR | Distinct Values |  | f101/readable/application/pages/p00021.yaml:473 |
+| 21 | P21_SORT_BY | Static Values | STATIC2:Create Date;CREATED_ON,Due Date;DUE_ON | f101/readable/application/pages/p00021.yaml:1212 |
+<!-- /GEN:lovs -->
+
+### 3.2 Lists, navigation menu (generated)
+
+<!-- GEN:lists -->
+| list | entry | target | authorization / condition | source |
+|---|---|---|---|---|
+| Navigation Menu | Charts | f?p=&APP_ID.:9:&SESSION.::&DEBUG.:::: (page 9) |  | f101/readable/application/shared_components/lists.yaml:14 |
+| Navigation Menu | Job Titles | f?p=&APP_ID.:8:&SESSION.::&DEBUG.:::: (page 8) |  | f101/readable/application/shared_components/lists.yaml:42 |
+| Navigation Menu | Locations | f?p=&APP_ID.:11:&SESSION.::&DEBUG.:::: (page 11) |  | f101/readable/application/shared_components/lists.yaml:69 |
+| Navigation Menu | Requests | f?p=&APP_ID.:15:&SESSION.::&DEBUG.:::: (page 15) |  | f101/readable/application/shared_components/lists.yaml:97 |
+| Navigation Menu | Calendar | f?p=&APP_ID.:17:&APP_SESSION.::&DEBUG.::: (page 17) |  | f101/readable/application/shared_components/lists.yaml:125 |
+| Navigation Menu | Quick Edit | f?p=&APP_ID.:22:&APP_SESSION.::&DEBUG.::: (page 22) |  | f101/readable/application/shared_components/lists.yaml:153 |
+| Navigation Menu | Home | f?p=&APP_ID.:1:&APP_SESSION.::&DEBUG.::: (page 1) |  | f101/readable/application/shared_components/lists.yaml:181 |
+| Navigation Menu | Employees | f?p=&APP_ID.:2:&APP_SESSION.::&DEBUG.::: (page 2) |  | f101/readable/application/shared_components/lists.yaml:206 |
+| Navigation Menu | Hierarchy | f?p=&APP_ID.:4:&APP_SESSION.::&DEBUG.::: (page 4) |  | f101/readable/application/shared_components/lists.yaml:234 |
+| Navigation Menu | Departments | f?p=&APP_ID.:6:&APP_SESSION.::&DEBUG.::: (page 6) |  | f101/readable/application/shared_components/lists.yaml:262 |
+| Navigation Menu | Workflows | f?p=&APP_ID.:18:&SESSION.::&DEBUG.:::: (page 18) | authorization: Admin Auth Scheme | f101/readable/application/shared_components/lists.yaml:289 |
+| Navigation Menu | Tasks | f?p=&APP_ID.:21:&SESSION.::&DEBUG.:::: (page 21) | authorization: Admin Auth Scheme | f101/readable/application/shared_components/lists.yaml:320 |
+| Navigation Bar | Install App | #action$a-pwa-install |  | f101/readable/application/shared_components/lists.yaml:363 |
+| Navigation Bar | &APP_USER. | # |  | f101/readable/application/shared_components/lists.yaml:387 |
+| Navigation Bar | --- | separator | if User is Authenticated (not public) | f101/readable/application/shared_components/lists.yaml:411 |
+| Navigation Bar | Sign Out | &LOGOUT_URL. | if User is Authenticated (not public) | f101/readable/application/shared_components/lists.yaml:435 |
+<!-- /GEN:lists -->
+
+### 3.3 Breadcrumbs (generated)
+
+<!-- GEN:breadcrumbs -->
+| breadcrumb entry | parent | page | source |
+|---|---|---|---|
+| Charts | Job Titles | 9 | f101/readable/application/shared_components/breadcrumbs.yaml:8 |
+| &P5_FIRST_NAME. &P5_LAST_NAME. |  | 5 | f101/readable/application/shared_components/breadcrumbs.yaml:25 |
+| Job Titles |  | 8 | f101/readable/application/shared_components/breadcrumbs.yaml:39 |
+| Locations | Departments | 11 | f101/readable/application/shared_components/breadcrumbs.yaml:53 |
+| Requests |  | 15 | f101/readable/application/shared_components/breadcrumbs.yaml:70 |
+| Calendar | Requests | 17 | f101/readable/application/shared_components/breadcrumbs.yaml:84 |
+| Quick Edit | Employees | 22 | f101/readable/application/shared_components/breadcrumbs.yaml:101 |
+| Home |  | 1 | f101/readable/application/shared_components/breadcrumbs.yaml:118 |
+| Employees |  | 2 | f101/readable/application/shared_components/breadcrumbs.yaml:132 |
+| Hierarchy | Employees | 4 | f101/readable/application/shared_components/breadcrumbs.yaml:146 |
+| Departments |  | 6 | f101/readable/application/shared_components/breadcrumbs.yaml:163 |
+| Workflows | Requests | 18 | f101/readable/application/shared_components/breadcrumbs.yaml:177 |
+| Tasks | Requests | 21 | f101/readable/application/shared_components/breadcrumbs.yaml:194 |
+<!-- /GEN:breadcrumbs -->
+
+### 3.4 Templates (Universal Theme 42) and static files (generated)
+
+<!-- GEN:templates -->
+| kind | name | source |
+|---|---|---|
+| breadcrumb-template | Breadcrumb | f101/readable/application/shared_components/theme_42/breadcrumb_templates.yaml:2 |
+| button-template | Icon | f101/readable/application/shared_components/theme_42/button_templates.yaml:2 |
+| button-template | Text | f101/readable/application/shared_components/theme_42/button_templates.yaml:57 |
+| button-template | Text with Icon | f101/readable/application/shared_components/theme_42/button_templates.yaml:75 |
+| classic-report-template | Alerts | f101/readable/application/shared_components/theme_42/classic_report_templates.yaml:2 |
+| classic-report-template | Badge List | f101/readable/application/shared_components/theme_42/classic_report_templates.yaml:66 |
+| classic-report-template | Cards | f101/readable/application/shared_components/theme_42/classic_report_templates.yaml:373 |
+| classic-report-template | Comments | f101/readable/application/shared_components/theme_42/classic_report_templates.yaml:800 |
+| classic-report-template | Content Row | f101/readable/application/shared_components/theme_42/classic_report_templates.yaml:931 |
+| classic-report-template | Contextual Info | f101/readable/application/shared_components/theme_42/classic_report_templates.yaml:1138 |
+| classic-report-template | Media List | f101/readable/application/shared_components/theme_42/classic_report_templates.yaml:1236 |
+| classic-report-template | Search Results | f101/readable/application/shared_components/theme_42/classic_report_templates.yaml:1533 |
+| classic-report-template | Standard | f101/readable/application/shared_components/theme_42/classic_report_templates.yaml:1634 |
+| classic-report-template | Timeline | f101/readable/application/shared_components/theme_42/classic_report_templates.yaml:1847 |
+| classic-report-template | Value Attribute Pairs - Colu | f101/readable/application/shared_components/theme_42/classic_report_templates.yaml:1969 |
+| classic-report-template | Value Attribute Pairs - Row | f101/readable/application/shared_components/theme_42/classic_report_templates.yaml:2159 |
+| field-template | Hidden | f101/readable/application/shared_components/theme_42/field_templates.yaml:2 |
+| field-template | Optional | f101/readable/application/shared_components/theme_42/field_templates.yaml:41 |
+| field-template | Optional - Above | f101/readable/application/shared_components/theme_42/field_templates.yaml:81 |
+| field-template | Optional - Floating | f101/readable/application/shared_components/theme_42/field_templates.yaml:120 |
+| field-template | Required | f101/readable/application/shared_components/theme_42/field_templates.yaml:159 |
+| field-template | Required - Above | f101/readable/application/shared_components/theme_42/field_templates.yaml:245 |
+| field-template | Required - Floating | f101/readable/application/shared_components/theme_42/field_templates.yaml:331 |
+| legacy-calendar-template | Calendar | f101/readable/application/shared_components/theme_42/legacy_calendar_templates.yaml:2 |
+| list-template | Top Navigation Tabs | f101/readable/application/shared_components/theme_42/list_templates.yaml:2 |
+| list-template | Top Navigation Mega Menu | f101/readable/application/shared_components/theme_42/list_templates.yaml:140 |
+| list-template | Wizard Progress | f101/readable/application/shared_components/theme_42/list_templates.yaml:409 |
+| list-template | Menu Bar | f101/readable/application/shared_components/theme_42/list_templates.yaml:532 |
+| list-template | Badge List | f101/readable/application/shared_components/theme_42/list_templates.yaml:658 |
+| list-template | Media List | f101/readable/application/shared_components/theme_42/list_templates.yaml:981 |
+| list-template | Side Navigation Menu | f101/readable/application/shared_components/theme_42/list_templates.yaml:1252 |
+| list-template | Top Navigation Menu | f101/readable/application/shared_components/theme_42/list_templates.yaml:1496 |
+| list-template | Navigation Bar | f101/readable/application/shared_components/theme_42/list_templates.yaml:1622 |
+| list-template | Cards | f101/readable/application/shared_components/theme_42/list_templates.yaml:1700 |
+| list-template | Tabs | f101/readable/application/shared_components/theme_42/list_templates.yaml:2145 |
+| list-template | Menu Popup | f101/readable/application/shared_components/theme_42/list_templates.yaml:2315 |
+| list-template | Links List | f101/readable/application/shared_components/theme_42/list_templates.yaml:2406 |
+| page-template | Drawer | f101/readable/application/shared_components/theme_42/page_templates.yaml:2 |
+| page-template | Marquee | f101/readable/application/shared_components/theme_42/page_templates.yaml:313 |
+| page-template | Modal Dialog | f101/readable/application/shared_components/theme_42/page_templates.yaml:729 |
+| page-template | Login | f101/readable/application/shared_components/theme_42/page_templates.yaml:963 |
+| page-template | Wizard Modal Dialog | f101/readable/application/shared_components/theme_42/page_templates.yaml:1233 |
+| page-template | Left Side Column | f101/readable/application/shared_components/theme_42/page_templates.yaml:1464 |
+| page-template | Right Side Column | f101/readable/application/shared_components/theme_42/page_templates.yaml:1856 |
+| page-template | Left and Right Side Columns | f101/readable/application/shared_components/theme_42/page_templates.yaml:2252 |
+| page-template | Minimal (No Navigation) | f101/readable/application/shared_components/theme_42/page_templates.yaml:2666 |
+| page-template | Standard | f101/readable/application/shared_components/theme_42/page_templates.yaml:3040 |
+| popup-lov-template | Search Dialog | f101/readable/application/shared_components/theme_42/popup_lov_templates.yaml:2 |
+| region-template | Alert | f101/readable/application/shared_components/theme_42/region_templates.yaml:2 |
+| region-template | Blank with Attributes | f101/readable/application/shared_components/theme_42/region_templates.yaml:259 |
+| region-template | Blank with Attributes (No Grid) | f101/readable/application/shared_components/theme_42/region_templates.yaml:276 |
+| region-template | Buttons Container | f101/readable/application/shared_components/theme_42/region_templates.yaml:293 |
+| region-template | Cards Container | f101/readable/application/shared_components/theme_42/region_templates.yaml:402 |
+| region-template | Carousel Container | f101/readable/application/shared_components/theme_42/region_templates.yaml:494 |
+| region-template | Collapsible | f101/readable/application/shared_components/theme_42/region_templates.yaml:964 |
+| region-template | Content Block | f101/readable/application/shared_components/theme_42/region_templates.yaml:1505 |
+| region-template | Hero | f101/readable/application/shared_components/theme_42/region_templates.yaml:1708 |
+| region-template | Image | f101/readable/application/shared_components/theme_42/region_templates.yaml:1865 |
+| region-template | Inline Dialog | f101/readable/application/shared_components/theme_42/region_templates.yaml:2174 |
+| region-template | Inline Drawer | f101/readable/application/shared_components/theme_42/region_templates.yaml:2351 |
+| region-template | Inline Popup | f101/readable/application/shared_components/theme_42/region_templates.yaml:2534 |
+| region-template | Interactive Report | f101/readable/application/shared_components/theme_42/region_templates.yaml:2789 |
+| region-template | Item Container | f101/readable/application/shared_components/theme_42/region_templates.yaml:2852 |
+| region-template | Login | f101/readable/application/shared_components/theme_42/region_templates.yaml:2963 |
+| region-template | Search Results Container | f101/readable/application/shared_components/theme_42/region_templates.yaml:3055 |
+| region-template | Standard | f101/readable/application/shared_components/theme_42/region_templates.yaml:3187 |
+| region-template | Tabs Container | f101/readable/application/shared_components/theme_42/region_templates.yaml:3715 |
+| region-template | Title Bar | f101/readable/application/shared_components/theme_42/region_templates.yaml:3837 |
+| region-template | Wizard Container | f101/readable/application/shared_components/theme_42/region_templates.yaml:3954 |
+| theme | Universal Theme | f101/readable/application/shared_components/theme_42/universal_theme.yaml:3 |
+
+Static application files:
+
+| file | mime type | source |
+|---|---|---|
+| icons/app-icon-32.png | image/png | f101/readable/application/shared_components/app_static_files.yaml:2 |
+| icons/app-icon-192.png | image/png | f101/readable/application/shared_components/app_static_files.yaml:11 |
+| icons/app-icon-512.png | image/png | f101/readable/application/shared_components/app_static_files.yaml:20 |
+| icons/app-icon-256-rounded.p | image/png | f101/readable/application/shared_components/app_static_files.yaml:29 |
+| icons/app-icon-144-rounded.p | image/png | f101/readable/application/shared_components/app_static_files.yaml:38 |
+<!-- /GEN:templates -->
+
+## 4. Authentication and authorization
+
+### 4.1 Authentication schemes and ACL roles (generated)
+
+<!-- GEN:auth -->
+| authentication scheme | type | settings | current? | source |
+|---|---|---|---|---|
+| No Authentication | No Authentication | type=No Authentication; username=nobody | no | f101/readable/application/shared_components/authentications.yaml:2 |
+| Oracle APEX Accounts | Oracle APEX Accounts | type=Oracle APEX Accounts | yes | f101/readable/application/shared_components/authentications.yaml:20 |
+| JWT | Custom | type=Custom; sentry-function-name=validate_token; enable-legacy-authentication-attributes=false | no | f101/readable/application/shared_components/authentications.yaml:40 |
+
+| ACL role | static id | source |
+|---|---|---|
+| Admin Role | ADMIN_ROLE | f101/readable/application/shared_components/acl_roles.yaml:2 |
+| User Role | USER_ROLE | f101/readable/application/shared_components/acl_roles.yaml:13 |
+<!-- /GEN:auth -->
+
+### 4.2 Authorization schemes and every use (generated)
+
+<!-- GEN:authz -->
+| app | scheme | type | exact definition | evaluation | source |
+|---|---|---|---|---|---|
+| f101 | Admin Auth Scheme | Is In Role or Group | Application Role: Admin Role | Once per Session | f101/readable/application/shared_components/authorizations.yaml:2 |
+| f101 | User Auth Scheme | Is In Role or Group | Application Role: Admin Role,User Role | Once per Session | f101/readable/application/shared_components/authorizations.yaml:20 |
+| f102 | Admin Auth Scheme | Is In Role or Group | Application Role: Admin Role | Once per Session | f102/readable/application/shared_components/authorizations.yaml:2 |
+| f102 | User Auth Scheme | Is In Role or Group | Application Role: Admin Role,User Role | Once per Session | f102/readable/application/shared_components/authorizations.yaml:20 |
+
+Usage of authorization schemes and row-operation guards:
+
+| app | scheme | page | component | source |
+|---|---|---|---|---|
+| f101 | Must Not Be Public User | 22 | Quick Edit: add | f101/readable/application/pages/p00022.yaml:136 |
+| f101 | Must Not Be Public User | 22 | Quick Edit: update | f101/readable/application/pages/p00022.yaml:137 |
+| f101 | Must Not Be Public User | 22 | Quick Edit: delete | f101/readable/application/pages/p00022.yaml:138 |
+| f101 | Must Not Be Public User | 2 | region.column:EDIT | f101/readable/application/pages/p00002.yaml:349 |
+| f101 | Must Not Be Public User | 3 | button:DELETE | f101/readable/application/pages/p00003.yaml:859 |
+| f101 | Must Not Be Public User | 3 | button:SAVE | f101/readable/application/pages/p00003.yaml:895 |
+| f101 | Must Not Be Public User | 3 | button:CREATE | f101/readable/application/pages/p00003.yaml:931 |
+| f101 | Must Not Be Public User | 13 | button:DELETE | f101/readable/application/pages/p00013.yaml:438 |
+| f101 | Must Not Be Public User | 13 | button:SAVE | f101/readable/application/pages/p00013.yaml:474 |
+| f101 | Must Not Be Public User | 13 | button:CREATE | f101/readable/application/pages/p00013.yaml:510 |
+| f101 | Must Not Be Public User | 14 | button:DELETE | f101/readable/application/pages/p00014.yaml:668 |
+| f101 | Must Not Be Public User | 14 | button:SAVE | f101/readable/application/pages/p00014.yaml:704 |
+| f101 | Must Not Be Public User | 14 | button:CREATE | f101/readable/application/pages/p00014.yaml:740 |
+| f101 | Must Not Be Public User | 15 | button:CREATE | f101/readable/application/pages/p00015.yaml:621 |
+| f101 | Must Not Be Public User | 16 | button:UPDATE-BEFORE-SUBMIT | f101/readable/application/pages/p00016.yaml:634 |
+| f101 | Must Not Be Public User | 16 | button:INSERT-BEFORE-SUBMIT | f101/readable/application/pages/p00016.yaml:671 |
+| f101 | Must Not Be Public User | 16 | button:DELETE | f101/readable/application/pages/p00016.yaml:739 |
+| f101 | Must Not Be Public User | 16 | button:UPDATE | f101/readable/application/pages/p00016.yaml:776 |
+| f101 | Must Not Be Public User | 16 | button:INSERT | f101/readable/application/pages/p00016.yaml:813 |
+| f101 | Admin Auth Scheme | menu | list entry Workflows | f101/readable/application/shared_components/lists.yaml:318 |
+| f101 | Admin Auth Scheme | menu | list entry Tasks | f101/readable/application/shared_components/lists.yaml:349 |
+| f102 | Admin Auth Scheme | menu | list entry Workflows | f102/readable/application/shared_components/lists.yaml:262 |
+| f102 | Admin Auth Scheme | menu | list entry Tasks | f102/readable/application/shared_components/lists.yaml:293 |
+<!-- /GEN:authz -->
+
+### 4.3 Roles ADMIN, MANAGER, EMPLOYEE
+
+The export does **not** define ADMIN, MANAGER or EMPLOYEE. It defines two application roles
+(`acl_roles.yaml`): `Admin Role` (static id `ADMIN_ROLE`) and `User Role` (`USER_ROLE`), and two
+schemes: `Admin Auth Scheme` = in role `Admin Role`; `User Auth Scheme` = in role
+`Admin Role, User Role`. What the export lets each actor do:
+
+| actor in the export | may do (evidence) |
+|---|---|
+| anonymous (public user), f101 only (except the public login page in both variants) | Can open pages marked `Page Is Public`, including Quick Edit (P22, `f101/readable/application/pages/p00022.yaml:23`), which displays salary. Its grid explicitly gates Add, Update and Delete with `Must Not Be Public User` (lines 135–138). The grid save process (lines 839–864) has no separate authorization scheme and can persist editable `SALARY` and `COMMISSION_PCT` (lines 592–624, 642–671); the export is not proof of an anonymous write. See A19. |
+| any authenticated user | everything an anonymous user may, plus all buttons/links guarded by `Must Not Be Public User`: create, edit, delete employees, departments, locations, requests; submit a request (starts the workflow) |
+| `Admin Role` | additionally sees the "Workflows" (p18) and "Tasks" (p21) menu entries via `Admin Auth Scheme`; pages 18, 19, 21, 7 themselves have no page authorization, so the URL is reachable by any user and the APEX engine filters the data |
+| `User Role` | nothing beyond an authenticated user: `User Auth Scheme` (Admin Role, User Role) is defined but referenced by no component |
+| task potential owners `HR_DEV` (f101 only), `HR_ADMIN`, `ALICE` (user names) | approve/reject Request Approval tasks (p7, p21) |
+| task/workflow business administrators `HR_DEV` (f101), `HR_ADMIN`, `ALICE`; workflow owner `ALICE`; workflow administrator `HR_ADMIN` | administer tasks and workflow instances (p7 actions, p19 actions), enforced by the APEX engine |
+
+No user-to-role assignment and no MANAGER/EMPLOYEE distinction exists in the export: see A2, A10.
+
+## 5. Workflows and tasks
+
+One workflow, `Request Workflow` (static id in `workflows.yaml`), with two versions per
+application, and one task definition, `Request Approval` (`task_definitions.yaml`).
+
+**Parallel approvals: none. Escalations: none. Due dates: none** (every activity and the task
+definition have `deadline.due-on-type: None`; there is no parallel/fork activity type; one
+human-task activity). The workflow is linear with two switches, so Phase 2 can implement it as a
+state machine without a workflow engine.
+
+### 5.1 Request status state machine (f101 active version 1.3)
+
+`REQUESTS.STATUS` values found in the export: `Draft` (default of `P16_STATUS`,
+`pages/p00016.yaml`), `Submitted`, `Under Review`, `Approved`, `Rejected` (UPDATE statements in
+the workflow activities).
+
+| from | to | event | who may trigger | guard / condition | source |
+|---|---|---|---|---|---|
+| (none) | Draft | p16 `INSERT` "Save Only" or create with Submit | authenticated user (`Must Not Be Public User`) | — | `f101/readable/application/pages/p00016.yaml` |
+| Draft | Draft | p16 `UPDATE` "Save Only" | authenticated user | button shown only while status = `Draft` | p00016.yaml |
+| Draft | Submitted | p16 `INSERT-BEFORE-SUBMIT` / `UPDATE-BEFORE-SUBMIT` "Submit Request" → process `Request Workflow` (Workflow - Start) → activity "Request Submitted" | authenticated user | `:REQUEST IN ('INSERT-BEFORE-SUBMIT','UPDATE-BEFORE-SUBMIT')` | p00016.yaml, workflows.yaml |
+| Submitted | Approved | automatic, switch "More than 1 day ?" = FALSE | workflow engine | `SUM(trunc(end_date)-trunc(start_date)+1) > 1` returns no row | workflows.yaml |
+| Submitted | Under Review | automatic, switch = TRUE; creates task "Manual Approval" | workflow engine | rows returned | workflows.yaml |
+| Under Review | Approved | task outcome, switch "Approved ?" on `TASK_OUTCOME` | task potential owner (`HR_DEV`, `HR_ADMIN`, `ALICE`); ASSUMPTION A17 for the port: initiator cannot complete their own task, pending approval | outcome = approved | `f101/readable/application/shared_components/workflows.yaml:613–617`, `f101/readable/application/shared_components/task_definitions.yaml:7–10` |
+| Under Review | Rejected | task outcome | same | outcome ≠ approved | same |
+
+Exact activities, transitions and conditions of every version (generated):
+
+<!-- GEN:workflow -->
+#### f101 Version 1.4 — state: In Development (f101/readable/application/shared_components/workflows.yaml:41)
+
+| activity | type | what it does | deadline | source |
+|---|---|---|---|---|
+| Start | Workflow Start |  | None | f101/readable/application/shared_components/workflows.yaml:50 |
+| Request Submitted | Execute Code | `UPDATE requests SET status = 'Submitted' WHERE request_id = :REQUEST_ID;` | None | f101/readable/application/shared_components/workflows.yaml:76 |
+| More than 1 day ? | Switch | `SELECT NULL FROM requests WHERE request_id = :request_id HAVING SUM(trunc(end_date) - trunc(start_date) + 1) > 1` | None | f101/readable/application/shared_components/workflows.yaml:110 |
+| Request Under Review | Execute Code | `UPDATE requests SET status = 'Under Review' WHERE request_id = :REQUEST_ID;` | None | f101/readable/application/shared_components/workflows.yaml:163 |
+| Manual Approval | Human Task - Create | `SELECT e.first_name \|\| ' ' \|\| e.last_name AS employee, r.reason, r.start_date, r.end_date FROM requests r JOIN employees e ON r.employee_id = e.employee_id WHERE request_id = :REQUEST_ID;` | None | f101/readable/application/shared_components/workflows.yaml:197 |
+| Approved ? | Switch | compare TASK_OUTCOME | None | f101/readable/application/shared_components/workflows.yaml:282 |
+| Request Approved | Execute Code | `UPDATE requests SET status = 'Approved' WHERE request_id = :REQUEST_ID;` | None | f101/readable/application/shared_components/workflows.yaml:328 |
+| Request Rejected | Execute Code | `UPDATE requests SET status = 'Rejected' WHERE request_id = :REQUEST_ID;` | None | f101/readable/application/shared_components/workflows.yaml:362 |
+| End | Workflow End | end state Completed | None | f101/readable/application/shared_components/workflows.yaml:396 |
+
+| transition | from | to | condition | source |
+|---|---|---|---|---|
+| Start | Start | Request Submitted | always | f101/readable/application/shared_components/workflows.yaml:66 |
+| Evaluate days | Request Submitted | More than 1 day ? | always | f101/readable/application/shared_components/workflows.yaml:100 |
+| FALSE | More than 1 day ? | Request Approved | switch result False | f101/readable/application/shared_components/workflows.yaml:141 |
+| TRUE | More than 1 day ? | Request Under Review | switch result True | f101/readable/application/shared_components/workflows.yaml:152 |
+| Manual Approval | Request Under Review | Manual Approval | always | f101/readable/application/shared_components/workflows.yaml:187 |
+| Manual Approval | Manual Approval | Approved ? | always | f101/readable/application/shared_components/workflows.yaml:235 |
+| REJECTED | Approved ? | Request Rejected | Is Not Equal To APPROVED | f101/readable/application/shared_components/workflows.yaml:304 |
+| APPROVED | Approved ? | Request Approved | Is Equal To APPROVED | f101/readable/application/shared_components/workflows.yaml:316 |
+| Request Approved | Request Approved | End | always | f101/readable/application/shared_components/workflows.yaml:352 |
+| Request Rejected | Request Rejected | End | always | f101/readable/application/shared_components/workflows.yaml:386 |
+
+| participant / variable | type | value | source |
+|---|---|---|---|
+| Workflow Administrator | Workflow Administrator | HR_ADMIN | f101/readable/application/shared_components/workflows.yaml:430 |
+| Workflow Owner | Workflow Owner | ALICE | f101/readable/application/shared_components/workflows.yaml:440 |
+| Task Outcome | variable | VARCHAR2 | f101/readable/application/shared_components/workflows.yaml:415 |
+
+#### f101 Version 1.3 — state: Active (f101/readable/application/shared_components/workflows.yaml:450)
+
+| activity | type | what it does | deadline | source |
+|---|---|---|---|---|
+| Start | Workflow Start |  | None | f101/readable/application/shared_components/workflows.yaml:459 |
+| Request Submitted | Execute Code | `UPDATE requests SET status = 'Submitted' WHERE request_id = :REQUEST_ID;` | None | f101/readable/application/shared_components/workflows.yaml:485 |
+| More than 1 day ? | Switch | `SELECT NULL FROM requests WHERE request_id = :request_id HAVING SUM(trunc(end_date) - trunc(start_date) + 1) > 1` | None | f101/readable/application/shared_components/workflows.yaml:519 |
+| Request Under Review | Execute Code | `UPDATE requests SET status = 'Under Review' WHERE request_id = :REQUEST_ID;` | None | f101/readable/application/shared_components/workflows.yaml:572 |
+| Manual Approval | Human Task - Create | `SELECT e.first_name \|\| ' ' \|\| e.last_name AS employee, r.reason, r.start_date, r.end_date FROM requests r JOIN employees e ON r.employee_id = e.employee_id WHERE request_id = :REQUEST_ID;` | None | f101/readable/application/shared_components/workflows.yaml:606 |
+| Approved ? | Switch | compare TASK_OUTCOME | None | f101/readable/application/shared_components/workflows.yaml:691 |
+| Request Approved | Execute Code | `UPDATE requests SET status = 'Approved' WHERE request_id = :REQUEST_ID;` | None | f101/readable/application/shared_components/workflows.yaml:737 |
+| Request Rejected | Execute Code | `UPDATE requests SET status = 'Rejected' WHERE request_id = :REQUEST_ID;` | None | f101/readable/application/shared_components/workflows.yaml:771 |
+| End | Workflow End | end state Completed | None | f101/readable/application/shared_components/workflows.yaml:805 |
+
+| transition | from | to | condition | source |
+|---|---|---|---|---|
+| Start | Start | Request Submitted | always | f101/readable/application/shared_components/workflows.yaml:475 |
+| Evaluate days | Request Submitted | More than 1 day ? | always | f101/readable/application/shared_components/workflows.yaml:509 |
+| FALSE | More than 1 day ? | Request Approved | switch result False | f101/readable/application/shared_components/workflows.yaml:550 |
+| TRUE | More than 1 day ? | Request Under Review | switch result True | f101/readable/application/shared_components/workflows.yaml:561 |
+| Manual Approval | Request Under Review | Manual Approval | always | f101/readable/application/shared_components/workflows.yaml:596 |
+| Manual Approval | Manual Approval | Approved ? | always | f101/readable/application/shared_components/workflows.yaml:644 |
+| REJECTED | Approved ? | Request Rejected | Is Not Equal To APPROVED | f101/readable/application/shared_components/workflows.yaml:713 |
+| APPROVED | Approved ? | Request Approved | Is Equal To APPROVED | f101/readable/application/shared_components/workflows.yaml:725 |
+| Request Approved | Request Approved | End | always | f101/readable/application/shared_components/workflows.yaml:761 |
+| Request Rejected | Request Rejected | End | always | f101/readable/application/shared_components/workflows.yaml:795 |
+
+| participant / variable | type | value | source |
+|---|---|---|---|
+| Workflow Administrator | Workflow Administrator | HR_ADMIN | f101/readable/application/shared_components/workflows.yaml:839 |
+| Workflow Owner | Workflow Owner | ALICE | f101/readable/application/shared_components/workflows.yaml:849 |
+| Task Outcome | variable | VARCHAR2 | f101/readable/application/shared_components/workflows.yaml:824 |
+
+#### f102 Version 1.2 — state: In Development (f102/readable/application/shared_components/workflows.yaml:41)
+
+| activity | type | what it does | deadline | source |
+|---|---|---|---|---|
+| Start | Workflow Start |  | None | f102/readable/application/shared_components/workflows.yaml:50 |
+| Request Submitted | Execute Code | `UPDATE requests SET status = 'Submitted' WHERE request_id = :REQUEST_ID;` | None | f102/readable/application/shared_components/workflows.yaml:76 |
+| More than 1 day ? | Switch | `SELECT NULL FROM requests WHERE request_id = :request_id HAVING SUM(trunc(end_date) - trunc(start_date) + 1) > 1` | None | f102/readable/application/shared_components/workflows.yaml:110 |
+| Request Under Review | Execute Code | `UPDATE requests SET status = 'Under Review' WHERE request_id = :REQUEST_ID;` | None | f102/readable/application/shared_components/workflows.yaml:163 |
+| Manual Approval | Human Task - Create | `SELECT e.first_name \|\| ' ' \|\| e.last_name AS employee, r.reason, r.start_date, r.end_date FROM requests r JOIN employees e ON r.employee_id = e.employee_id WHERE request_id = :REQUEST_ID;` | None | f102/readable/application/shared_components/workflows.yaml:197 |
+| Approved ? | Switch | compare TASK_OUTCOME | None | f102/readable/application/shared_components/workflows.yaml:282 |
+| Request Approved | Execute Code | `UPDATE requests SET status = 'Approved' WHERE request_id = :REQUEST_ID;` | None | f102/readable/application/shared_components/workflows.yaml:328 |
+| Request Rejected | Execute Code | `UPDATE requests SET status = 'Rejected' WHERE request_id = :REQUEST_ID;` | None | f102/readable/application/shared_components/workflows.yaml:362 |
+| End | Workflow End | end state Completed | None | f102/readable/application/shared_components/workflows.yaml:396 |
+
+| transition | from | to | condition | source |
+|---|---|---|---|---|
+| Start | Start | Request Submitted | always | f102/readable/application/shared_components/workflows.yaml:66 |
+| Evaluate days | Request Submitted | More than 1 day ? | always | f102/readable/application/shared_components/workflows.yaml:100 |
+| FALSE | More than 1 day ? | Request Approved | switch result False | f102/readable/application/shared_components/workflows.yaml:141 |
+| TRUE | More than 1 day ? | Request Under Review | switch result True | f102/readable/application/shared_components/workflows.yaml:152 |
+| Manual Approval | Request Under Review | Manual Approval | always | f102/readable/application/shared_components/workflows.yaml:187 |
+| Manual Approval | Manual Approval | Approved ? | always | f102/readable/application/shared_components/workflows.yaml:235 |
+| REJECTED | Approved ? | Request Rejected | Is Not Equal To APPROVED | f102/readable/application/shared_components/workflows.yaml:304 |
+| APPROVED | Approved ? | Request Approved | Is Equal To APPROVED | f102/readable/application/shared_components/workflows.yaml:316 |
+| Request Approved | Request Approved | End | always | f102/readable/application/shared_components/workflows.yaml:352 |
+| Request Rejected | Request Rejected | End | always | f102/readable/application/shared_components/workflows.yaml:386 |
+
+| participant / variable | type | value | source |
+|---|---|---|---|
+| Workflow Administrator | Workflow Administrator | HR_ADMIN | f102/readable/application/shared_components/workflows.yaml:430 |
+| Workflow Owner | Workflow Owner | ALICE | f102/readable/application/shared_components/workflows.yaml:440 |
+| Task Outcome | variable | VARCHAR2 | f102/readable/application/shared_components/workflows.yaml:415 |
+
+#### f102 Version 1.1 — state: Active (f102/readable/application/shared_components/workflows.yaml:450)
+
+| activity | type | what it does | deadline | source |
+|---|---|---|---|---|
+| Start | Workflow Start |  | None | f102/readable/application/shared_components/workflows.yaml:459 |
+| Request Submitted | Execute Code | `UPDATE requests SET status = 'Submitted' WHERE request_id = :REQUEST_ID;` | None | f102/readable/application/shared_components/workflows.yaml:485 |
+| More than 1 day ? | Switch | `SELECT trunc(end_date) - trunc(start_date) as days FROM requests WHERE request_id = :request_id AND trunc(end_date) - trunc(start_date) > 1;` | None | f102/readable/application/shared_components/workflows.yaml:519 |
+| Request Under Review | Execute Code | `UPDATE requests SET status = 'Under Review' WHERE request_id = :REQUEST_ID;` | None | f102/readable/application/shared_components/workflows.yaml:571 |
+| Manual Approval | Human Task - Create | `SELECT e.first_name \|\| ' ' \|\| e.last_name AS employee, r.reason, r.start_date, r.end_date FROM requests r JOIN employees e ON r.employee_id = e.employee_id WHERE request_id = :REQUEST_ID;` | None | f102/readable/application/shared_components/workflows.yaml:605 |
+| Approved ? | Switch | compare TASK_OUTCOME | None | f102/readable/application/shared_components/workflows.yaml:690 |
+| Request Approved | Execute Code | `UPDATE requests SET status = 'Approved' WHERE request_id = :REQUEST_ID;` | None | f102/readable/application/shared_components/workflows.yaml:736 |
+| Request Rejected | Execute Code | `UPDATE requests SET status = 'Rejected' WHERE request_id = :REQUEST_ID;` | None | f102/readable/application/shared_components/workflows.yaml:770 |
+| End | Workflow End | end state Completed | None | f102/readable/application/shared_components/workflows.yaml:804 |
+
+| transition | from | to | condition | source |
+|---|---|---|---|---|
+| Start | Start | Request Submitted | always | f102/readable/application/shared_components/workflows.yaml:475 |
+| Evaluate days | Request Submitted | More than 1 day ? | always | f102/readable/application/shared_components/workflows.yaml:509 |
+| TRUE | More than 1 day ? | Request Under Review | switch result True | f102/readable/application/shared_components/workflows.yaml:549 |
+| FALSE | More than 1 day ? | Request Approved | switch result False | f102/readable/application/shared_components/workflows.yaml:560 |
+| Manual Approval | Request Under Review | Manual Approval | always | f102/readable/application/shared_components/workflows.yaml:595 |
+| Manual Approval | Manual Approval | Approved ? | always | f102/readable/application/shared_components/workflows.yaml:643 |
+| REJECTED | Approved ? | Request Rejected | Is Not Equal To APPROVED | f102/readable/application/shared_components/workflows.yaml:712 |
+| APPROVED | Approved ? | Request Approved | Is Equal To APPROVED | f102/readable/application/shared_components/workflows.yaml:724 |
+| Request Approved | Request Approved | End | always | f102/readable/application/shared_components/workflows.yaml:760 |
+| Request Rejected | Request Rejected | End | always | f102/readable/application/shared_components/workflows.yaml:794 |
+
+| participant / variable | type | value | source |
+|---|---|---|---|
+| Workflow Administrator | Workflow Administrator | HR_ADMIN | f102/readable/application/shared_components/workflows.yaml:838 |
+| Workflow Owner | Workflow Owner | ALICE | f102/readable/application/shared_components/workflows.yaml:848 |
+| Task Outcome | variable | VARCHAR2 | f102/readable/application/shared_components/workflows.yaml:823 |
+
+<!-- /GEN:workflow -->
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Draft : page 16 "Save Only" (INSERT)
-    Draft --> Draft : "Save Only" (UPDATE)
-    [*] --> Submitted : page 16 "Submit Request" (INSERT-BEFORE-SUBMIT)
-    Draft --> Submitted : "Submit Request" (UPDATE-BEFORE-SUBMIT)
-    Submitted --> Approved : inclusive days <= 1, or dates missing (automatic)
-    Submitted --> UnderReview : inclusive days > 1
-    UnderReview --> Approved : task outcome = APPROVED
-    UnderReview --> Rejected : task outcome <> APPROVED
-    Approved --> [*]
-    Rejected --> [*]
-    UnderReview : Under Review
+  [*] --> Draft: p16 Save Only (authenticated)
+  Draft --> Draft: p16 Save Only
+  Draft --> Submitted: p16 Submit Request / Workflow - Start
+  Submitted --> Approved: duration <= 1 day (switch FALSE)
+  Submitted --> UnderReview: duration > 1 day (switch TRUE) / create task
+  UnderReview --> Approved: task outcome APPROVED (potential owner)
+  UnderReview --> Rejected: task outcome REJECTED (potential owner)
+  Approved --> [*]
+  Rejected --> [*]
+  state "Under Review" as UnderReview
 ```
 
-- `Submitted` is transient: the workflow moves on in the same run, so a stored request is normally `Draft`, `Under Review`, `Approved` or `Rejected`.
-- Inclusive days = `trunc(end_date) - trunc(start_date) + 1` (calendar days, weekends included). One day, or an end date before the start date, is auto-approved without a task.
-- A request can be deleted on page 16 in any status; the workflow instance and task are not touched.
-- The form offers "Save Only" and "Submit Request" only when the request is new or `Draft`.
+### 5.2 Task definitions (generated)
 
-### 4.3 Workflow activities (f101 active version 1.3)
+<!-- GEN:tasks -->
+#### f101 task definition Request Approval (f101/readable/application/shared_components/task_definitions.yaml:2)
 
-```mermaid
-flowchart TD
-    S([Start]) --> A["Request Submitted<br/>UPDATE requests SET status = 'Submitted'"]
-    A --> B{"More than 1 day ?<br/>rows returned?"}
-    B -- FALSE --> E["Request Approved<br/>status = 'Approved'"]
-    B -- TRUE --> C["Request Under Review<br/>status = 'Under Review'"]
-    C --> D[/"Manual Approval<br/>human task 'Request Approval'<br/>outcome -> TASK_OUTCOME"/]
-    D --> F{"Approved ?<br/>TASK_OUTCOME"}
-    F -- "= APPROVED" --> E
-    F -- "<> APPROVED" --> G["Request Rejected<br/>status = 'Rejected'"]
-    E --> Z([End: Completed])
-    G --> Z
-```
-
-| Seq | Activity (static id) | Type | Behaviour | Next |
-|---|---|---|---|---|
-| 10 | Start (`start`) | Workflow Start | | Request Submitted |
-| 20 | Request Submitted (`request_submitted`) | Execute Code | `UPDATE requests SET status = 'Submitted' WHERE request_id = :REQUEST_ID;` | More than 1 day ? |
-| 30 | More than 1 day ? (`more_than_one_day`) | Switch, True False Check, "Rows Returned" | query in 4.1 | TRUE: Request Under Review. FALSE: Request Approved |
-| 40 | Request Under Review (`request_under_reivew`, typo in the export) | Execute Code | status `Under Review` | Manual Approval |
-| 50 | Manual Approval (`manual_approval`) | Human Task - Create | task definition "Request Approval", subject `&REQUEST_SUBJECT.`, initiator can complete = true, outcome stored in `TASK_OUTCOME`, task parameters Employee, Reason, Start Date, End Date from the additional-data query | Approved ? |
-| 60 | Approved ? (`approved`) | Switch, Check Workflow Variable | compares `TASK_OUTCOME` with `APPROVED` | equal: Request Approved. not equal: Request Rejected |
-| 70 | Request Approved (`request_approved`) | Execute Code | status `Approved` | End |
-| 80 | Request Rejected (`request_rejected`) | Execute Code | status `Rejected` | End |
-| 90 | End (`end`) | Workflow End | end state Completed | |
-
-There are no parallel approvals, escalations, deadlines, timers, expiry or notifications. The workflow is started only by page 16 (process "Request Workflow", condition `:REQUEST IN ('INSERT-BEFORE-SUBMIT','UPDATE-BEFORE-SUBMIT')`), with `REQUEST_ID` = `P16_REQUEST_ID` and `REQUEST_SUBJECT` = `'[' || request_id || '] ' || reason || ' requested by ' || first_name || ' ' || last_name`.
-
-### 4.4 Task definition "Request Approval"
-
-| Attribute | Value |
+| attribute | value |
 |---|---|
-| Static id, type | `REQUEST_APPROVAL`, Approval Task (outcomes `APPROVED` / `REJECTED` [I]) |
-| Priority, deadline, expiration | 3-Medium, none, none |
-| Initiator can complete | `N` in the task definition, overridden to **true** by the workflow activity |
-| Details page | page 7 (`P7_TASK_ID`) |
-| Actions source | table `HR.REQUESTS`, primary key `REQUEST_ID`; no task actions defined |
-| Parameters | `EMPLOYEE`, `REASON`, `START_DATE`, `END_DATE` (String, required, visible, not updatable) |
-| Potential Owner | f101: `HR_DEV`, `HR_ADMIN`, `ALICE`. f102: `HR_ADMIN`, `ALICE` |
-| Business Administrator | f101: `HR_DEV`, `HR_ADMIN`, `ALICE`. f102: `HR_ADMIN`, `ALICE` |
+| settings.subject | Request Approval |
+| settings.task-type | Approval Task |
+| settings.initiator-can-complete | N |
+| settings.priority | 3-Medium |
+| settings.details-page.url | f?p=&APP_ID.:7:&SESSION.::&DEBUG.:RP,7:P7_TASK_ID:&TASK_ID. |
+| settings.details-page.page | 7 |
+| settings.details-page.clear-cache | RP,7 |
+| settings.details-page.values.p7_task_id | &TASK_ID. |
+| deadline.due-on-type | None |
+| source.table-owner | HR |
+| source.table-name | REQUESTS |
+| column-mapping.primary-key-column | REQUEST_ID |
+| advanced.static-id | REQUEST_APPROVAL |
 
-Task life cycle provided by the APEX engine and used by pages 21 and 7 [I]: Unassigned → (claim) Assigned → (approve / reject) Completed; release returns it to Unassigned; cancel ends it as Cancelled. Approve and Reject on page 21 claim automatically (`p_autoclaim => true`).
-
-## 5. Roles and permissions
-
-### 5.1 What the export defines
-
-| Element | Definition | Where it is used |
+| participant type | value | source |
 |---|---|---|
-| ACL role "Admin Role" (`ADMIN_ROLE`) | `acl_roles.yaml` | only through "Admin Auth Scheme" |
-| ACL role "User Role" (`USER_ROLE`) | `acl_roles.yaml` | only through "User Auth Scheme" |
-| "Admin Auth Scheme" | Is In Role or Group: `Admin Role` | navigation menu entries "Tasks" (page 21) and "Workflows" (page 18) only |
-| "User Auth Scheme" | Is In Role or Group: `Admin Role,User Role` | **not used anywhere** |
-| "Must Not Be Public User" (APEX built-in) | passes for any logged-in user | f101 only, 19 references on write components: p02 1, p03 3, p13 3, p14 3, p15 1, p16 5, p22 3 (grid add, update, delete) |
-| Workflow participants | `HR_ADMIN` Workflow Administrator, `ALICE` Workflow Owner | workflow console, pages 18 and 19 |
-| Task participants | Potential Owner and Business Administrator: `HR_DEV` (f101 only), `HR_ADMIN`, `ALICE` | task list and task details, pages 21 and 7 |
-| Users and role assignments | APEX workspace accounts and ACL assignments | **not in the export** |
+| Potential Owner | HR_DEV | f101/readable/application/shared_components/task_definitions.yaml:98 |
+| Business Administrator | HR_DEV | f101/readable/application/shared_components/task_definitions.yaml:107 |
+| Business Administrator | HR_ADMIN | f101/readable/application/shared_components/task_definitions.yaml:116 |
+| Potential Owner | HR_ADMIN | f101/readable/application/shared_components/task_definitions.yaml:125 |
+| Potential Owner | ALICE | f101/readable/application/shared_components/task_definitions.yaml:134 |
+| Business Administrator | ALICE | f101/readable/application/shared_components/task_definitions.yaml:143 |
 
-The export has no manager concept (the approver is not derived from `EMPLOYEES.MANAGER_ID`) and no link between a login user and an `EMPLOYEES` row.
+| parameter | static id | required | updatable | source |
+|---|---|---|---|---|
+| 1. Employee | EMPLOYEE | true | false | f101/readable/application/shared_components/task_definitions.yaml:33 |
+| 2. Reason | REASON | true | false | f101/readable/application/shared_components/task_definitions.yaml:49 |
+| 3. Start Date | START_DATE | true | false | f101/readable/application/shared_components/task_definitions.yaml:65 |
+| 4. End Date | END_DATE | true | false | f101/readable/application/shared_components/task_definitions.yaml:81 |
 
-### 5.2 Mapping to the target roles
+#### f102 task definition Request Approval (f102/readable/application/shared_components/task_definitions.yaml:2)
 
-| Target role | Export elements mapped to it | Meaning in the target |
+| attribute | value |
+|---|---|
+| settings.subject | Request Approval |
+| settings.task-type | Approval Task |
+| settings.initiator-can-complete | N |
+| settings.priority | 3-Medium |
+| settings.details-page.url | f?p=&APP_ID.:7:&SESSION.::&DEBUG.:RP,7:P7_TASK_ID:&TASK_ID. |
+| settings.details-page.page | 7 |
+| settings.details-page.clear-cache | RP,7 |
+| settings.details-page.values.p7_task_id | &TASK_ID. |
+| deadline.due-on-type | None |
+| source.table-owner | HR |
+| source.table-name | REQUESTS |
+| column-mapping.primary-key-column | REQUEST_ID |
+| advanced.static-id | REQUEST_APPROVAL |
+
+| participant type | value | source |
 |---|---|---|
-| **ADMIN** | ACL "Admin Role"; Workflow Administrator and Workflow Owner; task Business Administrator; also a task Potential Owner | everything a MANAGER can do, plus the workflow console (pages 18, 19) and the administrative task operations (change priority, change due date, cancel task, delegate any task) |
-| **MANAGER** | task Potential Owner (the approvers) | everything an EMPLOYEE can do, plus the task list and task details: claim, release, approve, reject, delegate own task, comment |
-| **EMPLOYEE** | ACL "User Role"; any authenticated user ("Must Not Be Public User") | all HR data pages and request pages, read and write, exactly as any logged-in user in the legacy app |
-| (anonymous) | f101 public pages | not kept: the target requires login for every route except the login page (assumption S1) |
+| Business Administrator | HR_ADMIN | f102/readable/application/shared_components/task_definitions.yaml:98 |
+| Potential Owner | HR_ADMIN | f102/readable/application/shared_components/task_definitions.yaml:107 |
+| Potential Owner | ALICE | f102/readable/application/shared_components/task_definitions.yaml:116 |
+| Business Administrator | ALICE | f102/readable/application/shared_components/task_definitions.yaml:125 |
 
-Seed users for development (passwords come from environment variables with documented dev defaults, never committed secrets):
-
-| Username | Role | Origin |
-|---|---|---|
-| `hr_admin` | ADMIN | `HR_ADMIN`: workflow administrator, potential owner, business administrator |
-| `alice` | MANAGER | `ALICE`: potential owner (her workflow-owner and business-administrator rights are not kept, assumption S5) |
-| `hr_dev` | MANAGER | `HR_DEV`: potential owner in f101 |
-| `employee` | EMPLOYEE | new: stands for any other APEX account |
-
-Participants become role-based in the target: every MANAGER and ADMIN is a potential owner of every "Request Approval" task; it is still one task, and the first user who acts decides.
-
-### 5.3 Page / action permission matrix
-
-Legacy columns describe f101 as exported. Target columns are binding for phases 2 and 3. "yes*" marks a deliberate difference from the legacy behaviour that is recorded in section 11.
-
-| Page / action | Legacy f101 anonymous | Legacy f101 any logged-in user | Target EMPLOYEE | Target MANAGER | Target ADMIN |
-|---|---|---|---|---|---|
-| 9999 Login | yes | yes | yes | yes | yes |
-| 1 Home dashboard; 10 drill-down | yes | yes | yes | yes | yes |
-| 2 Employees list; 5 details; 4 hierarchy | yes | yes | yes | yes | yes |
-| 3 Employee form: create, update, delete | no (page needs login) | yes | yes | yes | yes |
-| 22 Quick Edit: view grid | yes | yes | yes | yes | yes |
-| 22 Quick Edit: add, update, delete rows | no | yes | yes | yes | yes |
-| 6 Departments; 11 Locations; 8 Job Titles; 9 Charts (read) | yes | yes | yes | yes | yes |
-| 13 Department form: open | yes (Cancel only) | yes | yes | yes | yes |
-| 13 Department form: create, update, delete | no | yes | yes | yes | yes |
-| 14 Location form: open | yes (Cancel only) | yes | yes | yes | yes |
-| 14 Location form: create, update, delete | no | yes | yes | yes | yes |
-| 15 Requests list (all requests, no owner filter); 17 Calendar | yes | yes | yes | yes | yes |
-| 16 Request form: open | yes (Cancel only) | yes | yes | yes | yes |
-| 16 Save Only, Submit Request (new or `Draft`), for any employee | no | yes | yes | yes | yes |
-| 16 Delete (any status) | no | yes | yes | yes | yes |
-| Menu entry "Tasks" | no | only with Admin Role | no | yes* (S4) | yes |
-| 21 Tasks page by URL | no | yes; list holds only tasks the engine returns for the user | yes, empty list | yes | yes |
-| 21 / 7 see a task | no | potential or actual owner, business administrator | no | yes | yes |
-| 21 / 7 claim, approve, reject, release, comment | no | potential or actual owner | no | yes | yes |
-| 7 delegate | no | actual owner or business administrator | no | own task | any task |
-| 7 change priority, change due date, cancel task | no | business administrator | no | no* (S5) | yes |
-| 7 request / submit information, invite / remove participant, renew, edit parameter | no | per engine rules | not ported (T8) | not ported | not ported |
-| Menu entry "Workflows" | no | only with Admin Role | no | no | yes |
-| 18 Workflows list; 19 Workflow details | no | page opens; rows only for workflow administrator or owner | no (403 from the API) | no* (S5) | yes |
-| 19 suspend, resume, terminate, retry, update variable | no | workflow administrator (owner per engine rules) | no | no | yes |
-| `sql/purge_tasks.sql` equivalent | database script only | database script only | no | no | database script only |
+| parameter | static id | required | updatable | source |
+|---|---|---|---|---|
+| 1. Employee | EMPLOYEE | true | false | f102/readable/application/shared_components/task_definitions.yaml:33 |
+| 2. Reason | REASON | true | false | f102/readable/application/shared_components/task_definitions.yaml:49 |
+| 3. Start Date | START_DATE | true | false | f102/readable/application/shared_components/task_definitions.yaml:65 |
+| 4. End Date | END_DATE | true | false | f102/readable/application/shared_components/task_definitions.yaml:81 |
+<!-- /GEN:tasks -->
 
 ## 6. Database objects
 
-No DDL exists in the export (checked: neither `.sql` file contains `create table`, `create view`, `create sequence`, `create trigger`, `create or replace` or `.nextval`). The tables below are therefore the standard Oracle HR sample schema (**HR**), confirmed where possible by item data types, maximum lengths and required flags in the export (**EXP**), plus objects inferred from usage (**INF**). The sub-section "What exists in the export vs. what must be inferred" states for each object which of the three applies. The PostgreSQL mapping is fixed in section 12.1.
-### What exists in the export vs. what must be inferred
+The Oracle export contains no application DDL, sequences, triggers, packages or seed data.
+The `supporting_objects` contain only the `APP_NAME` substitution and `sql/` contains
+`purge_tasks.sql`. Phase 1 reconstructs the application tables and views as
+proposed PostgreSQL DDL. See [schema decisions](docs/schema-decisions.md).
 
-| Object | Kind | DDL in export? | Basis for the target DDL |
+### 6.1 Objects referenced (generated)
+
+<!-- GEN:dbrefs -->
+| object | kind | referenced by (f101 page: component) | Oracle DDL in repository |
 |---|---|---|---|
-| EMPLOYEES, DEPARTMENTS, JOBS, JOB_HISTORY, LOCATIONS, COUNTRIES, REGIONS | tables | No | Standard Oracle HR sample schema (`hr_cre.sql`), cross-checked with item data types / max lengths in the export |
-| LOCATIONS.LATITUDE, LOCATIONS.LONGITUDE | extra columns (not in standard HR) | No | p11 map query + p14 form items (NUMBER) |
-| REQUESTS | table (custom) | No | p15/p16/p17 columns and items, workflow SQL, task definition (`table-owner: HR, table-name: REQUESTS, primary-key-column: REQUEST_ID`) |
-| EMP_HIERARCHY_VIEW | view (custom) | No | p04 tree query column list |
-| JOB_DETAILS_VIEW | view (custom) | No | p08 interactive grid column list |
-| `validate_token` | custom function (sentry of the non-current `JWT` authentication scheme) | No - source missing | `authentications.yaml`, `f101.sql` l.15961-15975 |
-| Sequences / identity / triggers for EMPLOYEE_ID, DEPARTMENT_ID, LOCATION_ID, REQUEST_ID; audit trigger for REQUESTS.CREATED/UPDATED | unknown | No - not referenced | inferred necessity (see "Sequences and triggers" below) |
-| APEX runtime tables behind workflows/tasks (`APEX_TASKS`, `APEX_WORKFLOW_*` ...) | APEX dictionary views / APIs | n/a (APEX engine) | must be replaced by own tables in the target (section 12.1) |
+| EMPLOYEES | table | p1: Employee Distribution; p1: Shipping; p1: Sales; p1: IT; p1: Purchasing; p1: Finance; p1: KPI Cards; p1: Salary Distribution; p1: Employee; p2: Employees; p3: Employee Form; p5: Details; p5: Department; p5: Hierarchy; p5: Select First and Last Name; p8: Current Employees; p8: Past Employees; p9: Employees by Job Title; p9: Average Salary by Job Title; p10: Employee Drill Down; p16: Request Subject; p17: Calendar; p22: Quick Edit; lov: MANAGERS; lov: EMPLOYEES; workflow.version.activity: Manual Approval | **missing** |
+| DEPARTMENTS | table | p1: Employee Distribution; p1: Shipping; p1: Sales; p1: IT; p1: Purchasing; p1: Finance; p1: Salary Distribution; p5: Job History; p5: Department; p6: Search Results; p11: Locations; p13: Department Form; lov: DEPARTMENTS | **missing** |
+| JOBS | table | p1: Employee Distribution; p5: Job History; p5: Hierarchy; p9: Employees by Job Title; p9: Average Salary by Job Title; p9: Min; p9: Max; p9: Minimum and Maximum Salary for Each Job Title; lov: JOBS | **missing** |
+| JOB_HISTORY | table | p5: Job History; p8: Past Employees | **missing** |
+| LOCATIONS | table | p5: Department; p6: Search Results; p11: Locations; p14: Location Form; lov: LOCATIONS | **missing** |
+| COUNTRIES | table | p5: Department; p6: Search Results; lov: COUNTRIES | **missing** |
+| REGIONS | table | p5: Department; p6: Search Results | **missing** |
+| REQUESTS | table | p15: Requests; p16: Request Form; p16: Request Subject; p17: Calendar; task-definition: Request Approval; workflow.version.activity: Request Submitted; workflow.version.activity: More than 1 day ?; workflow.version.activity: Request Under Review; workflow.version.activity: Manual Approval; workflow.version.activity: Request Approved; workflow.version.activity: Request Rejected | **missing** |
+| JOB_DETAILS_VIEW | view | p8: Job Titles | **missing in export**; PostgreSQL reconstruction in `ddl/schema.sql` has proposed rules (A5) |
+| EMP_HIERARCHY_VIEW | view | p4: Hierarchy | **missing in export**; PostgreSQL reconstruction in `ddl/schema.sql` has proposed rules (A18) |
+| APEX_TASKS | APEX dictionary view (runtime) | p7: Comments; p7: P7_NEW_PRIORITY; p7: P7_NEW_DUE_DATE; p7: P7_ALL_COMMENTS; p7: P7_ALL_HISTORY | n/a (APEX engine) |
+| APEX_TASK_COMMENTS | APEX dictionary view (runtime) | p7: Comments | n/a (APEX engine) |
+| APEX_TASK_PARAMETERS | APEX dictionary view (runtime) | p7: Details; p7: P7_PARAMETER; p7: (inline) P7_PARAMETER | n/a (APEX engine) |
+| APEX_WORKFLOW_ACTIVITIES | APEX dictionary view (runtime) | p19: Activities | n/a (APEX engine) |
+| APEX_WORKFLOW_AUDIT | APEX dictionary view (runtime) | p19: Activity Audit; p19: History | n/a (APEX engine) |
+| APEX_WORKFLOW_VARIABLES | APEX dictionary view (runtime) | p19: Variables; p19: Parameters | n/a (APEX engine) |
+| APEX_WORKFLOWS | APEX dictionary view (runtime) |  | n/a (APEX engine) |
+<!-- /GEN:dbrefs -->
 
-### Tables
+Packages/procedures referenced: `APEX_AUTHENTICATION.LOGIN` and `APEX_AUTHENTICATION.SEND_LOGIN_USERNAME_COOKIE`
+(p9999), `apex_approval.*`, `apex_workflow.*` (p7, p18, p19, p21, `sql/purge_tasks.sql`),
+`validate_token` (JWT sentry function, `shared_components/authentications.yaml:50`) — the last
+has no source (A6).
 
-Legend for "Source": **HR** = type/constraint taken from the standard Oracle HR sample schema (not present in the export); **EXP** = confirmed by the export (item `data-type`, `maximum-length`, `value-required`, primary-key flag); **INF** = inferred from usage only.
+### 6.2 Columns evidenced by metadata and SQL (both applications, generated)
 
-#### EMPLOYEES (standard HR; DML target of p03 form and p22 interactive grid)
+Types and flags come from form/grid metadata, not from DDL. SQL evidence points to the query
+definition (including LOVs and report sources). It records explicitly attributable named
+columns, not wildcard expansions, projected aliases or ambiguous unqualified references.
 
-| Column | Oracle type | Null? | Key | Source | Seen in |
+<!-- GEN:columns -->
+| app | table or view | column | type / flags from export metadata | metadata evidence | SQL evidence |
 |---|---|---|---|---|---|
-| EMPLOYEE_ID | NUMBER(6) | NN | PK | HR + EXP (NUMBER, primary-key: true) | p01-p05, p08, p10, p16, p17, p22; LOVs MANAGERS, EMPLOYEES; workflow SQL |
-| FIRST_NAME | VARCHAR2(20) | null (HR) | | HR + EXP (max 20). p03 marks it *required* (UI only); p22/p08 not required | p02, p03, p05, p08, p10, p16, p17, p22, LOVs, workflow |
-| LAST_NAME | VARCHAR2(25) | NN | | HR + EXP (max 25, required) | same |
-| EMAIL | VARCHAR2(25) | NN | UK `EMP_EMAIL_UK` (HR) | HR + EXP (max 25, required) | p02, p03, p05, p08, p10, p22 |
-| PHONE_NUMBER | VARCHAR2(20) | null | | HR + EXP (max 20) | p02, p03, p05, p10, p22 |
-| HIRE_DATE | DATE | NN | | HR + EXP (DATE, required) | p01, p02, p03, p05, p08, p10, p22 |
-| JOB_ID | VARCHAR2(10) | NN | FK -> JOBS.JOB_ID | HR + EXP (VARCHAR2, required, LOV JOBS) | p01-p03, p05, p08-p10, p22 |
-| SALARY | NUMBER(8,2) | null (HR; CHECK `salary > 0` `EMP_SALARY_MIN`) | | HR + EXP (NUMBER; p03 required) | p01-p03, p05, p08-p10, p22 |
-| COMMISSION_PCT | NUMBER(2,2) | null | | HR + EXP (NUMBER) | p02, p03, p05, p10, p22 |
-| MANAGER_ID | NUMBER(6) | null | FK -> EMPLOYEES.EMPLOYEE_ID (self) | HR + EXP (NUMBER, LOV MANAGERS) | p02-p05, p10, p22 |
-| DEPARTMENT_ID | NUMBER(4) | null (HR) | FK -> DEPARTMENTS.DEPARTMENT_ID | HR + EXP (NUMBER; p03 required, p22 not required) | p01-p03, p05, p10, p22 |
+| f101 | APEX_TASK_PARAMETERS | IS_UPDATABLE | not evidenced |  | f101/readable/application/pages/p00007.yaml:2449 |
+| f101 | APEX_TASK_PARAMETERS | IS_VISIBLE | not evidenced |  | f101/readable/application/pages/p00007.yaml:450 |
+| f101 | APEX_TASK_PARAMETERS | PARAM_LABEL | not evidenced |  | f101/readable/application/pages/p00007.yaml:450, f101/readable/application/pages/p00007.yaml:2449 |
+| f101 | APEX_TASK_PARAMETERS | PARAM_STATIC_ID | not evidenced |  | f101/readable/application/pages/p00007.yaml:2449 |
+| f101 | APEX_TASK_PARAMETERS | PARAM_VALUE | not evidenced |  | f101/readable/application/pages/p00007.yaml:450 |
+| f101 | APEX_TASK_PARAMETERS | TASK_ID | not evidenced |  | f101/readable/application/pages/p00007.yaml:450, f101/readable/application/pages/p00007.yaml:2449 |
+| f101 | APEX_TASKS | DUE_ON | not evidenced |  | f101/readable/application/pages/p00007.yaml:2156 |
+| f101 | APEX_TASKS | PREVIOUS_TASK_ID | not evidenced |  | f101/readable/application/pages/p00007.yaml:2581, f101/readable/application/pages/p00007.yaml:2702 |
+| f101 | APEX_TASKS | PRIORITY | not evidenced |  | f101/readable/application/pages/p00007.yaml:2092 |
+| f101 | APEX_TASKS | TASK_ID | not evidenced |  | f101/readable/application/pages/p00007.yaml:2092, f101/readable/application/pages/p00007.yaml:2156, f101/readable/application/pages/p00007.yaml:2581, f101/readable/application/pages/p00007.yaml:2702 |
+| f101 | APEX_WORKFLOW_ACTIVITIES | ACTIVITY_ID | not evidenced |  | f101/readable/application/pages/p00019.yaml:218 |
+| f101 | APEX_WORKFLOW_ACTIVITIES | DUE_ON | not evidenced |  | f101/readable/application/pages/p00019.yaml:218 |
+| f101 | APEX_WORKFLOW_ACTIVITIES | END_TIME | not evidenced |  | f101/readable/application/pages/p00019.yaml:218 |
+| f101 | APEX_WORKFLOW_ACTIVITIES | ERROR_MESSAGE | not evidenced |  | f101/readable/application/pages/p00019.yaml:218 |
+| f101 | APEX_WORKFLOW_ACTIVITIES | NAME | not evidenced |  | f101/readable/application/pages/p00019.yaml:218 |
+| f101 | APEX_WORKFLOW_ACTIVITIES | RETRY_COUNT | not evidenced |  | f101/readable/application/pages/p00019.yaml:218 |
+| f101 | APEX_WORKFLOW_ACTIVITIES | START_TIME | not evidenced |  | f101/readable/application/pages/p00019.yaml:218 |
+| f101 | APEX_WORKFLOW_ACTIVITIES | STATE | not evidenced |  | f101/readable/application/pages/p00019.yaml:218 |
+| f101 | APEX_WORKFLOW_ACTIVITIES | TYPE | not evidenced |  | f101/readable/application/pages/p00019.yaml:218 |
+| f101 | APEX_WORKFLOW_ACTIVITIES | WORKFLOW_ID | not evidenced |  | f101/readable/application/pages/p00019.yaml:218 |
+| f101 | APEX_WORKFLOW_AUDIT | ACTION | not evidenced |  | f101/readable/application/pages/p00019.yaml:549, f101/readable/application/pages/p00019.yaml:1008 |
+| f101 | APEX_WORKFLOW_AUDIT | AUDIT_ID | not evidenced |  | f101/readable/application/pages/p00019.yaml:549, f101/readable/application/pages/p00019.yaml:1008 |
+| f101 | APEX_WORKFLOW_AUDIT | CREATED_BY | not evidenced |  | f101/readable/application/pages/p00019.yaml:549, f101/readable/application/pages/p00019.yaml:1008 |
+| f101 | APEX_WORKFLOW_AUDIT | CREATED_ON | not evidenced |  | f101/readable/application/pages/p00019.yaml:549, f101/readable/application/pages/p00019.yaml:1008 |
+| f101 | APEX_WORKFLOW_AUDIT | CURRENT_ACTIVITY_ID | not evidenced |  | f101/readable/application/pages/p00019.yaml:549, f101/readable/application/pages/p00019.yaml:1008 |
+| f101 | APEX_WORKFLOW_AUDIT | DISPLAY_MSG | not evidenced |  | f101/readable/application/pages/p00019.yaml:549, f101/readable/application/pages/p00019.yaml:1008 |
+| f101 | APEX_WORKFLOW_AUDIT | WORKFLOW_ID | not evidenced |  | f101/readable/application/pages/p00019.yaml:549, f101/readable/application/pages/p00019.yaml:1008 |
+| f101 | APEX_WORKFLOW_VARIABLES | DISPLAY_VALUE | not evidenced |  | f101/readable/application/pages/p00019.yaml:695, f101/readable/application/pages/p00019.yaml:896 |
+| f101 | APEX_WORKFLOW_VARIABLES | LABEL | not evidenced |  | f101/readable/application/pages/p00019.yaml:695, f101/readable/application/pages/p00019.yaml:896 |
+| f101 | APEX_WORKFLOW_VARIABLES | STATIC_ID | not evidenced |  | f101/readable/application/pages/p00019.yaml:695 |
+| f101 | APEX_WORKFLOW_VARIABLES | VARIABLE_TYPE | not evidenced |  | f101/readable/application/pages/p00019.yaml:695, f101/readable/application/pages/p00019.yaml:896 |
+| f101 | APEX_WORKFLOW_VARIABLES | WORKFLOW_ID | not evidenced |  | f101/readable/application/pages/p00019.yaml:695, f101/readable/application/pages/p00019.yaml:896 |
+| f101 | COUNTRIES | COUNTRY_ID | not evidenced |  | f101/readable/application/pages/p00005.yaml:885, f101/readable/application/pages/p00006.yaml:93 |
+| f101 | COUNTRIES | COUNTRY_NAME | not evidenced |  | f101/readable/application/pages/p00005.yaml:885 |
+| f101 | COUNTRIES | REGION_ID | not evidenced |  | f101/readable/application/pages/p00005.yaml:885, f101/readable/application/pages/p00006.yaml:93 |
+| f101 | DEPARTMENTS | DEPARTMENT_ID | NUMBER PK | f101/readable/application/pages/p00013.yaml:132 | f101/readable/application/pages/p00001.yaml:129, f101/readable/application/pages/p00001.yaml:250, f101/readable/application/pages/p00001.yaml:328, f101/readable/application/pages/p00001.yaml:406, f101/readable/application/pages/p00001.yaml:484, f101/readable/application/pages/p00001.yaml:562, f101/readable/application/pages/p00001.yaml:999, f101/readable/application/pages/p00005.yaml:616, f101/readable/application/pages/p00005.yaml:885, f101/readable/application/pages/p00006.yaml:93 |
+| f101 | DEPARTMENTS | DEPARTMENT_NAME | VARCHAR2 required max 30 | f101/readable/application/pages/p00013.yaml:184 | f101/readable/application/pages/p00001.yaml:129, f101/readable/application/pages/p00001.yaml:250, f101/readable/application/pages/p00001.yaml:328, f101/readable/application/pages/p00001.yaml:406, f101/readable/application/pages/p00001.yaml:484, f101/readable/application/pages/p00001.yaml:562, f101/readable/application/pages/p00001.yaml:999, f101/readable/application/pages/p00005.yaml:616, f101/readable/application/pages/p00005.yaml:885, f101/readable/application/pages/p00006.yaml:93, f101/readable/application/pages/p00011.yaml:93 |
+| f101 | DEPARTMENTS | LOCATION_ID | NUMBER | f101/readable/application/pages/p00013.yaml:308 | f101/readable/application/pages/p00005.yaml:885, f101/readable/application/pages/p00006.yaml:93, f101/readable/application/pages/p00011.yaml:93 |
+| f101 | DEPARTMENTS | MANAGER_ID | NUMBER | f101/readable/application/pages/p00013.yaml:244 | f101/readable/application/pages/p00005.yaml:885, f101/readable/application/pages/p00006.yaml:93 |
+| f101 | EMP_HIERARCHY_VIEW | EMPLOYEE_ID | not evidenced |  | f101/readable/application/pages/p00004.yaml:93 |
+| f101 | EMP_HIERARCHY_VIEW | EMPLOYEE_NAME | not evidenced |  | f101/readable/application/pages/p00004.yaml:93 |
+| f101 | EMP_HIERARCHY_VIEW | JOB_TITLE | not evidenced |  | f101/readable/application/pages/p00004.yaml:93 |
+| f101 | EMP_HIERARCHY_VIEW | MANAGER_ID | not evidenced |  | f101/readable/application/pages/p00004.yaml:93 |
+| f101 | EMPLOYEES | COMMISSION_PCT | NUMBER max 255; NUMBER | f101/readable/application/pages/p00003.yaml:608, f101/readable/application/pages/p00022.yaml:642 | f101/readable/application/pages/p00002.yaml:50 |
+| f101 | EMPLOYEES | DEPARTMENT_ID | NUMBER required; NUMBER | f101/readable/application/pages/p00003.yaml:729, f101/readable/application/pages/p00022.yaml:744 | f101/readable/application/pages/p00001.yaml:129, f101/readable/application/pages/p00001.yaml:250, f101/readable/application/pages/p00001.yaml:328, f101/readable/application/pages/p00001.yaml:406, f101/readable/application/pages/p00001.yaml:484, f101/readable/application/pages/p00001.yaml:562, f101/readable/application/pages/p00001.yaml:999, f101/readable/application/pages/p00002.yaml:50, f101/readable/application/pages/p00005.yaml:885 |
+| f101 | EMPLOYEES | EMAIL | VARCHAR2 required max 25 | f101/readable/application/pages/p00003.yaml:304, f101/readable/application/pages/p00022.yaml:371 | f101/readable/application/pages/p00002.yaml:50, f101/readable/application/pages/p00008.yaml:90, f101/readable/application/pages/p00008.yaml:1118 |
+| f101 | EMPLOYEES | EMPLOYEE_ID | NUMBER PK | f101/readable/application/pages/p00003.yaml:132, f101/readable/application/pages/p00022.yaml:214 | f101/readable/application/pages/p00001.yaml:129, f101/readable/application/pages/p00001.yaml:766, f101/readable/application/pages/p00001.yaml:1163, f101/readable/application/pages/p00002.yaml:50, f101/readable/application/pages/p00005.yaml:885, f101/readable/application/pages/p00005.yaml:1277, f101/readable/application/pages/p00008.yaml:90, f101/readable/application/pages/p00008.yaml:1118, f101/readable/application/pages/p00009.yaml:172, f101/readable/application/pages/p00016.yaml:932, f101/readable/application/pages/p00017.yaml:93, f101/readable/application/shared_components/lovs.yaml:13, f101/readable/application/shared_components/lovs.yaml:86, f101/readable/application/shared_components/workflows.yaml:211, f101/readable/application/shared_components/workflows.yaml:620 |
+| f101 | EMPLOYEES | FIRST_NAME | VARCHAR2 required max 20; VARCHAR2 max 20 | f101/readable/application/pages/p00003.yaml:184, f101/readable/application/pages/p00022.yaml:261 | f101/readable/application/pages/p00002.yaml:50, f101/readable/application/pages/p00005.yaml:1277, f101/readable/application/pages/p00008.yaml:90, f101/readable/application/pages/p00008.yaml:1118, f101/readable/application/pages/p00016.yaml:932, f101/readable/application/pages/p00017.yaml:93, f101/readable/application/shared_components/lovs.yaml:13, f101/readable/application/shared_components/lovs.yaml:86, f101/readable/application/shared_components/workflows.yaml:211, f101/readable/application/shared_components/workflows.yaml:620 |
+| f101 | EMPLOYEES | HIRE_DATE | DATE required max 255; DATE required | f101/readable/application/pages/p00003.yaml:424, f101/readable/application/pages/p00022.yaml:481 | f101/readable/application/pages/p00001.yaml:250, f101/readable/application/pages/p00001.yaml:328, f101/readable/application/pages/p00001.yaml:406, f101/readable/application/pages/p00001.yaml:484, f101/readable/application/pages/p00001.yaml:562, f101/readable/application/pages/p00001.yaml:1163, f101/readable/application/pages/p00002.yaml:50, f101/readable/application/pages/p00008.yaml:90 |
+| f101 | EMPLOYEES | JOB_ID | VARCHAR2 required | f101/readable/application/pages/p00003.yaml:486, f101/readable/application/pages/p00022.yaml:536 | f101/readable/application/pages/p00001.yaml:766, f101/readable/application/pages/p00002.yaml:50, f101/readable/application/pages/p00005.yaml:1277, f101/readable/application/pages/p00008.yaml:90, f101/readable/application/pages/p00009.yaml:172, f101/readable/application/pages/p00009.yaml:285 |
+| f101 | EMPLOYEES | LAST_NAME | VARCHAR2 required max 25 | f101/readable/application/pages/p00003.yaml:244, f101/readable/application/pages/p00022.yaml:316 | f101/readable/application/pages/p00002.yaml:50, f101/readable/application/pages/p00005.yaml:1277, f101/readable/application/pages/p00008.yaml:90, f101/readable/application/pages/p00008.yaml:1118, f101/readable/application/pages/p00016.yaml:932, f101/readable/application/pages/p00017.yaml:93, f101/readable/application/shared_components/lovs.yaml:13, f101/readable/application/shared_components/lovs.yaml:86, f101/readable/application/shared_components/workflows.yaml:211, f101/readable/application/shared_components/workflows.yaml:620 |
+| f101 | EMPLOYEES | MANAGER_ID | NUMBER | f101/readable/application/pages/p00003.yaml:665, f101/readable/application/pages/p00022.yaml:689 | f101/readable/application/pages/p00002.yaml:50, f101/readable/application/pages/p00005.yaml:1277 |
+| f101 | EMPLOYEES | PHONE_NUMBER | VARCHAR2 max 20 | f101/readable/application/pages/p00003.yaml:364, f101/readable/application/pages/p00022.yaml:426 | f101/readable/application/pages/p00002.yaml:50 |
+| f101 | EMPLOYEES | SALARY | NUMBER required max 255; NUMBER | f101/readable/application/pages/p00003.yaml:550, f101/readable/application/pages/p00022.yaml:592 | f101/readable/application/pages/p00001.yaml:250, f101/readable/application/pages/p00001.yaml:328, f101/readable/application/pages/p00001.yaml:406, f101/readable/application/pages/p00001.yaml:484, f101/readable/application/pages/p00001.yaml:562, f101/readable/application/pages/p00001.yaml:999, f101/readable/application/pages/p00002.yaml:50, f101/readable/application/pages/p00008.yaml:90, f101/readable/application/pages/p00009.yaml:285 |
+| f101 | JOB_DETAILS_VIEW | AVG_SALARY | NUMBER | f101/readable/application/pages/p00008.yaml:971 |  |
+| f101 | JOB_DETAILS_VIEW | CURRENT_EMPLOYEES | NUMBER | f101/readable/application/pages/p00008.yaml:827 |  |
+| f101 | JOB_DETAILS_VIEW | JOB_ID | VARCHAR2 PK required max 10 | f101/readable/application/pages/p00008.yaml:717 |  |
+| f101 | JOB_DETAILS_VIEW | JOB_TITLE | VARCHAR2 required max 35 | f101/readable/application/pages/p00008.yaml:772 |  |
+| f101 | JOB_DETAILS_VIEW | MAX_SALARY | NUMBER | f101/readable/application/pages/p00008.yaml:1021 |  |
+| f101 | JOB_DETAILS_VIEW | MIN_SALARY | NUMBER | f101/readable/application/pages/p00008.yaml:921 |  |
+| f101 | JOB_DETAILS_VIEW | PAST_EMPLOYEES | NUMBER | f101/readable/application/pages/p00008.yaml:874 |  |
+| f101 | JOB_HISTORY | DEPARTMENT_ID | not evidenced |  | f101/readable/application/pages/p00005.yaml:616 |
+| f101 | JOB_HISTORY | EMPLOYEE_ID | not evidenced |  | f101/readable/application/pages/p00005.yaml:616, f101/readable/application/pages/p00008.yaml:1118 |
+| f101 | JOB_HISTORY | END_DATE | not evidenced |  | f101/readable/application/pages/p00005.yaml:616, f101/readable/application/pages/p00008.yaml:1118 |
+| f101 | JOB_HISTORY | JOB_ID | not evidenced |  | f101/readable/application/pages/p00005.yaml:616, f101/readable/application/pages/p00008.yaml:1118 |
+| f101 | JOB_HISTORY | START_DATE | not evidenced |  | f101/readable/application/pages/p00005.yaml:616, f101/readable/application/pages/p00008.yaml:1118 |
+| f101 | JOBS | JOB_ID | not evidenced |  | f101/readable/application/pages/p00001.yaml:766, f101/readable/application/pages/p00005.yaml:616, f101/readable/application/pages/p00005.yaml:1277, f101/readable/application/pages/p00009.yaml:172, f101/readable/application/pages/p00009.yaml:285 |
+| f101 | JOBS | JOB_TITLE | not evidenced |  | f101/readable/application/pages/p00001.yaml:766, f101/readable/application/pages/p00005.yaml:616, f101/readable/application/pages/p00005.yaml:1277, f101/readable/application/pages/p00009.yaml:172, f101/readable/application/pages/p00009.yaml:285, f101/readable/application/pages/p00009.yaml:449, f101/readable/application/pages/p00009.yaml:490, f101/readable/application/pages/p00009.yaml:650 |
+| f101 | JOBS | MAX_SALARY | not evidenced |  | f101/readable/application/pages/p00009.yaml:449, f101/readable/application/pages/p00009.yaml:490, f101/readable/application/pages/p00009.yaml:650 |
+| f101 | JOBS | MIN_SALARY | not evidenced |  | f101/readable/application/pages/p00009.yaml:449, f101/readable/application/pages/p00009.yaml:490, f101/readable/application/pages/p00009.yaml:650 |
+| f101 | LOCATIONS | CITY | VARCHAR2 required max 30 | f101/readable/application/pages/p00014.yaml:304 | f101/readable/application/pages/p00005.yaml:885, f101/readable/application/pages/p00006.yaml:93, f101/readable/application/pages/p00011.yaml:93, f101/readable/application/shared_components/lovs.yaml:38 |
+| f101 | LOCATIONS | COUNTRY_ID | VARCHAR2 | f101/readable/application/pages/p00014.yaml:424 | f101/readable/application/pages/p00005.yaml:885, f101/readable/application/pages/p00006.yaml:93, f101/readable/application/pages/p00011.yaml:93, f101/readable/application/shared_components/lovs.yaml:38 |
+| f101 | LOCATIONS | LATITUDE | NUMBER max 255 | f101/readable/application/pages/p00014.yaml:488 | f101/readable/application/pages/p00011.yaml:93 |
+| f101 | LOCATIONS | LOCATION_ID | NUMBER PK | f101/readable/application/pages/p00014.yaml:132 | f101/readable/application/pages/p00005.yaml:885, f101/readable/application/pages/p00006.yaml:93, f101/readable/application/pages/p00011.yaml:93, f101/readable/application/shared_components/lovs.yaml:38 |
+| f101 | LOCATIONS | LONGITUDE | NUMBER max 255 | f101/readable/application/pages/p00014.yaml:545 | f101/readable/application/pages/p00011.yaml:93 |
+| f101 | LOCATIONS | POSTAL_CODE | VARCHAR2 max 12 | f101/readable/application/pages/p00014.yaml:244 | f101/readable/application/pages/p00005.yaml:885, f101/readable/application/pages/p00006.yaml:93, f101/readable/application/pages/p00011.yaml:93, f101/readable/application/shared_components/lovs.yaml:38 |
+| f101 | LOCATIONS | STATE_PROVINCE | VARCHAR2 max 25 | f101/readable/application/pages/p00014.yaml:364 | f101/readable/application/pages/p00005.yaml:885, f101/readable/application/pages/p00006.yaml:93, f101/readable/application/pages/p00011.yaml:93, f101/readable/application/shared_components/lovs.yaml:38 |
+| f101 | LOCATIONS | STREET_ADDRESS | VARCHAR2 max 40 | f101/readable/application/pages/p00014.yaml:184 | f101/readable/application/pages/p00005.yaml:885, f101/readable/application/pages/p00006.yaml:93, f101/readable/application/pages/p00011.yaml:93, f101/readable/application/shared_components/lovs.yaml:38 |
+| f101 | REGIONS | REGION_ID | not evidenced |  | f101/readable/application/pages/p00005.yaml:885, f101/readable/application/pages/p00006.yaml:93 |
+| f101 | REGIONS | REGION_NAME | not evidenced |  | f101/readable/application/pages/p00005.yaml:885, f101/readable/application/pages/p00006.yaml:93 |
+| f101 | REQUESTS | CREATED | DATE | f101/readable/application/pages/p00016.yaml:492 |  |
+| f101 | REQUESTS | EMPLOYEE_ID | NUMBER required | f101/readable/application/pages/p00016.yaml:184 | f101/readable/application/pages/p00016.yaml:932, f101/readable/application/pages/p00017.yaml:93, f101/readable/application/shared_components/workflows.yaml:211, f101/readable/application/shared_components/workflows.yaml:620 |
+| f101 | REQUESTS | END_DATE | DATE required max 255 | f101/readable/application/pages/p00016.yaml:310 | f101/readable/application/pages/p00017.yaml:93, f101/readable/application/shared_components/workflows.yaml:121, f101/readable/application/shared_components/workflows.yaml:211, f101/readable/application/shared_components/workflows.yaml:530, f101/readable/application/shared_components/workflows.yaml:620 |
+| f101 | REQUESTS | REASON | VARCHAR2 required | f101/readable/application/pages/p00016.yaml:372 | f101/readable/application/pages/p00016.yaml:932, f101/readable/application/pages/p00017.yaml:93, f101/readable/application/shared_components/workflows.yaml:211, f101/readable/application/shared_components/workflows.yaml:620 |
+| f101 | REQUESTS | REQUEST_ID | NUMBER PK | f101/readable/application/pages/p00016.yaml:132 | f101/readable/application/pages/p00016.yaml:932, f101/readable/application/pages/p00017.yaml:93, f101/readable/application/shared_components/workflows.yaml:121, f101/readable/application/shared_components/workflows.yaml:530 |
+| f101 | REQUESTS | START_DATE | DATE required max 255 | f101/readable/application/pages/p00016.yaml:248 | f101/readable/application/pages/p00017.yaml:93, f101/readable/application/shared_components/workflows.yaml:121, f101/readable/application/shared_components/workflows.yaml:211, f101/readable/application/shared_components/workflows.yaml:530, f101/readable/application/shared_components/workflows.yaml:620 |
+| f101 | REQUESTS | STATUS | VARCHAR2 | f101/readable/application/pages/p00016.yaml:436 | f101/readable/application/pages/p00017.yaml:93 |
+| f101 | REQUESTS | UPDATED | DATE | f101/readable/application/pages/p00016.yaml:545 |  |
+| f102 | APEX_TASK_PARAMETERS | IS_UPDATABLE | not evidenced |  | f102/readable/application/pages/p00007.yaml:2449 |
+| f102 | APEX_TASK_PARAMETERS | IS_VISIBLE | not evidenced |  | f102/readable/application/pages/p00007.yaml:450 |
+| f102 | APEX_TASK_PARAMETERS | PARAM_LABEL | not evidenced |  | f102/readable/application/pages/p00007.yaml:450, f102/readable/application/pages/p00007.yaml:2449 |
+| f102 | APEX_TASK_PARAMETERS | PARAM_STATIC_ID | not evidenced |  | f102/readable/application/pages/p00007.yaml:2449 |
+| f102 | APEX_TASK_PARAMETERS | PARAM_VALUE | not evidenced |  | f102/readable/application/pages/p00007.yaml:450 |
+| f102 | APEX_TASK_PARAMETERS | TASK_ID | not evidenced |  | f102/readable/application/pages/p00007.yaml:450, f102/readable/application/pages/p00007.yaml:2449 |
+| f102 | APEX_TASKS | DUE_ON | not evidenced |  | f102/readable/application/pages/p00007.yaml:2156 |
+| f102 | APEX_TASKS | PREVIOUS_TASK_ID | not evidenced |  | f102/readable/application/pages/p00007.yaml:2581, f102/readable/application/pages/p00007.yaml:2702 |
+| f102 | APEX_TASKS | PRIORITY | not evidenced |  | f102/readable/application/pages/p00007.yaml:2092 |
+| f102 | APEX_TASKS | TASK_ID | not evidenced |  | f102/readable/application/pages/p00007.yaml:2092, f102/readable/application/pages/p00007.yaml:2156, f102/readable/application/pages/p00007.yaml:2581, f102/readable/application/pages/p00007.yaml:2702 |
+| f102 | APEX_WORKFLOW_ACTIVITIES | ACTIVITY_ID | not evidenced |  | f102/readable/application/pages/p00019.yaml:218 |
+| f102 | APEX_WORKFLOW_ACTIVITIES | DUE_ON | not evidenced |  | f102/readable/application/pages/p00019.yaml:218 |
+| f102 | APEX_WORKFLOW_ACTIVITIES | END_TIME | not evidenced |  | f102/readable/application/pages/p00019.yaml:218 |
+| f102 | APEX_WORKFLOW_ACTIVITIES | ERROR_MESSAGE | not evidenced |  | f102/readable/application/pages/p00019.yaml:218 |
+| f102 | APEX_WORKFLOW_ACTIVITIES | NAME | not evidenced |  | f102/readable/application/pages/p00019.yaml:218 |
+| f102 | APEX_WORKFLOW_ACTIVITIES | RETRY_COUNT | not evidenced |  | f102/readable/application/pages/p00019.yaml:218 |
+| f102 | APEX_WORKFLOW_ACTIVITIES | START_TIME | not evidenced |  | f102/readable/application/pages/p00019.yaml:218 |
+| f102 | APEX_WORKFLOW_ACTIVITIES | STATE | not evidenced |  | f102/readable/application/pages/p00019.yaml:218 |
+| f102 | APEX_WORKFLOW_ACTIVITIES | TYPE | not evidenced |  | f102/readable/application/pages/p00019.yaml:218 |
+| f102 | APEX_WORKFLOW_ACTIVITIES | WORKFLOW_ID | not evidenced |  | f102/readable/application/pages/p00019.yaml:218 |
+| f102 | APEX_WORKFLOW_AUDIT | ACTION | not evidenced |  | f102/readable/application/pages/p00019.yaml:549, f102/readable/application/pages/p00019.yaml:1008 |
+| f102 | APEX_WORKFLOW_AUDIT | AUDIT_ID | not evidenced |  | f102/readable/application/pages/p00019.yaml:549, f102/readable/application/pages/p00019.yaml:1008 |
+| f102 | APEX_WORKFLOW_AUDIT | CREATED_BY | not evidenced |  | f102/readable/application/pages/p00019.yaml:549, f102/readable/application/pages/p00019.yaml:1008 |
+| f102 | APEX_WORKFLOW_AUDIT | CREATED_ON | not evidenced |  | f102/readable/application/pages/p00019.yaml:549, f102/readable/application/pages/p00019.yaml:1008 |
+| f102 | APEX_WORKFLOW_AUDIT | CURRENT_ACTIVITY_ID | not evidenced |  | f102/readable/application/pages/p00019.yaml:549, f102/readable/application/pages/p00019.yaml:1008 |
+| f102 | APEX_WORKFLOW_AUDIT | DISPLAY_MSG | not evidenced |  | f102/readable/application/pages/p00019.yaml:549, f102/readable/application/pages/p00019.yaml:1008 |
+| f102 | APEX_WORKFLOW_AUDIT | WORKFLOW_ID | not evidenced |  | f102/readable/application/pages/p00019.yaml:549, f102/readable/application/pages/p00019.yaml:1008 |
+| f102 | APEX_WORKFLOW_VARIABLES | DISPLAY_VALUE | not evidenced |  | f102/readable/application/pages/p00019.yaml:695, f102/readable/application/pages/p00019.yaml:896 |
+| f102 | APEX_WORKFLOW_VARIABLES | LABEL | not evidenced |  | f102/readable/application/pages/p00019.yaml:695, f102/readable/application/pages/p00019.yaml:896 |
+| f102 | APEX_WORKFLOW_VARIABLES | STATIC_ID | not evidenced |  | f102/readable/application/pages/p00019.yaml:695 |
+| f102 | APEX_WORKFLOW_VARIABLES | VARIABLE_TYPE | not evidenced |  | f102/readable/application/pages/p00019.yaml:695, f102/readable/application/pages/p00019.yaml:896 |
+| f102 | APEX_WORKFLOW_VARIABLES | WORKFLOW_ID | not evidenced |  | f102/readable/application/pages/p00019.yaml:695, f102/readable/application/pages/p00019.yaml:896 |
+| f102 | COUNTRIES | COUNTRY_ID | not evidenced |  | f102/readable/application/pages/p00005.yaml:884, f102/readable/application/pages/p00006.yaml:92 |
+| f102 | COUNTRIES | COUNTRY_NAME | not evidenced |  | f102/readable/application/pages/p00005.yaml:884 |
+| f102 | COUNTRIES | REGION_ID | not evidenced |  | f102/readable/application/pages/p00005.yaml:884, f102/readable/application/pages/p00006.yaml:92 |
+| f102 | DEPARTMENTS | DEPARTMENT_ID | NUMBER PK | f102/readable/application/pages/p00013.yaml:131 | f102/readable/application/pages/p00001.yaml:128, f102/readable/application/pages/p00001.yaml:239, f102/readable/application/pages/p00001.yaml:317, f102/readable/application/pages/p00001.yaml:395, f102/readable/application/pages/p00001.yaml:473, f102/readable/application/pages/p00001.yaml:551, f102/readable/application/pages/p00001.yaml:978, f102/readable/application/pages/p00005.yaml:615, f102/readable/application/pages/p00005.yaml:884, f102/readable/application/pages/p00006.yaml:92 |
+| f102 | DEPARTMENTS | DEPARTMENT_NAME | VARCHAR2 required max 30 | f102/readable/application/pages/p00013.yaml:183 | f102/readable/application/pages/p00001.yaml:128, f102/readable/application/pages/p00001.yaml:239, f102/readable/application/pages/p00001.yaml:317, f102/readable/application/pages/p00001.yaml:395, f102/readable/application/pages/p00001.yaml:473, f102/readable/application/pages/p00001.yaml:551, f102/readable/application/pages/p00001.yaml:978, f102/readable/application/pages/p00005.yaml:615, f102/readable/application/pages/p00005.yaml:884, f102/readable/application/pages/p00006.yaml:92, f102/readable/application/pages/p00011.yaml:92 |
+| f102 | DEPARTMENTS | LOCATION_ID | NUMBER | f102/readable/application/pages/p00013.yaml:307 | f102/readable/application/pages/p00005.yaml:884, f102/readable/application/pages/p00006.yaml:92, f102/readable/application/pages/p00011.yaml:92 |
+| f102 | DEPARTMENTS | MANAGER_ID | NUMBER | f102/readable/application/pages/p00013.yaml:243 | f102/readable/application/pages/p00005.yaml:884, f102/readable/application/pages/p00006.yaml:92 |
+| f102 | EMP_HIERARCHY_VIEW | EMPLOYEE_ID | not evidenced |  | f102/readable/application/pages/p00004.yaml:92 |
+| f102 | EMP_HIERARCHY_VIEW | EMPLOYEE_NAME | not evidenced |  | f102/readable/application/pages/p00004.yaml:92 |
+| f102 | EMP_HIERARCHY_VIEW | JOB_TITLE | not evidenced |  | f102/readable/application/pages/p00004.yaml:92 |
+| f102 | EMP_HIERARCHY_VIEW | MANAGER_ID | not evidenced |  | f102/readable/application/pages/p00004.yaml:92 |
+| f102 | EMPLOYEES | COMMISSION_PCT | NUMBER max 255 | f102/readable/application/pages/p00003.yaml:608 | f102/readable/application/pages/p00002.yaml:49 |
+| f102 | EMPLOYEES | DEPARTMENT_ID | NUMBER required | f102/readable/application/pages/p00003.yaml:729 | f102/readable/application/pages/p00001.yaml:128, f102/readable/application/pages/p00001.yaml:239, f102/readable/application/pages/p00001.yaml:317, f102/readable/application/pages/p00001.yaml:395, f102/readable/application/pages/p00001.yaml:473, f102/readable/application/pages/p00001.yaml:551, f102/readable/application/pages/p00001.yaml:978, f102/readable/application/pages/p00002.yaml:49, f102/readable/application/pages/p00005.yaml:884 |
+| f102 | EMPLOYEES | EMAIL | VARCHAR2 required max 25 | f102/readable/application/pages/p00003.yaml:304 | f102/readable/application/pages/p00002.yaml:49, f102/readable/application/pages/p00008.yaml:89, f102/readable/application/pages/p00008.yaml:1117 |
+| f102 | EMPLOYEES | EMPLOYEE_ID | NUMBER PK | f102/readable/application/pages/p00003.yaml:132 | f102/readable/application/pages/p00001.yaml:128, f102/readable/application/pages/p00001.yaml:755, f102/readable/application/pages/p00001.yaml:1142, f102/readable/application/pages/p00002.yaml:49, f102/readable/application/pages/p00005.yaml:884, f102/readable/application/pages/p00005.yaml:1276, f102/readable/application/pages/p00008.yaml:89, f102/readable/application/pages/p00008.yaml:1117, f102/readable/application/pages/p00015.yaml:49, f102/readable/application/pages/p00016.yaml:914, f102/readable/application/pages/p00017.yaml:92, f102/readable/application/shared_components/lovs.yaml:13, f102/readable/application/shared_components/lovs.yaml:86, f102/readable/application/shared_components/workflows.yaml:211, f102/readable/application/shared_components/workflows.yaml:619 |
+| f102 | EMPLOYEES | FIRST_NAME | VARCHAR2 required max 20 | f102/readable/application/pages/p00003.yaml:184 | f102/readable/application/pages/p00002.yaml:49, f102/readable/application/pages/p00005.yaml:1276, f102/readable/application/pages/p00008.yaml:89, f102/readable/application/pages/p00008.yaml:1117, f102/readable/application/pages/p00016.yaml:914, f102/readable/application/pages/p00017.yaml:92, f102/readable/application/shared_components/lovs.yaml:13, f102/readable/application/shared_components/lovs.yaml:86, f102/readable/application/shared_components/workflows.yaml:211, f102/readable/application/shared_components/workflows.yaml:619 |
+| f102 | EMPLOYEES | HIRE_DATE | DATE required max 255 | f102/readable/application/pages/p00003.yaml:424 | f102/readable/application/pages/p00001.yaml:239, f102/readable/application/pages/p00001.yaml:317, f102/readable/application/pages/p00001.yaml:395, f102/readable/application/pages/p00001.yaml:473, f102/readable/application/pages/p00001.yaml:551, f102/readable/application/pages/p00001.yaml:1142, f102/readable/application/pages/p00002.yaml:49, f102/readable/application/pages/p00008.yaml:89 |
+| f102 | EMPLOYEES | JOB_ID | VARCHAR2 required | f102/readable/application/pages/p00003.yaml:486 | f102/readable/application/pages/p00001.yaml:755, f102/readable/application/pages/p00002.yaml:49, f102/readable/application/pages/p00005.yaml:1276, f102/readable/application/pages/p00008.yaml:89 |
+| f102 | EMPLOYEES | LAST_NAME | VARCHAR2 required max 25 | f102/readable/application/pages/p00003.yaml:244 | f102/readable/application/pages/p00002.yaml:49, f102/readable/application/pages/p00005.yaml:1276, f102/readable/application/pages/p00008.yaml:89, f102/readable/application/pages/p00008.yaml:1117, f102/readable/application/pages/p00016.yaml:914, f102/readable/application/pages/p00017.yaml:92, f102/readable/application/shared_components/lovs.yaml:13, f102/readable/application/shared_components/lovs.yaml:86, f102/readable/application/shared_components/workflows.yaml:211, f102/readable/application/shared_components/workflows.yaml:619 |
+| f102 | EMPLOYEES | MANAGER_ID | NUMBER | f102/readable/application/pages/p00003.yaml:665 | f102/readable/application/pages/p00002.yaml:49, f102/readable/application/pages/p00005.yaml:1276 |
+| f102 | EMPLOYEES | PHONE_NUMBER | VARCHAR2 max 20 | f102/readable/application/pages/p00003.yaml:364 | f102/readable/application/pages/p00002.yaml:49 |
+| f102 | EMPLOYEES | SALARY | NUMBER required max 255 | f102/readable/application/pages/p00003.yaml:550 | f102/readable/application/pages/p00001.yaml:239, f102/readable/application/pages/p00001.yaml:317, f102/readable/application/pages/p00001.yaml:395, f102/readable/application/pages/p00001.yaml:473, f102/readable/application/pages/p00001.yaml:551, f102/readable/application/pages/p00001.yaml:978, f102/readable/application/pages/p00002.yaml:49, f102/readable/application/pages/p00008.yaml:89 |
+| f102 | JOB_DETAILS_VIEW | AVG_SALARY | NUMBER | f102/readable/application/pages/p00008.yaml:970 |  |
+| f102 | JOB_DETAILS_VIEW | CURRENT_EMPLOYEES | NUMBER | f102/readable/application/pages/p00008.yaml:826 |  |
+| f102 | JOB_DETAILS_VIEW | JOB_ID | VARCHAR2 PK required max 10 | f102/readable/application/pages/p00008.yaml:716 |  |
+| f102 | JOB_DETAILS_VIEW | JOB_TITLE | VARCHAR2 required max 35 | f102/readable/application/pages/p00008.yaml:771 |  |
+| f102 | JOB_DETAILS_VIEW | MAX_SALARY | NUMBER | f102/readable/application/pages/p00008.yaml:1020 |  |
+| f102 | JOB_DETAILS_VIEW | MIN_SALARY | NUMBER | f102/readable/application/pages/p00008.yaml:920 |  |
+| f102 | JOB_DETAILS_VIEW | PAST_EMPLOYEES | NUMBER | f102/readable/application/pages/p00008.yaml:873 |  |
+| f102 | JOB_HISTORY | DEPARTMENT_ID | not evidenced |  | f102/readable/application/pages/p00005.yaml:615 |
+| f102 | JOB_HISTORY | EMPLOYEE_ID | not evidenced |  | f102/readable/application/pages/p00005.yaml:615, f102/readable/application/pages/p00008.yaml:1117 |
+| f102 | JOB_HISTORY | END_DATE | not evidenced |  | f102/readable/application/pages/p00005.yaml:615, f102/readable/application/pages/p00008.yaml:1117 |
+| f102 | JOB_HISTORY | JOB_ID | not evidenced |  | f102/readable/application/pages/p00005.yaml:615, f102/readable/application/pages/p00008.yaml:1117 |
+| f102 | JOB_HISTORY | START_DATE | not evidenced |  | f102/readable/application/pages/p00005.yaml:615, f102/readable/application/pages/p00008.yaml:1117 |
+| f102 | JOBS | JOB_ID | not evidenced |  | f102/readable/application/pages/p00001.yaml:755, f102/readable/application/pages/p00005.yaml:615, f102/readable/application/pages/p00005.yaml:1276 |
+| f102 | JOBS | JOB_TITLE | not evidenced |  | f102/readable/application/pages/p00001.yaml:755, f102/readable/application/pages/p00005.yaml:615, f102/readable/application/pages/p00005.yaml:1276 |
+| f102 | LOCATIONS | CITY | VARCHAR2 required max 30 | f102/readable/application/pages/p00014.yaml:303 | f102/readable/application/pages/p00005.yaml:884, f102/readable/application/pages/p00006.yaml:92, f102/readable/application/pages/p00011.yaml:92, f102/readable/application/shared_components/lovs.yaml:38 |
+| f102 | LOCATIONS | COUNTRY_ID | VARCHAR2 | f102/readable/application/pages/p00014.yaml:423 | f102/readable/application/pages/p00005.yaml:884, f102/readable/application/pages/p00006.yaml:92, f102/readable/application/pages/p00011.yaml:92, f102/readable/application/shared_components/lovs.yaml:38 |
+| f102 | LOCATIONS | LATITUDE | NUMBER max 255 | f102/readable/application/pages/p00014.yaml:487 | f102/readable/application/pages/p00011.yaml:92 |
+| f102 | LOCATIONS | LOCATION_ID | NUMBER PK | f102/readable/application/pages/p00014.yaml:131 | f102/readable/application/pages/p00005.yaml:884, f102/readable/application/pages/p00006.yaml:92, f102/readable/application/pages/p00011.yaml:92, f102/readable/application/shared_components/lovs.yaml:38 |
+| f102 | LOCATIONS | LONGITUDE | NUMBER max 255 | f102/readable/application/pages/p00014.yaml:544 | f102/readable/application/pages/p00011.yaml:92 |
+| f102 | LOCATIONS | POSTAL_CODE | VARCHAR2 max 12 | f102/readable/application/pages/p00014.yaml:243 | f102/readable/application/pages/p00005.yaml:884, f102/readable/application/pages/p00006.yaml:92, f102/readable/application/pages/p00011.yaml:92, f102/readable/application/shared_components/lovs.yaml:38 |
+| f102 | LOCATIONS | STATE_PROVINCE | VARCHAR2 max 25 | f102/readable/application/pages/p00014.yaml:363 | f102/readable/application/pages/p00005.yaml:884, f102/readable/application/pages/p00006.yaml:92, f102/readable/application/pages/p00011.yaml:92, f102/readable/application/shared_components/lovs.yaml:38 |
+| f102 | LOCATIONS | STREET_ADDRESS | VARCHAR2 max 40 | f102/readable/application/pages/p00014.yaml:183 | f102/readable/application/pages/p00005.yaml:884, f102/readable/application/pages/p00006.yaml:92, f102/readable/application/pages/p00011.yaml:92, f102/readable/application/shared_components/lovs.yaml:38 |
+| f102 | REGIONS | REGION_ID | not evidenced |  | f102/readable/application/pages/p00005.yaml:884, f102/readable/application/pages/p00006.yaml:92 |
+| f102 | REGIONS | REGION_NAME | not evidenced |  | f102/readable/application/pages/p00005.yaml:884, f102/readable/application/pages/p00006.yaml:92 |
+| f102 | REQUESTS | CREATED | DATE | f102/readable/application/pages/p00016.yaml:491 |  |
+| f102 | REQUESTS | EMPLOYEE_ID | NUMBER required | f102/readable/application/pages/p00016.yaml:183 | f102/readable/application/pages/p00015.yaml:49, f102/readable/application/pages/p00016.yaml:914, f102/readable/application/pages/p00017.yaml:92, f102/readable/application/shared_components/workflows.yaml:211, f102/readable/application/shared_components/workflows.yaml:619 |
+| f102 | REQUESTS | END_DATE | DATE required max 255 | f102/readable/application/pages/p00016.yaml:309 | f102/readable/application/pages/p00015.yaml:49, f102/readable/application/pages/p00017.yaml:92, f102/readable/application/shared_components/workflows.yaml:121, f102/readable/application/shared_components/workflows.yaml:211, f102/readable/application/shared_components/workflows.yaml:530, f102/readable/application/shared_components/workflows.yaml:619 |
+| f102 | REQUESTS | REASON | VARCHAR2 required | f102/readable/application/pages/p00016.yaml:371 | f102/readable/application/pages/p00015.yaml:49, f102/readable/application/pages/p00016.yaml:914, f102/readable/application/pages/p00017.yaml:92, f102/readable/application/shared_components/workflows.yaml:211, f102/readable/application/shared_components/workflows.yaml:619 |
+| f102 | REQUESTS | REQUEST_ID | NUMBER PK | f102/readable/application/pages/p00016.yaml:131 | f102/readable/application/pages/p00015.yaml:49, f102/readable/application/pages/p00016.yaml:914, f102/readable/application/pages/p00017.yaml:92, f102/readable/application/shared_components/workflows.yaml:121, f102/readable/application/shared_components/workflows.yaml:530 |
+| f102 | REQUESTS | START_DATE | DATE required max 255 | f102/readable/application/pages/p00016.yaml:247 | f102/readable/application/pages/p00015.yaml:49, f102/readable/application/pages/p00017.yaml:92, f102/readable/application/shared_components/workflows.yaml:121, f102/readable/application/shared_components/workflows.yaml:211, f102/readable/application/shared_components/workflows.yaml:530, f102/readable/application/shared_components/workflows.yaml:619 |
+| f102 | REQUESTS | STATUS | VARCHAR2 | f102/readable/application/pages/p00016.yaml:435 | f102/readable/application/pages/p00015.yaml:49, f102/readable/application/pages/p00017.yaml:92 |
+| f102 | REQUESTS | UPDATED | DATE | f102/readable/application/pages/p00016.yaml:544 |  |
+<!-- /GEN:columns -->
 
-#### DEPARTMENTS (standard HR; DML target of p13 form)
+## 7. f101 versus f102 (generated)
 
-| Column | Oracle type | Null? | Key | Source | Seen in |
+<!-- GEN:f102diff -->
+| page | name | authentication f101 | authentication f102 | f101 regions/items/buttons/processes/DAs | f102 regions/items/buttons/processes/DAs |
 |---|---|---|---|---|---|
-| DEPARTMENT_ID | NUMBER(4) | NN | PK | HR + EXP (NUMBER, PK) | p01, p05, p06, p13; LOV DEPARTMENTS |
-| DEPARTMENT_NAME | VARCHAR2(30) | NN | | HR + EXP (max 30, required) | p01, p05, p06, p11, p13 |
-| MANAGER_ID | NUMBER(6) | null | FK -> EMPLOYEES.EMPLOYEE_ID | HR + EXP (NUMBER, LOV MANAGERS) | p05, p06, p13 |
-| LOCATION_ID | NUMBER(4) | null | FK -> LOCATIONS.LOCATION_ID | HR + EXP (NUMBER, LOV LOCATIONS) | p05, p06, p11, p13 |
-
-#### JOBS (standard HR; read-only in the app)
-
-| Column | Oracle type | Null? | Key | Source | Seen in |
-|---|---|---|---|---|---|
-| JOB_ID | VARCHAR2(10) | NN | PK | HR + EXP (p08 max 10) | p01, p05, p08, p09; LOV JOBS |
-| JOB_TITLE | VARCHAR2(35) | NN | | HR + EXP (p08 max 35) | p01, p05, p09; LOV JOBS; EMP_HIERARCHY_VIEW |
-| MIN_SALARY | NUMBER(6) | null | | HR | p09 (f101 only) |
-| MAX_SALARY | NUMBER(6) | null | | HR | p09 (f101 only) |
-
-#### JOB_HISTORY (standard HR; read-only in the app)
-
-| Column | Oracle type | Null? | Key | Source | Seen in |
-|---|---|---|---|---|---|
-| EMPLOYEE_ID | NUMBER(6) | NN | PK part 1; FK -> EMPLOYEES | HR | p05 (Job History), p08 (Past Employees) |
-| START_DATE | DATE | NN | PK part 2 | HR + EXP (DATE) | p05, p08 |
-| END_DATE | DATE | NN | CHECK `end_date > start_date` (HR) | HR + EXP (DATE) | p05, p08 |
-| JOB_ID | VARCHAR2(10) | NN | FK -> JOBS | HR | p05, p08 |
-| DEPARTMENT_ID | NUMBER(4) | null | FK -> DEPARTMENTS | HR | p05 (inner join: history rows with NULL department are not shown) |
-
-#### LOCATIONS (standard HR + 2 extra columns; DML target of p14 form)
-
-| Column | Oracle type | Null? | Key | Source | Seen in |
-|---|---|---|---|---|---|
-| LOCATION_ID | NUMBER(4) | NN | PK | HR + EXP (NUMBER, PK) | p05, p06, p11, p14; LOV LOCATIONS |
-| STREET_ADDRESS | VARCHAR2(40) | null | | HR + EXP (max 40) | p05, p06, p11, p14, LOV |
-| POSTAL_CODE | VARCHAR2(12) | null | | HR + EXP (max 12) | same |
-| CITY | VARCHAR2(30) | NN | | HR + EXP (max 30, required) | same |
-| STATE_PROVINCE | VARCHAR2(25) | null | | HR + EXP (max 25) | same |
-| COUNTRY_ID | CHAR(2) | null | FK -> COUNTRIES.COUNTRY_ID | HR + EXP (VARCHAR2, LOV COUNTRIES) | p05, p06, p11, p14, LOV |
-| LATITUDE | NUMBER (precision unknown) | null | | **INF - not in standard HR** (EXP: NUMBER item) | p11 map layer (`latitude-column`), p14 `P14_LATITUDE` |
-| LONGITUDE | NUMBER (precision unknown) | null | | **INF - not in standard HR** (EXP: NUMBER item) | p11 map layer (`longitude-column`), p14 `P14_LONGITUDE` |
-
-#### COUNTRIES (standard HR; read-only)
-
-| Column | Oracle type | Null? | Key | Source | Seen in |
-|---|---|---|---|---|---|
-| COUNTRY_ID | CHAR(2) | NN | PK | HR | p05, p06; LOV COUNTRIES (return) |
-| COUNTRY_NAME | VARCHAR2(40) (some HR versions VARCHAR2(60)) | null | | HR | p05; LOV COUNTRIES (display); named in the p06 search column list although the p06 query does not select it |
-| REGION_ID | NUMBER | null | FK -> REGIONS.REGION_ID | HR | p05, p06 joins |
-
-#### REGIONS (standard HR; read-only)
-
-| Column | Oracle type | Null? | Key | Source | Seen in |
-|---|---|---|---|---|---|
-| REGION_ID | NUMBER | NN | PK | HR | p05, p06 joins |
-| REGION_NAME | VARCHAR2(25) | null | | HR | p05, p06 |
-
-#### REQUESTS (custom, NOT part of standard HR; no DDL anywhere - fully inferred)
-
-Used by: p15 (IR on table REQUESTS), p16 (Form on table REQUESTS, insert/update/delete), p17 (calendar SQL), workflow `Request Workflow` (4 `UPDATE requests SET status = ...` activities, switch query, task additional-data query), task definition `Request Approval` (`table-owner: HR`, `table-name: REQUESTS`, `primary-key-column: REQUEST_ID`), page-16 workflow parameter query, `sql/purge_tasks.sql` (`delete from requests`).
-
-| Column | Oracle type | Null? | Key | Source | Seen in |
-|---|---|---|---|---|---|
-| REQUEST_ID | NUMBER | NN | PK | EXP (`P16_REQUEST_ID` NUMBER primary-key: true; Display Only => value generated by the DB: identity column or sequence+trigger, INF) | p15, p16, p17, workflow, task definition |
-| EMPLOYEE_ID | NUMBER (NUMBER(6) to match EMPLOYEES) | NN (INF from required item + inner joins) | FK -> EMPLOYEES.EMPLOYEE_ID (INF; joined in p17, workflow, f102 p15) | EXP (NUMBER, required, LOV EMPLOYEES) | p15, p16, p17, workflow |
-| START_DATE | DATE | NN (INF: required item) | | EXP (DATE, required, mask `YYYY-MM-DD`) | p15, p16, p17, workflow |
-| END_DATE | DATE | NN (INF: required item) | | EXP (DATE, required, mask `YYYY-MM-DD`) | p15, p16, p17, workflow |
-| REASON | VARCHAR2(n), n unknown (>= 19 for `Medical Appointment`) | NN (INF: required item) | | EXP (VARCHAR2, required, static LOV: `Maternity Leave`, `Medical Appointment`, `Sick Leave`, `Vacation`) | p15, p16, p17, workflow |
-| STATUS | VARCHAR2(n), n unknown (>= 12 for `Under Review`) | INF NN | | EXP (VARCHAR2, Display Only, default static `Draft`). Values observed: `Draft` (item default), `Submitted`, `Under Review`, `Approved`, `Rejected` (workflow updates) | p15, p16, p17, workflow |
-| CREATED | DATE | unknown | | EXP (`P16_CREATED` DATE, Display Only, mask `YYYY-MM-DD HH24:MI:SS`; f101 p15 column "Created") - no page logic sets it => DB default/trigger (INF) | p15 (f101 only), p16 |
-| UPDATED | DATE | unknown | | EXP (`P16_UPDATED` DATE, Display Only, mask `YYYY-MM-DD HH24:MI:SS`; f101 p15 column "Updated" with mask `SINCE`) - no page logic sets it => DB trigger (INF) | p15 (f101 only), p16 |
-
-No check constraints are evidenced (no `end_date >= start_date` validation exists in the app either).
-
-### Views, sequences, triggers, custom code
-
-#### Views (custom, definitions missing - must be recreated)
-
-| View | Columns used (type) | Seen in | Recommended inferred definition |
-|---|---|---|---|
-| `EMP_HIERARCHY_VIEW` (referenced as `"#OWNER#"."EMP_HIERARCHY_VIEW"`) | `EMPLOYEE_ID`, `EMPLOYEE_NAME`, `MANAGER_ID`, `JOB_TITLE` | p04 tree (`start with MANAGER_ID is null connect by prior EMPLOYEE_ID = MANAGER_ID order siblings by EMPLOYEE_NAME`) | `select e.employee_id, e.first_name \|\| ' ' \|\| e.last_name as employee_name, e.manager_id, j.job_title from employees e join jobs j on j.job_id = e.job_id` (same expression p05 uses for its own hierarchy) |
-| `JOB_DETAILS_VIEW` | `JOB_ID` VARCHAR2 (PK of the grid), `JOB_TITLE` VARCHAR2, `CURRENT_EMPLOYEES` NUMBER, `PAST_EMPLOYEES` NUMBER, `MIN_SALARY` NUMBER, `AVG_SALARY` NUMBER, `MAX_SALARY` NUMBER | p08 master interactive grid "Job Titles" (details: employees by `JOB_ID`, job_history by `JOB_ID`) | one row per JOBS row; `CURRENT_EMPLOYEES` = count of EMPLOYEES with that job_id; `PAST_EMPLOYEES` = count of JOB_HISTORY rows with that job_id; `MIN/AVG/MAX_SALARY` = aggregates of current employees' SALARY (assumption D7) |
-
-The standard HR view `EMP_DETAILS_VIEW` is not referenced anywhere.
-
-#### Functions / packages
-
-| Object | Kind | Referenced in | Source available? |
-|---|---|---|---|
-| `validate_token` | custom DB function used as *sentry function* of authentication scheme `JWT` (`type: Custom`, `enable-legacy-authentication-attributes: false`, `switch-in-session: true`, invalid session -> Login Page) | `shared_components/authentications.yaml` (both apps), `f101.sql` l.15961-15975 (`p_attribute_01=>'validate_token'`) | **No - missing.** `JWT` is not the current scheme (current = `Oracle APEX Accounts`, id 6719389803641859, in both apps) |
-
-No other custom package, procedure or function is referenced; all remaining PL/SQL calls are APEX built-ins (see "APEX dictionary views and APEX APIs referenced" below). Standard HR ships procedures `SECURE_DML` and `ADD_JOB_HISTORY`; neither is referenced by the export.
-
-#### Sequences and triggers
-
-None are referenced by the export. Inferred needs:
-
-| Need | Why | Standard HR equivalent |
-|---|---|---|
-| Generated EMPLOYEES.EMPLOYEE_ID | p03 PK item is Display Only and the Create button is shown only when it is NULL; DML process has `return-primary-key(s)-after-insert: true`. (p22 grid additionally lets the user type EMPLOYEE_ID in a Number Field.) | sequence `EMPLOYEES_SEQ` (no trigger in standard HR) |
-| Generated DEPARTMENTS.DEPARTMENT_ID | p13, same pattern | `DEPARTMENTS_SEQ` (start 280, increment 10) |
-| Generated LOCATIONS.LOCATION_ID | p14, same pattern | `LOCATIONS_SEQ` (start 3300, increment 100) |
-| Generated REQUESTS.REQUEST_ID | p16, same pattern; workflow start needs the new id right after insert | none (custom) |
-| REQUESTS.CREATED / UPDATED maintenance | displayed, never set by the app | none (custom) |
-| Standard HR triggers `UPDATE_JOB_HISTORY` (after update of job_id/department_id on EMPLOYEES -> `add_job_history`) and `SECURE_EMPLOYEES` (shipped disabled) | part of the standard schema, not evidenced by the export | see assumption D10 |
-
-### APEX dictionary views and APEX APIs referenced (engine objects to be replaced)
-
-| Object | Kind | Columns / members used | Seen in |
-|---|---|---|---|
-| `APEX_TASKS` | dictionary view | `task_id`, `priority`, `due_on`, `previous_task_id` | p07 (`P7_NEW_PRIORITY` and `P7_NEW_DUE_DATE` source queries, Comments query, server-side condition of `P7_ALL_COMMENTS`/`P7_ALL_HISTORY`) |
-| `APEX_TASK_PARAMETERS` | dictionary view | `param_label`, `param_value`, `param_static_id`, `task_id`, `is_visible`, `is_updatable` | p07 Details region, `P7_PARAMETER` LOV |
-| `APEX_TASK_COMMENTS` | dictionary view | `created_by`, `text`, `created_on`, `task_id` | p07 Comments |
-| `APEX_WORKFLOW_ACTIVITIES` | dictionary view | `activity_id`, `type`, `name`, `state`, `error_message`, `due_on`, `retry_count`, `start_time`, `end_time`, `workflow_id` | p19 Activities |
-| `APEX_WORKFLOW_AUDIT` | dictionary view | `created_by`, `created_on`, `action`, `display_msg`, `workflow_id`, `current_activity_id`, `audit_id` | p19 Activity Audit, History |
-| `APEX_WORKFLOW_VARIABLES` | dictionary view | `static_id`, `label`, `display_value`, `workflow_id`, `variable_type` (`VARIABLE`/`PARAMETER`); template also references `&VALUE.` | p19 Variables, Parameters |
-| `apex_approval.get_tasks(p_context => 'MY_TASKS' \| 'SINGLE_TASK', p_task_id)` | pipelined table function | `task_id`, `subject`, `task_def_name`, `task_type`, `created_on`, `created_ago_hours`, `initiator`, `actual_owner`, `priority`, `priority_level`, `due_on`, `due_in`, `due_in_hours`, `due_code`, `state_code`, `outcome`, `is_completed`, `details_app_name`, `details_link_target`, `badge_text`, `badge_css_classes` | p21 (select *), p07 Subject + Overview |
-| `apex_approval.get_task_history(p_task_id, p_include_all)` | table function | `event_type`, `event_timestamp`, `event_creator`, `display_msg` | p07 History |
-| `apex_approval.get_task_delegates(p_task_id)` | table function | `disp`, `val` | p07 `P7_NEW_OWNER`, `P7_POTENTIAL_OWNER` LOVs |
-| `apex_approval.get_lov_priority / get_lov_type / get_lov_state` | table functions | `disp`, `val`, `insert_order` | LOVs `UNIFIED_TASK_LIST.LOV.PRIORITY/TYPE/STATE` |
-| `apex_approval.is_allowed(p_task_id, p_operation)` with constants `c_task_op_claim, _approve, _reject, _release, _delegate, _set_priority, _set_due_date, _request_info, _submit_info, _add_owner, _remove_owner, _cancel, _renew, _set_params` | function | boolean | p07 region/button server-side conditions |
-| `apex_approval.claim_task`, `approve_task(p_autoclaim => true)`, `reject_task(p_autoclaim => true)`, `add_task_comment(p_task_id, p_text)` | procedures | | p21 dynamic actions, p07 Add Comment |
-| Declarative "Human Task - Manage" process types: Claim, Approve, Reject, Release, Delegate, Set Priority, Set Due Date, Request Information, Submit Information, Invite Participant, Remove Participant, Cancel, Renew, Update Parameter | native processes | | p07 |
-| `apex_workflow.get_workflows(p_context => 'ADMIN_WORKFLOWS' \| 'SINGLE_WORKFLOW', p_workflow_id)` | table function | `workflow_id`, `workflow_def_name`, `workflow_def_app_name`, `title`, `initiator`, `state_code`, `created_on`, `created_ago`, `created_ago_hours`, `last_updated_on`, `badge_text`, `badge_state` | p18, p19 |
-| `apex_workflow.get_lov_workflow_state` | table function | `disp`, `val`, `insert_order` | LOV `WORKFLOW_CONSOLE.LOV.WORKFLOW_STATE` |
-| `apex_workflow.is_allowed(p_instance_id, p_operation)` with `c_workflow$_op_suspend, _resume, _terminate, _retry, _update_var` | function | | p19 |
-| `apex_workflow.update_variables`, types `t_workflow_parameters`, `t_workflow_parameter(static_id, string_value)` | procedure / types | | p19 process Update Variable |
-| Declarative "Workflow" process types: Start (p16), Suspend, Resume, Terminate, Retry (p19) | native processes | | p16, p19 |
-| `apex_workflow.remove_development_instances(p_application_id => 101)` | procedure | | `sql/purge_tasks.sql` |
-| `APEX_AUTHENTICATION.LOGIN`, `.SEND_LOGIN_USERNAME_COOKIE`, `.get_login_username_cookie`, `.persistent_cookies_enabled` | package | | p9999 |
-| `apex_application.g_print_success_message` | package variable | | p07 process Set Success Message |
-| `apex_string.get_initials`, SQL `ora_hash(created_by,45)` | functions | | p07 Comments |
-| Oracle-specific SQL constructs to port | | `CONNECT BY` / `START WITH` / `connect_by_isleaf` / `order siblings by` (p04, p05, p07, p01 year generator `dual connect by level <= 10`), `NVL`, `NVL2`, `MEDIAN`, `months_between`, `add_months`, `trunc(sysdate,'YEAR')`, `to_char(..., 'FML999G999G999G990')`, analytic `SUM() OVER (... ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)`, `HAVING` without `GROUP BY` (workflow switch), `ROW_NUMBER() OVER` | p01, p04, p05, p06, p07, p11, workflow |
-
-
-## 7. Embedded PL/SQL and JavaScript
-
-All embedded code is quoted verbatim, with file and line range, in Appendix A (f101) and Appendix B (f102 differences). Count of snippets per file:
-
-| File (f101) | SQL | PL/SQL | JavaScript | HTML / template | jQuery selector |
-|---|---|---|---|---|---|
-| `pages/p00001.yaml` | 10 | 0 | 0 | 0 | 0 |
-| `pages/p00002.yaml` | 1 | 0 | 0 | 0 | 0 |
-| `pages/p00004.yaml` | 1 | 0 | 0 | 0 | 0 |
-| `pages/p00005.yaml` | 4 | 1 | 0 | 0 | 0 |
-| `pages/p00006.yaml` | 3 | 0 | 0 | 1 | 0 |
-| `pages/p00007.yaml` | 11 | 26 | 0 | 2 | 0 |
-| `pages/p00008.yaml` | 2 | 0 | 0 | 0 | 0 |
-| `pages/p00009.yaml` | 5 | 0 | 0 | 0 | 0 |
-| `pages/p00010.yaml` | 1 | 0 | 0 | 0 | 0 |
-| `pages/p00011.yaml` | 1 | 0 | 0 | 1 | 0 |
-| `pages/p00016.yaml` | 1 | 5 | 0 | 0 | 0 |
-| `pages/p00017.yaml` | 1 | 0 | 0 | 1 | 0 |
-| `pages/p00018.yaml` | 3 | 0 | 0 | 1 | 0 |
-| `pages/p00019.yaml` | 6 | 6 | 5 | 2 | 2 |
-| `pages/p00021.yaml` | 3 | 6 | 7 | 1 | 4 |
-| `pages/p09999.yaml` | 0 | 3 | 0 | 0 | 0 |
-| `shared_components/workflows.yaml` | 4 | 8 | 0 | 0 | 0 |
-| `shared_components/lovs.yaml` | 7 | 0 | 0 | 0 | 0 |
-
-Code that carries business behaviour and must be ported (everything else is declarative APEX or APEX-generated console code):
-
-| Location | Kind | Purpose |
-|---|---|---|
-| `workflows.yaml`, activities Request Submitted, Request Under Review, Request Approved, Request Rejected | PL/SQL | `UPDATE requests SET status = ...` |
-| `workflows.yaml`, activity "More than 1 day ?" | SQL | auto-approval switch (section 4) |
-| `workflows.yaml`, activity Manual Approval, additional data | SQL | values of the four task parameters |
-| p16 process "Request Workflow" | PL/SQL expression + SQL | start condition and request subject |
-| p16 buttons | PL/SQL expressions | `:P16_REQUEST_ID IS NULL`, `:P16_REQUEST_ID IS NOT NULL AND :P16_STATUS = 'Draft'` |
-| p05 process before header | PL/SQL | `SELECT ... INTO` of first and last name for the page title (no `NO_DATA_FOUND` handler) |
-| p01, p09 chart and card queries | SQL | dashboard KPIs and charts, with hard-coded department ids and year |
-| p02, p04, p05, p06, p08, p10, p11, p15 (f102), p17 region queries and where clauses | SQL | lists, hierarchy (`CONNECT BY`), cards, map, calendar |
-| `lovs.yaml` MANAGERS, EMPLOYEES, LOCATIONS | SQL | select lists |
-| p21 dynamic actions Claim, Approve, Reject | PL/SQL + JavaScript | `apex_approval.claim_task`, `approve_task`, `reject_task` (auto-claim) and success messages |
-| p07 dynamic action "Add Comment", process "Set Success Message", button and region conditions | PL/SQL | `apex_approval.add_task_comment`, `apex_application.g_print_success_message`, `apex_approval.is_allowed(...)` per operation |
-| p19 process "Update Variable", button conditions | PL/SQL | `apex_workflow.update_variables`, `apex_workflow.is_allowed(...)` |
-| p19 dynamic actions (Activity Audit, Edit Variable, enable/disable button) | JavaScript expressions | read `data-*` attributes, compare new and current value |
-| p9999 processes | PL/SQL | `apex_authentication.login`, username cookie |
-| `authentications.yaml`, scheme JWT | reference only | sentry function `validate_token`, **source not in the repository** |
-
-Oracle-specific constructs that need a PostgreSQL rewrite: `CONNECT BY` / `START WITH` / `connect_by_isleaf` / `ORDER SIBLINGS BY` (recursive CTE), `dual CONNECT BY level <= 10` (`generate_series`), `NVL`, `NVL2`, `MEDIAN` (`percentile_cont(0.5)`), `months_between`, `add_months`, `trunc(sysdate,'YEAR')`, `trunc(date)`, `to_char(..., 'FML999G999G999G990')`, `HAVING` without `GROUP BY`, `ora_hash`, date subtraction returning days.
-
-## 8. `sql/purge_tasks.sql`
-
-```sql
-begin
-    apex_workflow.remove_development_instances(
-        p_application_id => 101
-    );
-    
-    delete from requests;
-    
-    commit;
-end;
-```
-
-| Aspect | Finding |
-|---|---|
-| Purpose | manual maintenance script for the demo environment; nothing in the application calls it |
-| Step 1 | `apex_workflow.remove_development_instances(p_application_id => 101)` removes the workflow instances of application 101 that were started on an "In Development" workflow version (in f101: version 1.4), together with their tasks [I] |
-| Step 2 | `delete from requests` removes **all** rows of `REQUESTS`, whatever their status |
-| Step 3 | `commit` |
-| Limits | hard-coded to application 101 (it does nothing for f102's instances); instances of the Active version and their tasks are not removed, so they can point at deleted requests [I] |
-| Target | not an application feature. Phase 1 supplies an equivalent developer script under `ddl/` that deletes all workflow and task rows and all requests; it is never run automatically (assumption T9). The legacy script stays unchanged |
-
-## 9. f101 versus f102
-
-f101 is the application that is ported. f102 looks like an earlier snapshot of the same app (older APEX patch, lower workflow version numbers, fewer pages) [I]. Its differences are recorded here and are **not** merged into the target.
-
-| Area | f101 | f102 |
-|---|---|---|
-| Export | APEX 24.1.7, id offset 14291308611129798 | APEX 24.1.0, id offset 8254011293271162. `f102.sql` header says `APPLICATION 101 - HR APP` and `p_default_application_id=>101`; its alias default is `HR-APP101` while `f102.yaml` says `id: 102`, alias `HR-APP102` |
-| Session | rejoin sessions: Enabled for All Sessions | Disabled |
-| Authentication schemes | No Authentication, Oracle APEX Accounts (current), JWT | Oracle APEX Accounts (current), JWT (no "No Authentication") |
-| Supporting objects | empty definition present | folder absent |
-| Pages | 22 | 19: pages 9 (Charts), 10 (Employee Drill Down), 22 (Quick Edit) absent, with their menu and breadcrumb entries |
-| Page authentication | pages 1, 2, 4, 5, 6, 8, 11, 13, 14, 15, 16, 17 are **public**; 3, 7, 18, 19, 21 require authentication | **all** pages except 9999 require authentication |
-| Component authorization | `Must Not Be Public User` on p02 EDIT column, p03/p13/p14 DELETE/SAVE/CREATE, p15 CREATE, p16 all submit buttons; p02 CREATE has condition "User is Authenticated" | none of these (not needed since pages require login) |
-| p01 Home | department donut and job pie select the id and link to page 10; job pie `ORDER BY 3 ASC` | no ids, no drill-down links; `ORDER BY 2 ASC` |
-| p15 Requests | IR on table REQUESTS; columns include Employee (LOV EMPLOYEES), Created, Updated (SINCE) | IR on SQL `requests r JOIN employees e` selecting request_id, employee_id, start_date, end_date, reason, status; EMPLOYEE_ID shown as number "Employee Id"; no Created/Updated |
-| LOV EMPLOYEES | `first_name \|\| ' ' \|\| last_name`, sort by NAME | `employee_id \|\| ' - ' \|\| first_name \|\| ' ' \|\| last_name`, sort by ID |
-| Task definition participants | HR_DEV, HR_ADMIN, ALICE (potential owner + business admin) | HR_ADMIN, ALICE |
-| Workflow versions | 1.3 Active, 1.4 In Development (identical) | 1.1 Active, 1.2 In Development |
-| Active workflow switch "More than 1 day ?" | `HAVING SUM(trunc(end_date) - trunc(start_date) + 1) > 1` (inclusive days > 1, i.e. review from 2 days) | v1.1: `WHERE request_id = :request_id AND trunc(end_date) - trunc(start_date) > 1` (date difference > 1, i.e. review only from 3 inclusive days; 1- and 2-day requests auto-approve). v1.2 (dev) equals f101 |
-| Active workflow human-task subject | `&REQUEST_SUBJECT.` | v1.1: `Request from &EMPLOYEE.`; v1.2 equals f101 |
-| Cosmetics | Delete buttons `t-Button--danger` (p03, p13, p14), p16 Delete `u-danger`, `enable-meta-tags: false` on public pages | absent |
-| Pages 7, 18, 19, 21, 9999, page groups, ACL roles, authorization schemes | identical | identical |
-
-Additional differences: f102 has no "No Authentication" scheme; `f102.sql` still carries `p_default_application_id=>101` and alias `HR-APP101` while `f102.yaml` says id 102 and alias `HR-APP102`; the f102 navigation menu and breadcrumb have no Charts and Quick Edit entries. Pages 7, 18, 19, 21, 9999, `authorizations.yaml`, `acl_roles.yaml`, `build_options.yaml`, `plugins.yaml`, `app_static_files.yaml`, `page_groups.yaml` and the navigation bar are identical.
-
-## 10. Legacy quirks to port faithfully
-
-1. Workflow auto-approves when the inclusive day count is <= 1 (f101 active v1.3); also for end_date < start_date because no validation exists. Status sequence: `Draft` -> `Submitted` -> (`Under Review` -> task) -> `Approved` / `Rejected`. Any task outcome other than `APPROVED` rejects.
-2. "Save Only" keeps status `Draft` (no workflow); "Submit Request" saves and starts the workflow; a submitted request can no longer be edited but can still be deleted; deletion does not touch the workflow/task.
-3. `P16_EMPLOYEE_ID` is a free choice among all employees; requests list (p15) and calendar (p17) are unfiltered; calendar hides `Draft` and `Rejected`.
-4. Task definition says initiator cannot complete; the workflow activity overrides with `initiator-can-complete: true`.
-5. Task/workflow participants are hard-coded APEX user names (`HR_DEV`, `HR_ADMIN`, `ALICE`).
-6. Home KPIs and charts contain hard-coded department ids (30, 50, 60, 80, 100), year 2014 and `count > 2`; KPI "Departments" counts distinct department ids of employees.
-7. LOV `MANAGERS` lists all employees.
-8. p06: order-by clause STATE_PROVINCE defined but not offered in the select list; search column list names COUNTRY_NAME which is not in the query; cards show COUNTRY_ID not the country name. p06/p11 use inner joins (departments without location / locations without department are invisible). No Create entry points for departments and locations.
-9. p10 filter excludes employees with NULL department.
-10. Public pages 13, 14, 16, 22 expose forms read-only to anonymous users (DML buttons / grid editing hidden by `Must Not Be Public User`); page 3 requires login.
-11. Tasks/Workflows menu entries need `Admin Role`, but pages 18/21/7/19 themselves only need authentication; `User Auth Scheme` and page group `Administration` are unused.
-12. p19 DA `Cancel Edit Variable` targets non-existent item `P48_NEW_VALUE`; activity static id typo `request_under_reivew`.
-13. p05 before-header SELECT INTO has no NO_DATA_FOUND handler.
-14. `sql/purge_tasks.sql` deletes all REQUESTS rows and removes development workflow instances of app 101.
-15. The workflow initiator is the session user, not the employee selected in `P16_EMPLOYEE_ID`; the task definition forbids completion by the initiator, the workflow activity allows it, and the activity wins.
-16. p21: `P21_SHOW_EXPIRED` refreshes the list but is not passed to `apex_approval.get_tasks`, so it has no effect; Approve and Reject are shown for every approval task whatever its state.
-17. p17: the calendar hides `Draft` and `Rejected` requests; `Approved` is green, the rest gray.
-18. p01 "Salary Growth": the year generator yields the ten years before the current year (the current year is excluded) and the value is a running total of today's salaries by hire year.
-
-## 11. Assumptions & ambiguities
-
-Every point where the export is silent or contradictory, with the assumption that later phases must follow. Ids are stable; later phases reference them.
-
-### 11.1 Data model
-
-| Id | Ambiguity | Assumption |
-|---|---|---|
-| D1 | No DDL and no seed data in either export | PostgreSQL schema = standard Oracle HR sample schema (7 tables with their standard keys and constraints) plus the inferred objects of section 6 |
-| D2 | Seed data unknown. p01 hard-codes `>= 2014` and the last ten years, which only gives useful charts with recent hire dates | Seed the standard HR rows (107 employees, 27 departments, 19 jobs, 23 locations, 25 countries, regions, 10 job history rows) with the hire dates of the current Oracle `db-sample-schemas` HR release (2011-2018). Synthetic data, documented in phase 1 |
-| D3 | `REQUESTS` has no DDL | Columns as in section 6: `request_id` generated PK, `employee_id` NOT NULL FK, `start_date`, `end_date` DATE NOT NULL, `reason` VARCHAR(50) NOT NULL, `status` VARCHAR(20) NOT NULL default `Draft`, `created`, `updated`. **No** check constraint on `end_date >= start_date`, on `reason` or on `status` (the legacy app has no such validation and the auto-approval of end < start must survive) |
-| D4 | `REQUESTS.CREATED` / `UPDATED` are shown but never set by a page | `created` = insert time, `updated` = time of insert and of every later update including workflow status changes; both maintained by the database (default and trigger) |
-| D5 | Primary keys of the four DML forms are display-only; no sequence is referenced | Sequences: employees continue after the highest seeded id (207), departments step 10 from 280, locations step 100 from 3300 (standard HR sequences), requests from 1. Quick Edit (p22) may send an explicit `employee_id`; when it is empty the sequence is used |
-| D6 | `EMP_HIERARCHY_VIEW` definition missing | `employee_id`, `first_name || ' ' || last_name AS employee_name`, `manager_id`, `job_title` from employees join jobs (same expression as the inline hierarchy query of p05) |
-| D7 | `JOB_DETAILS_VIEW` definition missing | one row per job: `job_id`, `job_title`, `current_employees` = count of employees, `past_employees` = count of `job_history` rows, `min_salary`, `avg_salary`, `max_salary` = aggregates of the current employees' salary (left join: jobs without employees show 0 and NULL). An `AVG_SALARY` column cannot come from `JOBS`, so `JOBS.MIN_SALARY/MAX_SALARY` are not used here |
-| D8 | `LOCATIONS.LATITUDE` / `LONGITUDE` are not standard HR; precision and values unknown | nullable `NUMERIC(9,6)`, seeded with approximate coordinates of the standard HR cities; no range validation (the form has none) |
-| D9 | Column sizes not confirmed by the export (`COUNTRY_NAME`, `REASON`, `STATUS`) | standard HR sizes; `country_name` VARCHAR(60); `reason` VARCHAR(50); `status` VARCHAR(20) |
-| D10 | Standard HR trigger `UPDATE_JOB_HISTORY` and procedures `ADD_JOB_HISTORY`, `SECURE_DML` are not evidenced | not ported; `JOB_HISTORY` is seed-only and read-only as in the pages. Risk: the live demo database may have the trigger enabled |
-| D11 | Standard HR check and unique constraints (`EMP_EMAIL_UK`, `EMP_SALARY_MIN`, `JHIST_DATE_INTERVAL`) are not evidenced | kept, because they belong to the schema the README names; a violation is returned as an error message as APEX would show the ORA error |
-| D12 | Deleting a row that other rows reference (employee with reports, department with employees, employee with requests) | no cascade; the foreign key error is returned to the user (HTTP 409), as the legacy DML would fail with ORA-02292 |
-| D13 | `validate_token` has no source | not ported; documented only |
-
-### 11.2 Workflow and tasks
-
-| Id | Ambiguity | Assumption |
-|---|---|---|
-| W1 | Which workflow version to port | f101 Version 1.3 (Active). Version 1.4 is identical; f102 Version 1.1 is a documented variant |
-| W2 | Auto-approval threshold differs between f101 and f102 | f101 rule: manual approval only when `end_date - start_date + 1 > 1`; otherwise `Approved` without a task |
-| W3 | End date before start date, or missing dates | no validation is added; the request is auto-approved (legacy quirk) |
-| W4 | "Initiator can complete": N in the task definition, true in the workflow activity | the activity wins: the submitting user may approve the request if their role allows approving |
-| W5 | Outcome values are not listed | `APPROVED` and `REJECTED`; anything other than `APPROVED` leads to `Rejected` |
-| W6 | Effect of cancelling a task (page 7) on the workflow is engine behaviour | the task becomes Cancelled, the workflow instance stays Active and waits at "Manual Approval", the request stays `Under Review`; an ADMIN can terminate the instance |
-| W7 | Effect of terminating or suspending a workflow instance | terminate: instance Terminated, its open task Cancelled, request status unchanged. Suspend: task actions are refused until resume. Retry is offered only for a Faulted instance |
-| W8 | Several potential owners | one task per request; first user to approve or reject decides; no quorum |
-| W9 | One analysis slice stated that editing a request restarts the workflow while an earlier task is open | Not reachable: both Submit buttons and both Save buttons have the condition "new, or status `Draft`". The API refuses update and submit for a request that is not `Draft` (HTTP 409); one workflow instance per request |
-| W10 | Deleting a submitted request | allowed in any status; the workflow instance and task rows stay (no foreign key from workflow/task tables to `requests`) |
-| W11 | Meaning of `apex_approval.get_tasks('MY_TASKS')` and `is_allowed` | section 5.3: MANAGER and ADMIN see all "Request Approval" tasks; EMPLOYEE sees none. Approve/reject from the list claim automatically; approve/reject of a task that is not open returns an error |
-| W12 | Meaning of `apex_workflow.get_workflows('ADMIN_WORKFLOWS')` | all instances, for ADMIN only |
-| W13 | Values of the APEX-supplied LOVs (task priority, type, state; workflow state) are not in the export | APEX 24.1 values: priority 1-Urgent, 2-High, 3-Medium, 4-Low, 5-Lowest; task states Unassigned, Assigned, Completed, Cancelled (Info Requested, Expired, Errored are never produced); workflow states Active, Completed, Suspended, Terminated, Faulted |
-| W14 | Trailing semicolons in the f102 v1.1 switch query and in the additional-data query | irrelevant for the target; the queries are ported by meaning |
-| W15 | Task parameters Start Date / End Date are strings in the NLS-dependent format `DS` | stored as text in ISO format `YYYY-MM-DD` |
-
-### 11.3 Security
-
-| Id | Ambiguity | Assumption |
-|---|---|---|
-| S1 | f101 makes 16 pages public (anonymous read, including salaries); f102 requires login everywhere | the target requires login for every route except `/login` (f102 behaviour). Reason: the requested roles are ADMIN, MANAGER, EMPLOYEE and none is anonymous. Deliberate deviation from f101; all f101 write rules ("Must Not Be Public User") are then satisfied by every role |
-| S2 | No role check on HR data or requests in the export; "User Auth Scheme" is unused | ported faithfully: every role may read and write employees, departments, locations and requests (section 5.3). Restricting writes to ADMIN/MANAGER would be an improvement, so it is **not** done; flagged for the reviewers |
-| S3 | ACL role assignments and users are not in the export | table `app_users` with one role per user; seed users of section 5.2 |
-| S4 | "Tasks" menu entry needs Admin Role although the approvers are named users whose ACL roles are unknown | menu entry visible to MANAGER and ADMIN, so that approvers can reach their tasks; "Workflows" entry visible to ADMIN only |
-| S5 | `ALICE` is Workflow Owner and Business Administrator; `HR_DEV` is Business Administrator | participant lists collapse into roles: business-administrator and workflow rights belong to ADMIN only; `alice` and `hr_dev` are MANAGER |
-| S6 | Pages 18, 19, 21, 7 have no page authorization; the engine filters the data | routes `/tasks` and `/tasks/:id` open for every role (EMPLOYEE gets an empty list); `/workflows` API returns 403 for non-ADMIN and the route is hidden |
-| S7 | Current scheme is APEX accounts; a JWT scheme exists but is not current | username/password login against `app_users` (BCrypt hash), user name case-insensitive, stateless JWT issued by the backend; signing secret and seed passwords from environment variables with documented dev defaults |
-| S8 | No link between a login user and an employee | none is added; the request form keeps the free choice among all employees and the lists keep showing all requests |
-| S9 | "Remember username" cookie of page 9999 | checkbox kept; the user name is stored in browser local storage |
-| S10 | Session state protection, checksums, rejoin sessions | APEX mechanisms without a target equivalent; not ported |
-
-### 11.4 User interface
-
-| Id | Ambiguity | Assumption |
-|---|---|---|
-| U1 | Interactive Report / Interactive Grid end-user features (saved reports, pivot, control break, flashback, subscriptions, PDF/Excel) | ported: search, column sort, column filter, pagination, CSV download. The rest is out of scope |
-| U2 | No Create entry point for departments (p06) and locations (p11) although forms 13 and 14 have a CREATE button | create endpoints and form mode exist, routes `/departments/new` and `/locations/new` work, but no Create button is added to pages 6 and 11 |
-| U3 | p06 defines an order-by on `STATE_PROVINCE` that the select list does not offer; the search lists `COUNTRY_NAME`, which the query does not return | only "Department Name" is offered; search covers the columns of the query |
-| U4 | Delete confirmation text `&APP_TEXT$DELETE_MSG!RAW.` and success messages are not defined in the export | APEX default texts: "Would you like to perform this delete action?"; success message "Action Processed." |
-| U5 | Format masks: application default `DS`, explicit masks `YYYY-MM-DD`, `SINCE`, `FML999G999G999G990` | API sends ISO-8601; UI uses the explicit mask where defined, otherwise en-US short date; `FML` = `$` with thousands separators; `SINCE` = relative time |
-| U6 | Lost-update protection of forms ("Row Values") | the API returns a checksum of the row with each record and requires it on update and delete; mismatch gives HTTP 409 |
-| U7 | p05 with an unknown employee id raises `NO_DATA_FOUND` | HTTP 404 and a not-found page |
-| U8 | p19 defects: "Cancel Edit Variable" sets non-existent item `P48_NEW_VALUE`; the Edit link uses `&VALUE!ATTR.`, which the query does not return | cancel closes the popup; the popup is pre-filled with the variable's display value. Listed as legacy defects that are not reproduced |
-| U9 | p07 keeps the dialog open for request `SAVE` although no SAVE button exists; Claim has no success message | ignored; claim reloads the drawer without a message |
-| U10 | Maps (p11) use the APEX map region with Oracle base maps | an open map component with OpenStreetMap tiles; points, tooltip and click-to-edit as in the export |
-| U11 | PWA install entry, "Built with APEX" footer, theme roller options | not ported |
-| U12 | Workflow diagram region of p19 | a static diagram of the nine activities with the instance's activity states |
-
-### 11.5 Target scope
-
-| Id | Ambiguity | Assumption |
-|---|---|---|
-| T1 | f101 or f102 as the base | f101 in every case of difference, except S1 |
-| T2 | Pages 9, 10, 22 exist only in f101 | ported |
-| T3 | Dead configuration: "User Auth Scheme", page group "Administration", build option "Commented Out", authentication schemes "No Authentication" and "JWT" | not ported |
-| T4 | APEX engine tables behind tasks and workflows have no schema in the export | own tables (section 12.1) exposing the columns that pages 7, 18, 19, 21 read |
-| T5 | Workflow execution model | the workflow runs synchronously in the transaction of the submit request and of the approve/reject request; each activity is recorded in `workflow_activities` and `workflow_audit` |
-| T6 | `Submitted` is transient | still written and audited, then overwritten in the same transaction |
-| T7 | Hard-coded values on p01 (departments 30, 50, 60, 80, 100; year 2014; count > 2) | ported as they are |
-| T8 | Task operations request information, submit information, invite participant, remove participant, renew, edit parameter | not ported. Renew needs an expired task (no expiration policy), edit parameter needs an updatable parameter (none), participants are role-based (S5), and the information exchange has no counterpart in the request flow. The buttons are omitted |
-| T9 | `sql/purge_tasks.sql` | equivalent developer script in `ddl/`, run manually only |
-
-## 12. Target design decisions
-
-Binding for phases 1 to 4. A later phase that has to deviate records it in its own "Assumptions" section with a reference to the id used here.
-
-### 12.1 PostgreSQL table list
-
-Type mapping: `NUMBER(p)` → `integer` (`bigint` for generated ids of new tables), `NUMBER(p,s)` → `numeric(p,s)`, `VARCHAR2(n)` → `varchar(n)`, `CHAR(2)` → `char(2)`, `DATE` without time semantics → `date`, `DATE` with time (`created`, `updated`) → `timestamp`. Names are lower case.
-
-| # | Object | Kind | Origin | Columns (PostgreSQL) |
-|---|---|---|---|---|
-| 1 | `regions` | table | HR | `region_id` integer PK, `region_name` varchar(25) |
-| 2 | `countries` | table | HR | `country_id` char(2) PK, `country_name` varchar(60), `region_id` integer FK regions |
-| 3 | `locations` | table | HR + INF | `location_id` integer PK (sequence `locations_seq`), `street_address` varchar(40), `postal_code` varchar(12), `city` varchar(30) NOT NULL, `state_province` varchar(25), `country_id` char(2) FK countries, `latitude` numeric(9,6), `longitude` numeric(9,6) |
-| 4 | `departments` | table | HR | `department_id` integer PK (sequence `departments_seq`), `department_name` varchar(30) NOT NULL, `manager_id` integer FK employees, `location_id` integer FK locations |
-| 5 | `jobs` | table | HR | `job_id` varchar(10) PK, `job_title` varchar(35) NOT NULL, `min_salary` integer, `max_salary` integer |
-| 6 | `employees` | table | HR | `employee_id` integer PK (sequence `employees_seq`), `first_name` varchar(20), `last_name` varchar(25) NOT NULL, `email` varchar(25) NOT NULL UNIQUE, `phone_number` varchar(20), `hire_date` date NOT NULL, `job_id` varchar(10) NOT NULL FK jobs, `salary` numeric(8,2) CHECK (> 0), `commission_pct` numeric(2,2), `manager_id` integer FK employees, `department_id` integer FK departments |
-| 7 | `job_history` | table | HR | `employee_id` integer FK employees, `start_date` date, `end_date` date NOT NULL CHECK (> start_date), `job_id` varchar(10) NOT NULL FK jobs, `department_id` integer FK departments, PK (`employee_id`, `start_date`) |
-| 8 | `requests` | table | INF (D3, D4) | `request_id` bigint PK (sequence `requests_seq`), `employee_id` integer NOT NULL FK employees, `start_date` date NOT NULL, `end_date` date NOT NULL, `reason` varchar(50) NOT NULL, `status` varchar(20) NOT NULL DEFAULT 'Draft', `created` timestamp NOT NULL DEFAULT now, `updated` timestamp NOT NULL (trigger) |
-| 9 | `emp_hierarchy_view` | view | INF (D6) | `employee_id`, `employee_name`, `manager_id`, `job_title` |
-| 10 | `job_details_view` | view | INF (D7) | `job_id`, `job_title`, `current_employees`, `past_employees`, `min_salary`, `avg_salary`, `max_salary` |
-| 11 | `app_users` | table | new (S3, S7) | `user_id` bigint PK, `username` varchar(100) NOT NULL UNIQUE (stored upper case), `password_hash` varchar(100) NOT NULL, `role` varchar(20) NOT NULL CHECK in (`ADMIN`, `MANAGER`, `EMPLOYEE`), `enabled` boolean NOT NULL |
-| 12 | `workflow_instances` | table | new (T4), replaces `apex_workflow.get_workflows` | `workflow_id` bigint PK, `workflow_def_name` varchar(100) (`Request Workflow`), `workflow_version` varchar(20) (`1.3`), `title` varchar(400), `initiator` varchar(100), `state` varchar(20) (`ACTIVE`, `COMPLETED`, `SUSPENDED`, `TERMINATED`, `FAULTED`), `request_id` bigint (no FK, W10), `created_on` timestamp, `last_updated_on` timestamp |
-| 13 | `workflow_activities` | table | new, replaces `APEX_WORKFLOW_ACTIVITIES` | `activity_id` bigint PK, `workflow_id` FK, `static_id` varchar(50), `name` varchar(100), `type` varchar(50), `state` varchar(20) (`WAITING`, `COMPLETED`, `TERMINATED`, `FAULTED`), `error_message` varchar(4000), `start_time`, `end_time` timestamp, `retry_count` integer, `due_on` timestamp |
-| 14 | `workflow_variables` | table | new, replaces `APEX_WORKFLOW_VARIABLES` | `variable_id` bigint PK, `workflow_id` FK, `static_id` varchar(50), `label` varchar(100), `variable_type` varchar(20) (`VARIABLE`, `PARAMETER`), `data_type` varchar(20), `value` varchar(4000) |
-| 15 | `workflow_audit` | table | new, replaces `APEX_WORKFLOW_AUDIT` | `audit_id` bigint PK, `workflow_id` FK, `activity_id` bigint NULL, `action` varchar(50), `display_msg` varchar(4000), `created_by` varchar(100), `created_on` timestamp |
-| 16 | `tasks` | table | new, replaces `APEX_TASKS` / `apex_approval.get_tasks` | `task_id` bigint PK, `workflow_id` bigint FK, `activity_id` bigint, `task_def_name` varchar(100) (`Request Approval`), `task_type` varchar(20) (`APPROVAL`), `subject` varchar(400), `request_id` bigint (no FK), `initiator` varchar(100), `actual_owner` varchar(100), `priority` integer DEFAULT 3, `due_on` timestamp, `state` varchar(20) (`UNASSIGNED`, `ASSIGNED`, `COMPLETED`, `CANCELLED`), `outcome` varchar(20) (`APPROVED`, `REJECTED`), `created_on`, `last_updated_on` timestamp |
-| 17 | `task_parameters` | table | new, replaces `APEX_TASK_PARAMETERS` | `task_id` FK, `param_static_id` varchar(50), `param_label` varchar(100), `param_value` varchar(4000), `is_visible` boolean, `is_updatable` boolean, PK (`task_id`, `param_static_id`) |
-| 18 | `task_comments` | table | new, replaces `APEX_TASK_COMMENTS` | `comment_id` bigint PK, `task_id` FK, `text` varchar(4000), `created_by` varchar(100), `created_on` timestamp |
-| 19 | `task_history` | table | new, replaces `apex_approval.get_task_history` | `history_id` bigint PK, `task_id` FK, `event_type` varchar(50), `display_msg` varchar(4000), `event_creator` varchar(100), `event_timestamp` timestamp |
-
-Not created: tables for task participants and ACL roles (role-based, S5), any object for `validate_token`, `UPDATE_JOB_HISTORY` (D10), `EMP_DETAILS_VIEW` (unused).
-
-### 12.2 Request status values
-
-| Value stored in `requests.status` | Set by | Editable | On calendar |
-|---|---|---|---|
-| `Draft` | create / save without submit | yes | no |
-| `Submitted` | workflow activity "Request Submitted" (transient) | no | yes, gray |
-| `Under Review` | workflow, when inclusive days > 1 | no | yes, gray |
-| `Approved` | workflow, automatic (inclusive days <= 1) or task outcome `APPROVED` | no | yes, green |
-| `Rejected` | workflow, task outcome other than `APPROVED` | no | no |
-
-The strings are stored and returned exactly as written (mixed case, space in `Under Review`). Request reasons are the four static values `Maternity Leave`, `Medical Appointment`, `Sick Leave`, `Vacation`. Related fixed values: task state and outcome, workflow state and activity state as listed in 12.1; task priority 1 to 5 with labels of W13.
-
-### 12.3 Role mapping
-
-As defined in section 5.2 and 5.3: `ADMIN` ← "Admin Role" + workflow administrator/owner + task business administrator; `MANAGER` ← task potential owner; `EMPLOYEE` ← "User Role" / any authenticated user. One role per user; the roles are ordered (ADMIN includes MANAGER includes EMPLOYEE). Every API except login requires authentication (S1). Seed users `hr_admin` (ADMIN), `alice` (MANAGER), `hr_dev` (MANAGER), `employee` (EMPLOYEE).
-
-### 12.4 API resource list
-
-Base path `/api`. JSON, ISO-8601 dates, JWT bearer token. "all" = every authenticated role.
-
-| Resource | Methods | Roles | Legacy origin |
-|---|---|---|---|
-| `/api/auth/login` | POST | public | p9999 |
-| `/api/auth/me` | GET | all | `&APP_USER.`, menu visibility |
-| `/api/dashboard/kpis`, `/api/dashboard/employees-by-department`, `/api/dashboard/employees-by-hire-year`, `/api/dashboard/employees-by-job`, `/api/dashboard/salary-growth`, `/api/dashboard/salary-distribution` | GET | all | p01 regions |
-| `/api/employees` | GET (search, sort, filter, page; filters `departmentId`, `jobId` for p10), POST | all | p02, p10, p03, p22 |
-| `/api/employees/{id}` | GET, PUT, DELETE | all | p03, p05 details |
-| `/api/employees/batch` | POST (created, updated, deleted rows of the grid) | all | p22 |
-| `/api/employees/hierarchy` | GET (whole tree) | all | p04 |
-| `/api/employees/{id}/hierarchy`, `/api/employees/{id}/department`, `/api/employees/{id}/job-history` | GET | all | p05 regions |
-| `/api/departments` | GET (facets, search, order), POST | all | p06, p13 |
-| `/api/departments/{id}` | GET, PUT, DELETE | all | p13 |
-| `/api/locations` | GET (map rows with facets), POST | all | p11, p14 |
-| `/api/locations/{id}` | GET, PUT, DELETE | all | p14 |
-| `/api/jobs` | GET (`job_details_view`) | all | p08 |
-| `/api/jobs/{id}/current-employees`, `/api/jobs/{id}/past-employees` | GET | all | p08 detail grids |
-| `/api/charts/employees-by-job`, `/api/charts/average-salary-by-job`, `/api/charts/salary-range-by-job` | GET | all | p09 |
-| `/api/lovs/{name}` with `managers`, `employees`, `departments`, `jobs`, `locations`, `countries`, `request-reasons`, `task-priorities`, `task-states`, `workflow-states` | GET | all | `lovs.yaml`, inline LOVs |
-| `/api/requests` | GET, POST (`submit=true|false`) | all | p15, p16 INSERT / INSERT-BEFORE-SUBMIT |
-| `/api/requests/{id}` | GET, PUT (`submit=true|false`, only `Draft`), DELETE (any status) | all | p16 |
-| `/api/calendar` | GET (`start`, `end`) | all | p17 |
-| `/api/tasks` | GET (filters, sort) | all; rows only for MANAGER, ADMIN | p21 |
-| `/api/tasks/{id}` | GET (overview, parameters, allowed operations) | MANAGER, ADMIN | p07 |
-| `/api/tasks/{id}/claim`, `/release`, `/approve`, `/reject`, `/delegate` | POST | MANAGER, ADMIN | p21, p07 |
-| `/api/tasks/{id}/priority`, `/due-date`, `/cancel` | POST | ADMIN | p07 |
-| `/api/tasks/{id}/comments` | GET, POST | MANAGER, ADMIN | p07 |
-| `/api/tasks/{id}/history` | GET | MANAGER, ADMIN | p07 |
-| `/api/tasks/{id}/delegates` | GET | MANAGER, ADMIN | p07 `get_task_delegates` |
-| `/api/workflows` | GET (filters, sort) | ADMIN | p18 |
-| `/api/workflows/{id}` | GET (subject, activities, variables, parameters, history) | ADMIN | p19 |
-| `/api/workflows/{id}/activities/{activityId}/audit` | GET | ADMIN | p19 Activity Audit |
-| `/api/workflows/{id}/suspend`, `/resume`, `/terminate`, `/retry` | POST | ADMIN | p19 |
-| `/api/workflows/{id}/variables/{staticId}` | PUT | ADMIN | p19 Update Variable |
-
-Errors: 400 validation (required, max length), 401 not logged in, 403 role, 404 unknown id, 409 lost update, foreign-key conflict, or operation not allowed in the current state.
-
-### 12.5 Page → React route list
-
-| APEX page | Name | React route | Presentation | Roles |
-|---|---|---|---|---|
-| 0 | Global Page | application shell (side menu, top bar with user name and Sign Out, breadcrumb) | layout | all |
-| 9999 | Login Page | `/login` | page | public |
-| 1 | Home | `/` | page | all |
-| 10 | Employee Drill Down | `/drill-down?departmentId=` or `?jobId=` | modal over Home | all |
-| 2 | Employees | `/employees` | page | all |
-| 3 | Employee Form | `/employees/new`, `/employees/:id/edit` | drawer over Employees | all |
-| 5 | Employee Details | `/employees/:id` | page | all |
-| 4 | Employee Hierarchy | `/employees/hierarchy` | page | all |
-| 22 | Quick Edit | `/employees/quick-edit` | page | all |
-| 6 | Departments | `/departments` | page | all |
-| 13 | Department Form | `/departments/:id/edit` (`/departments/new` without a button, U2) | modal over Departments | all |
-| 11 | Locations | `/locations` | page | all |
-| 14 | Location Form | `/locations/:id/edit` (`/locations/new` without a button, U2) | modal over Locations | all |
-| 8 | Job Titles | `/jobs` | page | all |
-| 9 | Charts | `/jobs/charts` | page | all |
-| 15 | Requests | `/requests` | page | all |
-| 16 | Request Form | `/requests/new`, `/requests/:id` | modal over Requests | all |
-| 17 | Calendar | `/requests/calendar` | page | all |
-| 21 | Tasks | `/tasks` | page; menu entry for MANAGER, ADMIN | all |
-| 7 | Task Details | `/tasks/:id` | drawer over Tasks | MANAGER, ADMIN |
-| 18 | Workflows | `/workflows` | page; menu entry for ADMIN | ADMIN |
-| 19 | Workflow Form | `/workflows/:id` | drawer over Workflows | ADMIN |
-
-Navigation menu of the target (from `lists.yaml`): Home; Employees › Hierarchy, Quick Edit; Departments › Locations; Job Titles › Charts; Requests › Calendar, Tasks (MANAGER, ADMIN), Workflows (ADMIN). Breadcrumbs follow `breadcrumbs.yaml`.
-
-## 13. Detailed page inventory
-
-One sub-section per page of f101 in page order, each with regions and their type, source SQL, items, buttons, validations, computations, processes, dynamic actions, branches, authorization and the f102 difference. Facts that hold for every page:
-
-- No page has a page group, a page-level authorization scheme, a computation, or page-level JavaScript/CSS.
-- Validations and a branch exist only on page 7.
-- Page access protection is "Arguments Must Have Checksum", form auto-complete is off.
-- Pages 7, 18, 19, 21 and 9999 are identical in f101 and f102.
-
-A mechanically generated census of every component follows the prose descriptions.
-
-### Page 0 — Global Page
-`p00000.yaml` contains only `id: 0` and `name: Global Page`. No regions, items, buttons, processes or dynamic actions. Identical in f101 and f102.
-
-
-### Page 1 — Home (dashboard)
-No items, buttons, processes, dynamic actions. Six regions, all in BODY, no breadcrumb region:
-
-| Seq | Region | Type | Details |
-|---|---|---|---|
-| 10 | KPI Cards | Cards (template Cards Container, grid, auto columns, pagination Scroll) | title=`TITLE`, body=`VALUE`, icon class column=`ICON` (position Start); `LINK` column selected but unused (no card action) |
-| 20 | Employees Distribution by Department | Chart: Donut, height 300, "other" threshold 0.04, value Decimal 0 dp, legend shown | label=`DEPARTMENT_NAME`, value=`TOTAL_EMPLOYEES`; **slice link -> page 10 with `P10_DEPARTMENT_ID=&DEPARTMENT_ID.`** |
-| 30 | Employees by Hire Date | Chart: Area, vertical, not stacked, height 300, legend hidden, x-axis title `Year`, y Decimal 0 dp | label=`YEAR`, value=`TOTAL_EMPLOYEES` |
-| 40 | Employees Distribution by Job Title | Chart: Pie, height 300, "other" threshold 0.05, legend shown | label=`JOB_TITLE`, value=`TOTAL_EMPLOYEES`; **slice link -> page 10 with `P10_JOB_ID=&JOB_ID.`** |
-| 50 | `Salary Growth Over the Years by Department ` (name has a trailing space) | Chart: Area, vertical, **stacked**, height 300, fill gaps / render gap as zero, sort Label Ascending, legend shown, x title `Year` | 5 hard-coded series (below); series-name=`DEPARTMENT_NAME`, label=`YEAR`, value=`CUMULATIVE_SALARY` |
-| 60 | Salary Distribution by Department | Chart: Range (series type Bar Range), horizontal, height 300, legend hidden, y title `Salary ($)` | label=`DEPARTMENT_NAME`, low=`MIN_SALARY`, high=`MAX_SALARY` (median/average selected but not mapped) |
-
-KPI Cards (`export/f101/readable/application/pages/p00001.yaml`):
-```sql
-SELECT
-    'Total Employees' AS title,
-    to_char(count(*)) AS value,
-    'fa fa-users'     AS icon,
-    NULL              AS link
-FROM
-    employees
-UNION ALL
-SELECT
-    'Departments',
-    to_char(COUNT(DISTINCT department_id)),
-    'fa fa-building-o',
-    NULL
-FROM
-    employees
-UNION ALL
-SELECT
-    'Average Salary',
-    to_char(
-        round(
-            avg(salary),
-            0
-        ),
-        'FML999G999G999G990'
-    ),
-    'fa fa-money-bag',
-    NULL
-FROM
-    employees
-UNION ALL
-SELECT
-    'New Hires This Year',
-    to_char(count(*)),
-    'fa fa-briefcase',
-    NULL
-FROM
-    employees
-WHERE
-    EXTRACT(YEAR FROM hire_date) = EXTRACT(YEAR FROM sysdate)
-```
-Quirk: "Departments" counts distinct `department_id` **in EMPLOYEES** (departments with at least one employee), not rows of DEPARTMENTS.
-
-Employees Distribution by Department (f101):
-```sql
-SELECT
-    d.department_name,
-    d.department_id,
-    COUNT(DISTINCT e.employee_id) AS total_employees
-FROM
-         employees e
-    JOIN departments d ON e.department_id = d.department_id
-GROUP BY
-    d.department_name,
-    d.department_id
-```
-Employees Distribution by Job Title (f101):
-```sql
-SELECT
-    j.job_title,
-    j.job_id,
-    COUNT(DISTINCT e.employee_id) AS total_employees
-FROM
-         employees e
-    JOIN jobs j ON e.job_id = j.job_id
-GROUP BY
-    j.job_title,
-    j.job_id
-ORDER BY
-    3 ASC
-```
-Employees by Hire Date (note hard-coded `>= 2014` and the trailing `;` in the source):
-```sql
-select
-    extract(year from e.hire_date) as year,
-    count(distinct e.employee_id)  as total_employees
-from
-    employees e
-group by
-    extract(year from e.hire_date)
-having
-    extract(year from e.hire_date) >= 2014
-order by
-    year asc;
-```
-Salary Distribution by Department (only departments with more than 2 employees):
-```sql
-select
-    d.department_name,
-    min(e.salary)           as min_salary,
-    max(e.salary)           as max_salary,
-    round(median(e.salary)) as median_salary,
-    round(avg(e.salary))    as average_salary
-from employees e
-     join departments d 
-       on d.department_id = e.department_id
-group by
-    d.department_name
-having 
-    count(employee_id) > 2
-order by
-    d.department_name asc
-```
-Salary Growth: five series with identical SQL except the final filter. Series (execution sequence -> department id): Finance (10 -> `100`), IT (20 -> `60`), Purchasing (30 -> `30`), Shipping (40 -> `50`), Sales (50 -> `80`). Shipping series verbatim:
-```sql
-SELECT
-    x.year,
-    x.department_name,
-    h.sum_salary,
-    SUM(NVL(h.sum_salary,0))
-    OVER(
-        ORDER BY
-            TO_NUMBER(x.year)
-        ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
-    ) AS cumulative_salary
-FROM
-    (
-        SELECT
-            y.year,
-            d.department_id,
-            d.department_name
-        FROM
-                 (
-                SELECT
-                    to_char(add_months(trunc(sysdate, 'YEAR'),
-                                       - 12 * level + 1),
-                            'YYYY') AS year
-                FROM
-                    dual
-                CONNECT BY
-                    level <= 10
-            ) y
-            CROSS JOIN departments d
-    ) x
-    LEFT JOIN (
-        SELECT
-            e.department_id,
-            to_char(EXTRACT(YEAR FROM e.hire_date)) AS year,
-            SUM(e.salary)                           AS sum_salary
-        FROM
-            employees e
-        GROUP BY
-            e.department_id,
-            to_char(EXTRACT(YEAR FROM e.hire_date))
-    ) h ON x.year = h.year
-           AND x.department_id = h.department_id
-WHERE
-    x.department_id = 50 -- Shipping
-ORDER BY
-    x.year ASC,
-    x.department_name ASC,
-    h.sum_salary
-```
-(other series end with `x.department_id = 80 -- Sales`, `= 60 -- IT`, `= 30 -- Purchasing`, `= 100 -- Finance`.)
-Semantics/quirks: the year generator is `add_months(trunc(sysdate,'YEAR'), -12*level+1)` for level 1..10 -> months offset -11, -23, ... i.e. February of (current year-1) ... (current year-10): **the current year is excluded; 10 years ending last year**. "Salary growth" is the running total of current salaries of employees grouped by hire year (not historical payroll).
-
-**f102 diff (page 1):** authentication `Page Requires Authentication`; the two distribution queries do not select/group by the id column (`d.department_id` / `j.job_id` removed; job query orders by `2 ASC`) and **neither chart has a link** (page 10 does not exist in f102). Everything else identical.
-
-
-### Page 2 — Employees (Interactive Report)
-Regions: `Breadcrumb` (Title Bar, shared breadcrumb) and `Employees` — Interactive Report, SQL:
-```sql
-select
-    employee_id,
-    first_name,
-    last_name,
-    hire_date,
-    department_id,
-    job_id,
-    salary,
-    commission_pct,
-    manager_id,
-    email,
-    phone_number,
-    null as edit,
-    null as details
-from
-    employees
-order by
-    employee_id asc
-```
-IR settings: link column excluded; pagination `Row Ranges X to Y` bottom-right; search bar (search field, finder drop-down, reports select list; no rows-per-page selector); Actions menu with filter, select columns, rows per page, sort, control break, highlight, compute, aggregate, chart, group by, pivot, flashback, save report (no save public), reset, help, download (CSV, HTML, Excel, PDF, send as e-mail), subscription; heading fixed to page; no-data message `No data found.` Default saved report "Primary Report" (alias 70451) displays, in order: `EDIT:DETAILS:EMPLOYEE_ID:FIRST_NAME:LAST_NAME:EMAIL:DEPARTMENT_ID:JOB_ID:HIRE_DATE:SALARY` (`f101.sql` `create_worksheet_rpt`), no default sort beyond the SQL order.
-
-| Column | Seq | Type | Heading | Format / LOV / link | Security |
-|---|---|---|---|---|---|
-| EDIT | 10 | Link | Edit | -> page 3, `P3_EMPLOYEE_ID=#EMPLOYEE_ID#`; text `<span role="img" aria-label="Edit" class="fa fa-edit" title="Edit"></span>` | **f101: `Must Not Be Public User`**; f102: none |
-| DETAILS | 20 | Link | Details | -> page 5, `P5_EMPLOYEE_ID=#EMPLOYEE_ID#`; text `<span role="img" aria-label="Details" class="fa fa-glasses" title="Details"></span>` | – |
-| EMPLOYEE_ID | 40 | Plain Text (PK) | Employee ID | – | – |
-| FIRST_NAME | 50 | Plain Text | First Name | – | – |
-| LAST_NAME | 60 | Plain Text | Last Name | – | – |
-| HIRE_DATE | 70 | Plain Text | Hire Date | `YYYY-MM-DD` | – |
-| DEPARTMENT_ID | 80 | Plain Text (LOV) | Department | LOV DEPARTMENTS | – |
-| JOB_ID | 90 | Plain Text (LOV) | Job | LOV JOBS | – |
-| MANAGER_ID | 100 | Plain Text (LOV) | Manager | LOV MANAGERS | – (not in default report) |
-| SALARY | 110 | Plain Text | Salary | `FML999G999G999G999G990D00` | – |
-| COMMISSION_PCT | 120 | Plain Text | Commission % | `999990D00` | – (not in default report) |
-| EMAIL | 130 | Plain Text | Email | – | – |
-| PHONE_NUMBER | 140 | Plain Text | Phone Number | – | – (not in default report) |
-
-Button `CREATE` (label Create, hot, in Employees region): redirect to page 3 clearing cache of page 3 (`f?p=&APP_ID.:3:&APP_SESSION.::&DEBUG.:3::`). **f101 server-side condition: `User is Authenticated (not public)`**; f102: no condition.
-Dynamic action `Edit Report - Dialog Closed`: event Dialog Closed on region Employees -> action Refresh region Employees.
-No items, processes, validations, branches.
-**f102 diff:** authentication required; EDIT column without authorization; CREATE without condition (redundant there because the page already requires login).
-
-
-### Page 3 — Employee Form (modal drawer)
-Regions: `Employee Form` (Form on table `EMPLOYEES`, operations Add/Update/Delete Row, lost-update detection `Row Values`), `Buttons` (static, Buttons Container).
-
-| Item | Seq | Type | Label | Column / data type | Required | Max length | Notes |
-|---|---|---|---|---|---|---|---|
-| P3_EMPLOYEE_ID | 10 | Display Only (sent on submit) | Employee Id | EMPLOYEE_ID NUMBER, **primary key** | – | – | Checksum required (session level). Not editable: PK must be generated by the DB on insert (`return-primary-key(s)-after-insert: true`) |
-| P3_FIRST_NAME | 20 | Text Field | First Name | FIRST_NAME VARCHAR2 | **yes** | 20 | |
-| P3_LAST_NAME | 30 | Text Field | Last Name | LAST_NAME VARCHAR2 | yes | 25 | |
-| P3_DEPARTMENT_ID | 40 | Select List | Department | DEPARTMENT_ID NUMBER | **yes** | – | LOV DEPARTMENTS, null option shown, extra values shown |
-| P3_JOB_ID | 50 | Select List | Job | JOB_ID VARCHAR2 | yes | – | LOV JOBS, null option |
-| P3_HIRE_DATE | 70 | Date Picker (popup, no time) | Hire Date | HIRE_DATE DATE | yes | 255 | format `YYYY-MM-DD`, no min/max |
-| P3_SALARY | 80 | Number Field | Salary | SALARY NUMBER | **yes** | 255 | format `FML999G999G999G999G990D00`; no min/max |
-| P3_COMMISSION_PCT | 90 | Number Field | Commission % | COMMISSION_PCT NUMBER | no | 255 | no min/max |
-| P3_EMAIL | 100 | Text Field (subtype Text, not Email) | Email | EMAIL VARCHAR2 | yes | 25 | no format validation |
-| P3_PHONE_NUMBER | 110 | Text Field | Phone Number | PHONE_NUMBER VARCHAR2 | no | 20 | |
-| P3_MANAGER_ID | 120 | Select List | Manager | MANAGER_ID NUMBER | no | – | LOV MANAGERS, null option |
-
-No text trimming/case change on any text item.
-
-| Button | Label | Action | Condition | Authorization (f101) | Notes |
-|---|---|---|---|---|---|
-| CANCEL (seq 10) | Cancel | Defined by Dynamic Action | – | – | DA `Cancel Dialog` (Click -> Cancel Dialog) |
-| DELETE (20) | Delete | Submit Page, DB action SQL DELETE, **validations not executed** | `P3_EMPLOYEE_ID` is NOT NULL | Must Not Be Public User | confirmation `&APP_TEXT$DELETE_MSG!RAW.`, style Danger; f101 adds CSS `t-Button--danger` |
-| SAVE (30) | Apply Changes | Submit Page, SQL UPDATE, validations executed, hot | `P3_EMPLOYEE_ID` is NOT NULL | Must Not Be Public User | |
-| CREATE (40) | Create | Submit Page, SQL INSERT, validations executed, hot | `P3_EMPLOYEE_ID` is NULL | Must Not Be Public User | |
-
-Processes: (1) `Initialize form Employee Form` — Form Initialization, Before Header. (2) `Process form Employee Form` — Automatic Row Processing (DML), Processing seq 10, target = region source, prevent lost updates, lock row, return PK after insert, errors inline in notification. (3) `Close Dialog` — Processing seq 50, condition `Request is contained in Value` = `CREATE,SAVE,DELETE`, show success messages. No validations/computations/branches; no custom success message text.
-Reached from: p2 CREATE button (cache cleared) and p2 EDIT link. On close, p2 refreshes its report.
-**f102 diff:** the three submit buttons have **no** authorization scheme (page already requires authentication in both apps) and DELETE lacks `t-Button--danger`. Otherwise identical.
-
-
-### Page 4 — Employee Hierarchy
-Regions: `Breadcrumb`; `Hierarchy` — Tree, SQL:
-```sql
-select case when connect_by_isleaf = 1 then 0
-            when level = 1             then 1
-            else                           -1
-       end as status, 
-       level, 
-       "EMPLOYEE_NAME" as title, 
-       'fa fa-user' as icon, 
-       "EMPLOYEE_ID" as value, 
-       job_title as tooltip, 
-       null as link 
-from "#OWNER#"."EMP_HIERARCHY_VIEW"
-start with "MANAGER_ID" is null
-connect by prior "EMPLOYEE_ID" = "MANAGER_ID"
-order siblings by "EMPLOYEE_NAME"
-```
-Tree settings: label `TITLE`, value `VALUE`, status `STATUS`, level `LEVEL`, hierarchy "Not Computed", tooltip column `TOOLTIP` (job title), icon column `ICON`, single click activates node link -> **page 5 with `P5_EMPLOYEE_ID=&VALUE.`**. Roots = employees with NULL manager; siblings ordered by name. STATUS: leaf=0, root=1 (expanded), other=-1 (collapsed).
-Buttons (in Hierarchy region): `EXPAND_ALL` "Expand All" (seq 10), `CONTRACT_ALL` "Collapse All" (seq 20), both "Defined by Dynamic Action". Dynamic actions: `EXPAND_ALL` (Click -> Expand Tree on Hierarchy), `CONTRACT_ALL` (Click -> Collapse Tree on Hierarchy).
-No items/processes. **f102 diff:** authentication only.
-
-
-### Page 5 — Employee Details
-Page template Left Side Column. Title/breadcrumb use `&P5_FIRST_NAME. &P5_LAST_NAME.`.
-
-| Region | Type | Position | Source |
-|---|---|---|---|
-| Employee | Static Content (no content; container) | left column (REGION_POSITION_02), seq 10 | – |
-| Details | Classic Report, report template `Contextual Info`, sub-region of Employee | – | table `EMPLOYEES`, where `employee_id = :P5_EMPLOYEE_ID`, 15 rows |
-| Breadcrumb | Breadcrumb (Title Bar, css `has-header-actions`) | REGION_POSITION_01 | shared breadcrumb |
-| Region Display Selector | mode View Single Region (tabs), icons shown, no "Show All", remember selection By User | BODY seq 40 | tabs = Department, Hierarchy, Job History |
-| Department | Classic Report, template `Value Attribute Pairs - Column`, no pagination, icon fa-building-o | BODY seq 50 | SQL below; submits P5_EMPLOYEE_ID |
-| Hierarchy | Tree, static id `hierarchy_tree`, icon fa-tree-org | BODY seq 60 | SQL below |
-| Job History | Classic Report (Standard), 15 rows, icon fa-suitcase, columns not sortable | BODY seq 70 | SQL below; submits P5_EMPLOYEE_ID |
-
-Details columns (seq: heading): 10 Employee Id, 20 First Name, 30 Last Name, 40 Email, 50 Department (LOV DEPARTMENTS), 60 Job (LOV JOBS), 70 Hire Date (`YYYY-MM-DD`), 80 Salary (`FML999G999G999G999G990D00`), 100 Phone Number, 120 Manager (LOV MANAGERS), COMMISSION_PCT **Hidden**.
-
-Department (note trailing `;` in source):
-```sql
-SELECT
-    d.department_id,
-    d.department_name,
-    d.manager_id,
-    l.street_address,
-    l.postal_code,
-    l.city,
-    l.state_province,
-    c.country_name,
-    r.region_name
-FROM
-         employees e
-    JOIN departments d ON d.department_id = e.department_id
-    JOIN locations   l ON l.location_id = d.location_id
-    JOIN countries   c ON c.country_id = l.country_id
-    JOIN regions     r ON r.region_id = c.region_id
-WHERE
-    e.employee_id = :P5_EMPLOYEE_ID;
-```
-Headings: Department Id, Department Name, Department Manager (LOV MANAGERS), Street Address, Postal Code, City, State Province, Country Name, Region Name. Inner joins: an employee whose department has no location shows no row.
-
-Job History (display order: Start Date, End Date (`YYYY-MM-DD`), Years, Job, Department):
-```sql
-SELECT
-    j.job_title,
-    d.department_name,
-    h.start_date,
-    h.end_date,
-    round(months_between(h.end_date, h.start_date) / 12,
-          1) AS years
-FROM
-         job_history h
-    JOIN departments d ON d.department_id = h.department_id
-    JOIN jobs        j ON j.job_id = h.job_id
-WHERE
-    h.employee_id = :p5_employee_id
-ORDER BY
-    h.start_date DESC
-```
-Hierarchy (management chain from the employee up to the top):
-```sql
-SELECT
-    x.employee_id,
-    x.employee_name || ' (' || x.job_title || ')' as employee_name,
-    x.manager_id,
-    x.job_title,
-    x.icon,
-    ROW_NUMBER()
-    OVER(
-        ORDER BY
-            x.hierarchy_level DESC
-    ) AS hierarchy_level
-FROM
-    (
-        SELECT
-            e.first_name
-            || ' '
-            || e.last_name AS employee_name,
-            e.employee_id,
-            e.manager_id,
-            j.job_title,
-            level          AS hierarchy_level,
-            'fa fa-user'   AS icon
-        FROM
-                 employees e
-            JOIN jobs j ON e.job_id = j.job_id
-        START WITH
-            e.employee_id = :P5_EMPLOYEE_ID
-        CONNECT BY
-            e.employee_id = PRIOR e.manager_id
-    ) x
-```
-Tree settings: hierarchy "Computed with SQL", node id `EMPLOYEE_ID`, parent key `MANAGER_ID`, start tree with "Value is NULL" (top manager is the root, selected employee is the deepest node), label `EMPLOYEE_NAME` ("First Last (Job Title)"), tooltip `JOB_TITLE`, icon column `ICON`; node click -> **page 5 with `P5_EMPLOYEE_ID=&EMPLOYEE_ID.`**.
-
-Items (all Hidden, value protected, no parent region, source Null "only when current value in session state is null"): `P5_EMPLOYEE_ID` (seq 10), `P5_FIRST_NAME` (20), `P5_LAST_NAME` (30).
-Button `Up` (label "Navigate Up", icon button fa-arrow-up, in Breadcrumb region): redirect to page 2.
-Dynamic action `Expand Tree`: Page Load -> Expand Tree on region Hierarchy.
-Process `Select First and Last Name` — Execute Code, Before Header, seq 10, no condition:
-```sql
-BEGIN
-    SELECT
-        FIRST_NAME,
-        LAST_NAME
-    INTO
-        :P5_FIRST_NAME,
-        :P5_LAST_NAME
-    FROM
-        EMPLOYEES
-    WHERE
-        EMPLOYEE_ID = :P5_EMPLOYEE_ID;
-END;
-```
-Quirk: unknown/NULL `P5_EMPLOYEE_ID` raises `NO_DATA_FOUND` (page error). No edit capability on this page. Reached from p2 Details link, p4 tree, p5 tree.
-**f102 diff:** authentication only.
-
-
-### Page 6 — Departments (faceted search + cards)
-Page template Left Side Column.
-
-| Region | Type | Position | Notes |
-|---|---|---|---|
-| Breadcrumb | Breadcrumb | REGION_POSITION_01 | |
-| Search | Faceted Search filtering `Search Results` | left column | no batching, total row count shown, current facets shown in `#active_facets`, charts in dialog (top 10) |
-| Button Bar | Static Content, HTML `<div id="active_facets"></div>` | BODY seq 10 | hosts RESET button |
-| Search Results | Cards, layout Horizontal (Row), PK `DEPARTMENT_ID`, icon class `fa-building-o` (Start) | BODY seq 20 | title=`TITLE`, subtitle=`SUBTITLE`, body=`BODY`, secondary body=`SECONDARY_BODY`; **Full Card action -> page 13 with `P13_DEPARTMENT_ID=&DEPARTMENT_ID.`** |
-
-```sql
-SELECT
-    d.department_id,
-    d.department_name,
-    d.manager_id,
-    l.street_address,
-    l.postal_code,
-    l.city,
-    l.state_province,
-    c.country_id,
-    r.region_name,
-    d.department_name as title,
-    l.city || nvl2(l.state_province, ', ' || l.state_province, null) as subtitle,
-    l.street_address || nvl2(l.postal_code, ', ' || l.postal_code, null) as body,
-    c.country_id || ', ' || r.region_name as secondary_body
-FROM
-         departments d
-    JOIN locations l ON d.location_id = l.location_id
-    JOIN countries c ON c.country_id = l.country_id
-    JOIN regions   r ON r.region_id = c.region_id;
-```
-Order-by item `P6_ORDER_BY` (Select List in the cards region's ORDER_BY_ITEM slot, label "Order By", required, no null option, default static `DEPARTMENT_NAME`). Region order-by definitions: key `DEPARTMENT_NAME` -> `"DEPARTMENT_NAME" asc`, key `STATE_PROVINCE` -> `"STATE_PROVINCE" asc`; but the item's static LOV is only `STATIC2:Department Name;DEPARTMENT_NAME` (State Province not selectable).
-
-Facets (display seq): `P6_SEARCH` (10, Search, Row Search, input at top; columns `DEPARTMENT_NAME,STREET_ADDRESS,POSTAL_CODE,CITY,STATE_PROVINCE,COUNTRY_ID,COUNTRY_NAME,REGION_NAME` — `COUNTRY_NAME` is not in the query), `P6_CITY` (20, City), `P6_STATE_PROVINCE` (30, State Province), `P6_COUNTRY_ID` (50, Country — shows the 2-letter id), `P6_REGION_NAME` (60, Region). All four are Checkbox Groups over distinct values, ascending, no null option, counts computed and shown, zero-count entries hidden, sorted by top counts, max 7 entries displayed, not collapsible. (The YAML lists the same five again under `filters:` with identical sources.)
-Button `RESET` (label Reset): redirect to page 6 with clear-cache `RR,6`.
-No dynamic actions, no processes: **no "Create department" button exists anywhere** (page 13 is reachable only via a card = edit), and there is no Dialog Closed refresh.
-Quirk: inner joins hide departments without a location (and locations without country/region).
-**f102 diff:** authentication only.
-
-
-### Page 7 — Task Details (identical in f101 and f102)
-
-File `export/f101/readable/application/pages/p00007.yaml`. Modal drawer; duplicate submissions **not** allowed ("No - Prevent page from being re-posted"); reached from the task definition's details URL (page 21 card title) with `P7_TASK_ID` and clear-cache `RP,7`.
-
-#### Regions
-
-| Seq | Region | Type | Parent / slot | Source | Server-side condition |
-|---|---|---|---|---|---|
-| 60 | Subject | Dynamic Content (PL/SQL function body returning CLOB) | BODY | below | none |
-| 80 | Overview | Classic Report, template "Value Attribute Pairs - Column" | BODY | below | none |
-| 90 | Edit Task | Static Content, Buttons Container | BODY | | none |
-| 100 | Delegate | Static Content, Inline Popup, `data-parent-element="#OPEN_DELEGATE_DIALOG"` | Edit Task | | `apex_approval.is_allowed (p_task_id => :P7_TASK_ID, p_operation => apex_approval.c_task_op_delegate )` |
-| 110 | Priority | Inline Popup (`#OPEN_PRIORITY_DIALOG`) | Edit Task | | `… c_task_op_set_priority` |
-| 120 | Due | Inline Popup (`#OPEN_DUE_DIALOG`) | Edit Task | | `… c_task_op_set_due_date` |
-| 130 | Request Information | Inline Popup | Edit Task | | `… c_task_op_request_info` |
-| 140 | Submit Information | Inline Popup | Edit Task | | `… c_task_op_submit_info` |
-| 150 | Invite Participant | Inline Popup | Edit Task | | `… c_task_op_add_owner` |
-| 160 | Remove Participant | Inline Popup (`#OPEN_REMOVE_PARTICIPANT_DIALOG`) | Edit Task | | `… c_task_op_remove_owner` |
-| 170 | Cancel Task | Inline Popup (`#OPEN_CANCEL_TASK_DIALOG`), HTML `<p>Do you really want to cancel this task?</p><p>This will mark the task as no longer needed.</p>` | Edit Task | | `… c_task_op_cancel` |
-| 170 | Details | Classic Report, template "Value Attribute Pairs - Row", region template Content Block | BODY | below | none |
-| 180 | Edit Parameters | Inline Popup (`#OPEN_EDIT_PARAMETERS_DIALOG`) | Details | | `… c_task_op_set_params` |
-| 190 | Comments | Classic Report, report template Comments | BODY | below | none |
-| 200 | History | Static Content, Collapsible | BODY | | none |
-| 20 | History (inner) | Classic Report, 20 rows | History | below | none |
-| 210 | Buttons | Static Content, Buttons Container | REGION_POSITION_03 | | none |
-
-All `is_allowed` conditions have the form:
-
-```sql
-apex_approval.is_allowed (
-    p_task_id   => :P7_TASK_ID,
-    p_operation => apex_approval.c_task_op_delegate )
-```
-
-Subject:
-
-```sql
-declare
-    l_result clob;
-begin
-    select to_clob(replace(replace(replace('
-            <div class="a-CardView has-title has-badge">
-              <div class="a-CardView-header">
-                <div class="a-CardView-headerBody">
-                  <h3 class="a-CardView-title">#SUBJECT#</h3>
-                </div>
-                <div class="a-CardView-badge #BADGE_CSS_CLASSES#" title="#BADGE_TEXT#">
-                  <span class="a-CardView-badgeValue">#BADGE_TEXT#</span>
-                </div>
-              </div>
-            </div>',
-           '#SUBJECT#'          , subject          ),
-           '#BADGE_TEXT#'       , badge_text       ),
-           '#BADGE_CSS_CLASSES#', badge_css_classes) )
-      into l_result
-      from table ( apex_approval.get_tasks (
-                       p_context => 'SINGLE_TASK',
-                       p_task_id => :P7_TASK_ID ) );
-    return l_result;
-exception
-    when no_data_found then
-        return l_result;
-end;
-```
-
-Overview (headings Category, Initiated [`SINCE`], Initiator, Owner, Priority, Due [`SINCE`], Outcome):
-
-```sql
-select task_def_name        as category,
-       created_on           as initiated,
-       initiator            as initiator,
-       actual_owner         as owner,
-       priority_level       as priority,
-       due_on               as due,
-       outcome
-  from table ( apex_approval.get_tasks (
-                   p_context => 'SINGLE_TASK',
-                   p_task_id => :P7_TASK_ID ) )
-```
-
-Details (for this app: "1. Employee", "2. Reason", "3. Start Date", "4. End Date"):
-
-```sql
-select param_label,
-       param_value
-  from apex_task_parameters
- where task_id = :P7_TASK_ID
-   and is_visible = 'Y';
-```
-
-Comments (comment date format `SINCE`):
-
-```sql
-select apex_string.get_initials(created_by) as user_icon,
-       'u-color-'||ora_hash(created_by,45)  as icon_modifier,
-       created_by                           as user_name,
-       text                                 as comment_text,
-       created_on                           as comment_date,
-       null                                 as comment_modifiers,
-       null                                 as actions,
-       null                                 as attribute_1,
-       null                                 as attribute_2,
-       null                                 as attribute_3,
-       null                                 as attribute_4,
-       case when task_id != :P7_TASK_ID
-           then 'u-warning'
-           else null
-       end                                  as column_css_class
-  from apex_task_comments
- where nvl(:P7_ALL_COMMENTS, 'N') = 'N' and task_id = :P7_TASK_ID
-    or nvl(:P7_ALL_COMMENTS, 'N') = 'Y' and task_id in ( 
-                       select task_id 
-                         from apex_tasks
-                      connect by prior previous_task_id = task_id
-                        start with task_id = :P7_TASK_ID )
-```
-
-History (headings Event, [timestamp, `SINCE`], User, Message):
-
-```sql
-select event_type,
-       event_timestamp,
-       event_creator,
-       display_msg
-  from table ( apex_approval.get_task_history (
-                   p_task_id     => :P7_TASK_ID,
-                   p_include_all => :P7_ALL_HISTORY ) )
-```
-
-#### Items
-
-| Item | Type | Region | Label | Details |
-|---|---|---|---|---|
-| P7_TASK_ID | Hidden, value protected | page | | checksum required (session level) |
-| P7_SUCCESS_MESSAGE | Hidden, value protected | page | | "Restricted - May not be set from browser" |
-| P7_NEW_OWNER | Select List | Delegate | New Owner | LOV `select disp, val from table ( apex_approval.get_task_delegates ( p_task_id => :P7_TASK_ID ) )`; no null value |
-| P7_NEW_PRIORITY | Radio Group, 1 column | Priority | New Priority | LOV `UNIFIED_TASK_LIST.LOV.PRIORITY`; source `select priority from apex_tasks where task_id = :P7_TASK_ID` |
-| P7_NEW_DUE_DATE | Date Picker, inline, with time, 5-minute increment, month/year picker, clear button | Due | New Due Date | format `YYYY-MM-DD HH24:MI`; source `select to_char(due_on, 'YYYY-MM-DD HH24:MI') from apex_tasks where task_id = :P7_TASK_ID`, always replacing session state |
-| P7_REQUEST_TEXT | Textarea, max 4000 | Request Information | Message | |
-| P7_SUBMIT_TEXT | Textarea, max 4000 | Submit Information | Message | |
-| P7_NEW_POTENTIAL_OWNER | Text Field, max 100 | Invite Participant | New Potential Owner | required template; free text user name |
-| P7_POTENTIAL_OWNER | Select List | Remove Participant | Potential Owner | same LOV query as P7_NEW_OWNER (`get_task_delegates`) |
-| P7_PARAMETER | Select List | Edit Parameters | Parameter | LOV `select param_label, param_static_id from apex_task_parameters where task_id = :P7_TASK_ID and is_updatable = 'Y'` |
-| P7_NEW_VALUE | Text Field, max 100 | Edit Parameters | New Value | required template |
-| P7_ALL_COMMENTS | Checkbox Y/N, default N | Comments | Include comments from expired tasks | rendered only when `select task_id from apex_tasks where task_id = :P7_TASK_ID and previous_task_id is not null` returns rows |
-| P7_COMMENT_TEXT | Textarea, max 2000 | Comments | Comment | |
-| P7_ALL_HISTORY | Checkbox Y/N, default N | History | Include history from expired tasks | same rows-returned condition |
-
-#### Buttons
-
-Each `OPEN_*` button has a static id equal to its name and opens the matching inline popup through a dynamic action; each is rendered only when `apex_approval.is_allowed` returns true for the listed operation.
-
-| Button | Label | Region / slot | Action | Condition (operation constant) |
-|---|---|---|---|---|
-| RELEASE | Release | Edit Task / PREVIOUS, seq 10 | Submit Page | `c_task_op_release` |
-| OPEN_DELEGATE_DIALOG | Delegate | Edit Task, seq 20 | Dynamic Action | `c_task_op_delegate` |
-| OPEN_PRIORITY_DIALOG | Change Priority | Edit Task, seq 30 | Dynamic Action | `c_task_op_set_priority` |
-| OPEN_DUE_DIALOG | Change Due Date | Edit Task, seq 40 | Dynamic Action | `c_task_op_set_due_date` |
-| OPEN_REQUEST_INFORMATION_DIALOG | Request Information | Edit Task, seq 50 | Dynamic Action | `c_task_op_request_info` |
-| OPEN_SUBMIT_INFORMATION_DIALOG | Submit Information | Edit Task, seq 60 | Dynamic Action | `c_task_op_submit_info` |
-| OPEN_INVITE_PARTICIPANT_DIALOG | Invite Participant | Edit Task, seq 70 | Dynamic Action | `c_task_op_add_owner` |
-| OPEN_REMOVE_PARTICIPANT_DIALOG | Remove Participant | Edit Task, seq 80 | Dynamic Action | `c_task_op_remove_owner` |
-| OPEN_CANCEL_TASK_DIALOG | Cancel Task | Edit Task, seq 90 | Dynamic Action | `c_task_op_cancel` |
-| RENEW | Renew Task | Edit Task, seq 100 | Submit Page | `c_task_op_renew` |
-| OPEN_EDIT_PARAMETERS_DIALOG | Edit | Details, seq 110 | Dynamic Action | `c_task_op_set_params` |
-| DELEGATE | Delegate | Delegate / EDIT, hot | Submit Page | none (region is conditional) |
-| SET_PRIORITY | Change Priority | Priority / EDIT, hot | Submit Page | none |
-| SET_DUE | Change Due Date | Due / EDIT, hot | Submit Page | none |
-| REQUEST_INFORMATION | Request Information | Request Information / EDIT, hot | Submit Page | none |
-| SUBMIT_INFORMATION | Submit Information | Submit Information / EDIT, hot | Submit Page | none |
-| INVITE_PARTICIPANT | Invite Participant | Invite Participant / EDIT, hot | Submit Page | none |
-| REMOVE_PARTICIPANT | Remove Participant | Remove Participant / EDIT, hot | Submit Page | none |
-| CANCEL_TASK | Cancel Task | Cancel Task / EDIT, hot | Submit Page | none |
-| UPDATE_PARAMETER | Apply Changes | Edit Parameters / EDIT, hot | Submit Page | none |
-| ADD_COMMENT | Add Comment | Comments / EDIT, seq 30 | Dynamic Action | none |
-| CANCEL | Cancel | Buttons / CLOSE | Dynamic Action, no validations | none |
-| CLAIM | Claim Task | Buttons / CREATE, seq 10, hot | Submit Page | `c_task_op_claim` |
-| REJECT | Reject | Buttons / CREATE, seq 30 | Submit Page | `c_task_op_reject` |
-| APPROVE | Approve | Buttons / CREATE, seq 40, hot | Submit Page | `c_task_op_approve` |
-
-#### Validations
-
-| Seq | Name | Type | Error message | When button pressed |
-|---|---|---|---|---|
-| 10 | New Potential Owner | Item is NOT NULL `P7_NEW_POTENTIAL_OWNER` | "Please provide a new potential owner" (inline with field) | INVITE_PARTICIPANT |
-| 20 | New Value | Item is NOT NULL `P7_NEW_VALUE` | "Please provide a new parameter value" (inline with field) | UPDATE_PARAMETER |
-
-#### Processes (point Processing; all "Human Task - Manage" on `P7_TASK_ID` unless noted; error message `#SQLERRM_TEXT#`)
-
-| Seq | Name | Operation | Extra item | Success message | When button pressed |
-|---|---|---|---|---|---|
-| 10 | Claim | Claim | | none | CLAIM |
-| 20 | Approve | Approve | | Task approved | APPROVE |
-| 30 | Reject | Reject | | Task rejected | REJECT |
-| 40 | Release | Release | | Task released - can now be claimed by others | RELEASE |
-| 50 | Delegate | Delegate | to user `P7_NEW_OWNER` | Task delegated to &P7_NEW_OWNER!HTML. | DELEGATE |
-| 60 | Change Priority | Set Priority | `P7_NEW_PRIORITY` | Task priority changed | SET_PRIORITY |
-| 70 | Change Due Date | Set Due Date | `P7_NEW_DUE_DATE` | Task due date updated | SET_DUE |
-| 80 | Request Information | Request Information | comment `&P7_REQUEST_TEXT.` | Information requested | REQUEST_INFORMATION |
-| 90 | Submit Information | Submit Information | comment `&P7_SUBMIT_TEXT.` | Information submitted | SUBMIT_INFORMATION |
-| 100 | Invite Participant | Invite Participant | to user `P7_NEW_POTENTIAL_OWNER` | Participant &P7_NEW_POTENTIAL_OWNER!HTML. added to task as potential owner | INVITE_PARTICIPANT |
-| 110 | Remove Participant | Remove Participant (exported as "Remove Participaint") | user `P7_POTENTIAL_OWNER` | Participant &P7_POTENTIAL_OWNER!HTML. removed from task. | REMOVE_PARTICIPANT |
-| 120 | Cancel Task | Cancel | | Task canceled | CANCEL_TASK |
-| 130 | Renew Task | Renew | renewed task id written back to `P7_TASK_ID` | Task renewed | RENEW |
-| 140 | Update Parameter | Update Parameter | `P7_PARAMETER`, `P7_NEW_VALUE` | Parameter updated | UPDATE_PARAMETER |
-| 150 | Set Success Message | Execute Code | | | always |
-| 160 | Close Dialog | Close Dialog, show success messages; success message `&P7_SUCCESS_MESSAGE.` | | | Request is NOT contained in `CLAIM,SET_PRIORITY,SET_DUE,INVITE_PARTICIPANT,REMOVE_PARTICIPANT,RENEW,UPDATE_PARAMETER,SAVE` |
-
-```sql
-:P7_SUCCESS_MESSAGE := apex_application.g_print_success_message;
-```
-
-Result: Approve, Reject, Release, Delegate, Request Information, Submit Information and Cancel Task close the drawer and hand the success message to page 21 (shown by its "Show Success Message" dynamic action); Claim, priority, due date, participant, renew and parameter changes keep the drawer open and reload it through the branch.
-
-#### Branch
-
-"Reload Dialog", After Processing, seq 10, redirect to the same page: `f?p=&APP_ID.:&APP_PAGE_ID.:&APP_SESSION.::&DEBUG.::P7_TASK_ID:&P7_TASK_ID.&success_msg=#SUCCESS_MSG#`.
-
-#### Dynamic actions
-
-| Name | Event | Actions |
-|---|---|---|
-| Delegate / Change Priority / Change Due Date / Request Information / Submit Information / Invite Participant / Remove Participant / Open Cancel Task Dialog / Edit Parameters (seq 10–90) | Click on the matching `OPEN_*` button | Open Region (the matching inline popup) |
-| Refresh - Comments | Change of `P7_ALL_COMMENTS` | Refresh Comments |
-| Refresh - History | Change of `P7_ALL_HISTORY` | Refresh History report |
-| Add Comment (seq 210) | Click ADD_COMMENT, client condition "Item is not null" `P7_COMMENT_TEXT` | 1 Execute Server-side Code (submits `P7_TASK_ID`, `P7_COMMENT_TEXT`); 2 Refresh Comments; 3 Clear `P7_COMMENT_TEXT`; 4 Set Focus `P7_COMMENT_TEXT`; 5 Refresh History |
-| Cancel (seq 220) | Click CANCEL | Cancel Dialog |
-
-```sql
-apex_approval.add_task_comment(
-    p_task_id => :P7_TASK_ID,
-    p_text    => :P7_COMMENT_TEXT);
-```
-
-No custom JavaScript on this page.
-
-#### Quirks
-
-- The Close Dialog exclusion list contains `SAVE`, but no button named SAVE exists.
-- Claim has no success message.
-- "Remove Participant" uses the delegates list (`get_task_delegates`) as its LOV.
-- All four task parameters are not updatable, so the "Edit" parameter popup has an empty Parameter list for this task definition.
-- Comment and history "include expired" checkboxes appear only for renewed tasks.
-
-
-### Page 8 — Job Titles (master–detail interactive grids, read-only)
-| Region | Type | Source | Notes |
-|---|---|---|---|
-| Breadcrumb | Breadcrumb | shared | |
-| Job Titles (seq 20) | Interactive Grid, **edit disabled**, select first row, default 10 rows per page (`p_rows_per_page=>10`) | view `JOB_DETAILS_VIEW` | master |
-| Region Display Selector (seq 30) | View Single Region tabs, remember By User | – | tabs: Current Employees (fa-user-check), Past Employees (fa-user-x) |
-| Current Employees (seq 40) | Interactive Grid, edit disabled, detail of Job Titles via `JOB_ID`, pagination Scroll | SQL below | |
-| Past Employees (seq 50) | Interactive Grid, edit disabled, detail of Job Titles via `JOB_ID` | SQL below | |
-
-All grids: toolbar with search column selection, search field, actions menu, reset (save button listed but editing is off); downloads CSV/HTML/XLSX/PDF.
-Job Titles columns (display seq): Job Title `JOB_TITLE` (10, VARCHAR2 35), Job Code `JOB_ID` (20, PK, VARCHAR2 10), Current Employees `CURRENT_EMPLOYEES` (40), Past Employees `PAST_EMPLOYEES` (50), Min Salary (60), Avg Salary (70), Max Salary (80) — salaries with `FML999G999G999G999G990D00`.
-Current Employees:
-```sql
-SELECT
-    e.employee_id,
-    e.first_name,
-    e.last_name,
-    e.email,
-    e.job_id,
-    e.salary,
-    e.hire_date
-FROM
-    employees e
-```
-Columns: Employee ID, First Name, Last Name, Email, JOB_ID (hidden, master column), Salary (`FML999G999G999G999G990D00`), Hire Date (`YYYY-MM-DD`).
-Past Employees:
-```sql
-SELECT
-    e.employee_id,
-    e.first_name,
-    e.last_name,
-    e.email,
-    h.job_id,
-    h.start_date,
-    h.end_date
-FROM
-         job_history h
-    JOIN employees e ON e.employee_id = h.employee_id
-```
-Columns: Employee ID (flagged PK although an employee can have several history rows per job), First Name, Last Name, Email, JOB_ID (hidden, master column), Start Date, End Date (`YYYY-MM-DD`).
-No items, buttons, dynamic actions, processes, links. **f102 diff:** authentication only.
-
-
-### Page 9 — Charts (f101 only; absent in f102)
-Breadcrumb + four chart regions (BODY, seq 10–40), no items/buttons/processes/links.
-
-| Seq | Region | Chart | Mapping |
-|---|---|---|---|
-| 10 | Percentage of Employees by Job Title | Pie, other threshold 0.04, labels shown | label `Job Title`, value `Employee Count` |
-| 20 | Average Salary by Job Title | Bar, horizontal, not stacked, labels shown, y Decimal 0 dp | label `Job Title`, value `Average Salary` |
-| 30 | Salary Range for Each Job | Line, vertical; series `Min` (value `Min Salary`) and `Max` (value `Max Salary`), solid lines | label `Job Title` |
-| 40 | Minimum and Maximum Salary for Each Job Title | Range / Bar Range, horizontal | label `Job Title`, low `Min Salary`, high `Max Salary` |
-
-```sql
-SELECT 
-    J.JOB_TITLE AS "Job Title",
-    COUNT(E.EMPLOYEE_ID) AS "Employee Count"
-FROM 
-    EMPLOYEES E
-JOIN 
-    JOBS J ON E.JOB_ID = J.JOB_ID
-GROUP BY 
-    J.JOB_TITLE
-```
-```sql
-SELECT 
-    J.JOB_TITLE AS "Job Title",
-    AVG(E.SALARY) AS "Average Salary"
-FROM 
-    EMPLOYEES E
-JOIN 
-    JOBS J ON E.JOB_ID = J.JOB_ID
-GROUP BY 
-    J.JOB_TITLE
-```
-Regions 30 (both series) and 40 use:
-```sql
-SELECT 
-    J.JOB_TITLE AS "Job Title",
-    J.MIN_SALARY AS "Min Salary",
-    J.MAX_SALARY AS "Max Salary"
-FROM 
-    JOBS J
-```
-(min/max come from the JOBS table's salary band, not from actual employee salaries.)
-
-
-### Page 10 — Employee Drill Down (f101 only; modal dialog)
-Region `Employee Drill Down`: Interactive Report on table `EMPLOYEES` with where clause
-```sql
-DEPARTMENT_ID = NVL(:P10_DEPARTMENT_ID, DEPARTMENT_ID) AND JOB_ID = NVL(:P10_JOB_ID, JOB_ID) 
-```
-Search bar on, **Actions menu off**, pagination Row Ranges X to Y; default report (alias 157458) shows 10 rows per page and columns `FIRST_NAME:LAST_NAME:DEPARTMENT_ID:JOB_ID:HIRE_DATE:EMAIL`. Columns: First Name, Last Name, Department (LOV DEPARTMENTS), Job (LOV JOBS), Email, Hire Date (`YYYY-MM-DD`); Hidden: EMPLOYEE_ID (PK), SALARY, COMMISSION_PCT, PHONE_NUMBER, MANAGER_ID. No link column.
-Items: `P10_DEPARTMENT_ID`, `P10_JOB_ID` — Hidden, value protected, source "Always, replacing any existing value in session state" (null source, so each is reset unless passed in the URL).
-No buttons, dynamic actions or processes. Called only from the two page-1 charts (one parameter at a time). Quirk: `DEPARTMENT_ID = NVL(:P10_DEPARTMENT_ID, DEPARTMENT_ID)` excludes employees whose `DEPARTMENT_ID` is NULL when drilling by job.
-
-
-### Page 11 — Locations (faceted search + map)
-Page template Left Side Column. Regions: `Breadcrumb`; `Search` (Faceted Search on `Locations`, same settings as p6); `Button Bar` (static `<div id="active_facets"></div>`); `Locations` — **Map** region (height 640, default background, zoom+compass navigation at end, rectangle zoom, scale bar, infinite map, initial position based on results, legend shown at end, metric units, lazy loading):
-```sql
-SELECT
-    d.department_name,
-    l.location_id,
-    l.street_address,
-    l.postal_code,
-    l.city,
-    l.state_province,
-    l.country_id,
-    l.latitude,
-    l.longitude,
-    l.street_address
-    || nvl2(l.postal_code, ', ' || l.postal_code, NULL)
-    || ', '
-    || l.city
-    || nvl2(l.state_province, ', ' || l.state_province, NULL) AS tooltip
-FROM
-         locations l
-    JOIN departments d ON d.location_id = l.location_id
-```
-Layer `Locations`: Points from `LONGITUDE`/`LATITUDE`, PK `LOCATION_ID`, SVG default shape scale 2, fill `#ff2d55`, no clustering, tooltip column `TOOLTIP`; **point click -> page 14 with `P14_LOCATION_ID=&LOCATION_ID.`**.
-Facets (seq): `P11_SEARCH` (10, Row Search over `STREET_ADDRESS,POSTAL_CODE,CITY,STATE_PROVINCE,COUNTRY_ID`), `P11_DEPARTMENT_NAME` (20, Department), `P11_CITY` (30), `P11_STATE_PROVINCE` (40), `P11_COUNTRY_ID` (50, Country) — checkbox groups with the same options as p6.
-Button `RESET`: redirect to page 11, clear-cache `RR,11`. No items, DAs, processes.
-Quirks: only locations that have at least one department are shown (inner join), one row per department so a location with several departments yields duplicate points with the same `LOCATION_ID`; **no "Create location" button** (page 14 reachable only from a map point = edit); no refresh after the dialog closes.
-**f102 diff:** authentication only.
-
-
-### Page 13 — Department Form (modal)
-Regions: `Department Form` (Form on table `DEPARTMENTS`, Add/Update/Delete, lost update `Row Values`), `Buttons` (static).
-
-| Item | Seq | Type | Label | Column | Required | Max length | LOV |
-|---|---|---|---|---|---|---|---|
-| P13_DEPARTMENT_ID | 10 | Display Only (sent on submit) | Department ID | DEPARTMENT_ID NUMBER, PK | – | – | – |
-| P13_DEPARTMENT_NAME | 20 | Text Field | Department Name | DEPARTMENT_NAME VARCHAR2 | **yes** | 30 | – |
-| P13_MANAGER_ID | 30 | Select List | Manager | MANAGER_ID NUMBER | no | – | MANAGERS, null option |
-| P13_LOCATION_ID | 50 | Select List | Location | LOCATION_ID NUMBER | no | – | LOCATIONS, null option |
-
-LOV `LOCATIONS` (`export/f101/readable/application/shared_components/lovs.yaml`):
-```sql
-select 
-       l.street_address
-       || nvl2(l.postal_code, ', ' || l.postal_code, null)
-       || ', ' || l.city
-       || nvl2(l.state_province, ', ' || l.state_province, null)
-       || ', ' || l.country_id
-       as display_value,
-       l.location_id as return_value
-from locations l;
-```
-Buttons, dynamic action and processes are the same pattern as page 3: CANCEL (DA `Cancel Dialog`); DELETE (Submit, SQL DELETE, no validations, confirm `&APP_TEXT$DELETE_MSG!RAW.` Danger, condition `P13_DEPARTMENT_ID` NOT NULL); SAVE "Apply Changes" (SQL UPDATE, condition NOT NULL); CREATE "Create" (SQL INSERT, condition `P13_DEPARTMENT_ID` IS NULL). f101: DELETE/SAVE/CREATE carry `Must Not Be Public User`. Processes: `Initialize form Department Form` (Before Header), `Process form Department Form` (DML, prevent lost updates, lock row, return PK after insert), `Close Dialog` (seq 50, request in `CREATE,SAVE,DELETE`, show success messages).
-Reached only from p6 card click. A CREATE path exists on the form but nothing links to it without an id. Because the page is public in f101, an anonymous user can open the form but (inferred from the button authorization) gets only the Cancel button.
-**f102 diff:** page requires authentication; the three buttons have no authorization; DELETE lacks `t-Button--danger`.
-
-
-### Page 14 — Location Form (modal)
-Regions: `Location Form` (Form on table `LOCATIONS`, Add/Update/Delete, lost update `Row Values`), `Buttons`.
-
-| Item | Seq | Type | Label | Column | Required | Max length | LOV |
-|---|---|---|---|---|---|---|---|
-| P14_LOCATION_ID | 10 | Display Only (sent on submit) | Location ID | LOCATION_ID NUMBER, PK | – | – | – |
-| P14_STREET_ADDRESS | 20 | Text Field | Street Address | STREET_ADDRESS VARCHAR2 | no | 40 | – |
-| P14_CITY | 30 | Text Field | City | CITY VARCHAR2 | **yes** | 30 | – |
-| P14_POSTAL_CODE | 40 | Text Field | Postal Code | POSTAL_CODE VARCHAR2 | no | 12 | – |
-| P14_COUNTRY_ID | 50 | Select List | Country | COUNTRY_ID VARCHAR2 | no | – | COUNTRIES (id -> name), null option |
-| P14_STATE_PROVINCE | 60 | Text Field | State Province | STATE_PROVINCE VARCHAR2 | no | 25 | – |
-| P14_LATITUDE | 80 | Number Field | Latitude | LATITUDE NUMBER | no | 255 | no min/max/format |
-| P14_LONGITUDE | 90 | Number Field | Longitude | LONGITUDE NUMBER | no | 255 | no min/max/format |
-
-Buttons / dynamic action / processes: identical pattern to page 13 with `P14_LOCATION_ID` (`Initialize form Location Form`, `Process form Location Form`, `Close Dialog` on `CREATE,SAVE,DELETE`). f101 buttons carry `Must Not Be Public User`.
-Reached only from p11 map point. **f102 diff:** same three differences as page 13.
-
-
-### Page 15 — Requests
-
-#### f101
-
-| Aspect | Value |
-|---|---|
-| File | `export/f101/readable/application/pages/p00015.yaml` |
-| Regions | "Requests" (Interactive Report, slot BODY, seq 10); "Breadcrumb" (Breadcrumb, slot REGION_POSITION_01, template Title Bar) |
-| Source | Table / View `REQUESTS` (parsing schema), no ROWID |
-| Row link | "Link to Custom Target": page 16, clear-cache `RP`, `P16_REQUEST_ID = #REQUEST_ID#`; icon `fa fa-edit`, title "Edit" |
-| Items, validations, computations, processes, branches | none |
-
-IR columns:
-
-| Column | Heading | Type | Seq | Format |
-|---|---|---|---|---|
-| REQUEST_ID (PK) | Request ID | Plain Text | 0 | |
-| STATUS | Status | Plain Text | 10 | |
-| EMPLOYEE_ID | Employee | Plain Text (based on LOV `EMPLOYEES`), filter by named LOV exact match | 20 | |
-| REASON | Reason | Plain Text | 30 | |
-| START_DATE | Start Date | Plain Text | 40 | `YYYY-MM-DD` |
-| END_DATE | End Date | Plain Text | 50 | `YYYY-MM-DD` |
-| CREATED | Created | Plain Text | 60 | none |
-| UPDATED | Updated | Plain Text | 70 | `SINCE` |
-
-LOV `EMPLOYEES` (f101): `SELECT employee_id as id, first_name || ' ' || last_name as name FROM employees`, return ID, display NAME, default sort NAME.
-
-IR settings: pagination "Row Ranges X to Y" bottom right; search bar with search field, finder drop-down, saved-reports select list, no rows-per-page selector; actions menu with filter, select columns, rows per page, sort, control break, highlight, compute, aggregate, chart, group by, pivot, flashback, save report (not public), reset, help, download (CSV, HTML, Excel, PDF, send as e-mail), subscription; heading fixed to page; no icon/detail view; no-data message "No data found."
-
-Default saved report "Primary Report" (alias 80024, from `f101.sql`): displayed columns `REQUEST_ID:STATUS:EMPLOYEE_ID:REASON:APXWS_CC_001:START_DATE:END_DATE:UPDATED` (CREATED hidden); sort `REQUEST_ID DESC`; computed column `APXWS_CC_001` labelled "Days" = `D - C + 1` where C = START_DATE and D = END_DATE; row highlights on STATUS: `Under Review` background `#fff5ce`, `Rejected` `#ffd6d2`, `Approved` `#d0f1cc`.
-
-Button:
-
-| Button | Label | Position | Action | Authorization |
-|---|---|---|---|---|
-| CREATE | Create | right of IR search bar, hot | Redirect to page 16, clear-cache 16 (`f?p=&APP_ID.:16:&APP_SESSION.::&DEBUG.:16::`) | Must Not Be Public User |
-
-Dynamic action "Edit Report - Dialog Closed": event Dialog Closed on region Requests → Refresh region Requests.
-
-#### Links
-
-To page 16 (create, and edit per row). From: navigation menu, breadcrumb.
-
-#### f102 differences (page 15)
-
-| Aspect | f101 | f102 |
-|---|---|---|
-| Authentication | Page Is Public | Page Requires Authentication |
-| `enable-meta-tags: false` attribute | present | absent |
-| Region source | Table `REQUESTS` | SQL Query (below) |
-| EMPLOYEE_ID column | "Employee", LOV-based text, seq 20, left aligned | "Employee Id", Plain Text number, seq 90, right aligned |
-| CREATED, UPDATED columns | present | absent |
-| Default report columns | `REQUEST_ID:STATUS:EMPLOYEE_ID:REASON:APXWS_CC_001:START_DATE:END_DATE:UPDATED` | `REQUEST_ID:STATUS:REASON:START_DATE:END_DATE:APXWS_CC_001` |
-| CREATE button authorization | Must Not Be Public User | none |
-| Same in both | sort `REQUEST_ID DESC`, "Days" computation `D - C + 1`, three status highlights and colours, row link, dynamic action | |
-
-f102 region SQL (`export/f102/readable/application/pages/p00015.yaml`):
-
-```sql
-SELECT
-    r.request_id,
-    r.employee_id,
-    r.start_date,
-    r.end_date,
-    r.reason,
-    r.status
-FROM
-         requests r
-    JOIN employees e ON r.employee_id = e.employee_id
-```
-
-The join only filters out requests without a matching employee; no employee column is selected.
-
-
-### Page 16 — Request Form
-
-File `export/f101/readable/application/pages/p00016.yaml`. Modal dialog, warn-on-unsaved-changes true, duplicate submissions allowed, reload-on-submit "Only for Success".
-
-#### Regions
-
-| Region | Type | Source | Notes |
-|---|---|---|---|
-| Request Form (seq 10, BODY) | Form | Table `REQUESTS` | edit enabled: Add Row, Update Row, Delete Row; lost-update type Row Values |
-| Buttons (seq 20, REGION_POSITION_03) | Static Content, template Buttons Container | | |
-
-#### Items (all in region Request Form, session storage per request)
-
-| Item | Type | Label | Seq | Column | Required | Details |
+| 0 | Global Page |  |  | 0/0/0/0/0 | 0/0/0/0/0 |
+| 1 | Home | Page Is Public | Page Requires Authentication | 6/0/0/0/0 | 6/0/0/0/0 |
+| 2 | Employees | Page Is Public | Page Requires Authentication | 2/0/1/0/1 | 2/0/1/0/1 |
+| 3 | Employee Form | Page Requires Authentication | Page Requires Authentication | 2/11/4/3/1 | 2/11/4/3/1 |
+| 4 | Employee Hierarchy | Page Is Public | Page Requires Authentication | 2/0/2/0/2 | 2/0/2/0/2 |
+| 5 | Employee Details | Page Is Public | Page Requires Authentication | 7/3/1/1/1 | 7/3/1/1/1 |
+| 6 | Departments | Page Is Public | Page Requires Authentication | 4/1/1/0/0 | 4/1/1/0/0 |
+| 7 | Task Details | Page Requires Authentication | Page Requires Authentication | 17/14/25/16/13 | 17/14/25/16/13 |
+| 8 | Job Titles | Page Is Public | Page Requires Authentication | 5/0/0/0/0 | 5/0/0/0/0 |
+| 9 | Charts | Page Is Public | absent | 5/0/0/0/0 | absent |
+| 10 | Employee Drill Down | Page Is Public | absent | 1/2/0/0/0 | absent |
+| 11 | Locations | Page Is Public | Page Requires Authentication | 4/0/1/0/0 | 4/0/1/0/0 |
+| 13 | Department Form | Page Is Public | Page Requires Authentication | 2/4/4/3/1 | 2/4/4/3/1 |
+| 14 | Location Form | Page Is Public | Page Requires Authentication | 2/8/4/3/1 | 2/8/4/3/1 |
+| 15 | Requests | Page Is Public | Page Requires Authentication | 2/0/1/0/1 | 2/0/1/0/1 |
+| 16 | Request Form | Page Is Public | Page Requires Authentication | 2/8/6/4/1 | 2/8/6/4/1 |
+| 17 | Calendar | Page Is Public | Page Requires Authentication | 2/0/0/0/0 | 2/0/0/0/0 |
+| 18 | Workflows | Page Requires Authentication | Page Requires Authentication | 3/2/0/0/1 | 3/2/0/0/1 |
+| 19 | Workflow Form | Page Requires Authentication | Page Requires Authentication | 9/6/8/6/6 | 9/6/8/6/6 |
+| 21 | Tasks | Page Requires Authentication | Page Requires Authentication | 3/3/0/0/6 | 3/3/0/0/6 |
+| 22 | Quick Edit | Page Is Public | absent | 2/0/0/1/0 | absent |
+| 9999 | Login Page | Page Is Public | Page Is Public | 1/3/1/4/0 | 1/3/1/4/0 |
+<!-- /GEN:f102diff -->
+
+Other differences (from comparing the YAML): f102 has no `No Authentication` scheme; the f102
+task definition has no `HR_DEV` participants; f102 active workflow 1.1 uses
+`trunc(end_date) - trunc(start_date) > 1` (excludes the start day) and subject
+`Request from &EMPLOYEE.`; f101 active 1.3 uses `SUM(trunc(end_date)-trunc(start_date)+1) > 1`.
+
+## 8. Embedded PL/SQL, SQL and JavaScript (both applications, generated)
+
+<!-- GEN:code -->
+| block | page / component | attribute | purpose | Oracle/APEX constructs | source | code |
 |---|---|---|---|---|---|---|
-| P16_REQUEST_ID | Display Only | Request ID | 10 | REQUEST_ID (NUMBER, primary key) | no | sent on submit; session-state protection "Checksum Required - Session Level" |
-| P16_STATUS | Display Only | Status | 20 | STATUS (VARCHAR2) | no | default static `Draft`; sent on submit |
-| P16_EMPLOYEE_ID | Select List | Employee | 30 | EMPLOYEE_ID (NUMBER) | yes | shared LOV `EMPLOYEES`, null value shown, extra values shown |
-| P16_REASON | Select List | Reason | 40 | REASON (VARCHAR2) | yes | static LOV `STATIC:Maternity Leave;Maternity Leave,Medical Appointment;Medical Appointment,Sick Leave;Sick Leave,Vacation;Vacation` |
-| P16_START_DATE | Date Picker (popup, no time) | Start Date | 50 | START_DATE (DATE) | yes | format `YYYY-MM-DD`, max length 255, no min/max date |
-| P16_END_DATE | Date Picker (popup, no time) | End Date | 60 | END_DATE (DATE) | yes | format `YYYY-MM-DD`, max length 255, no min/max date |
-| P16_CREATED | Display Only | Created | 80 | CREATED (DATE) | no | format `YYYY-MM-DD HH24:MI:SS`; sent on submit |
-| P16_UPDATED | Display Only | Updated | 90 | UPDATED (DATE) | no | format `YYYY-MM-DD HH24:MI:SS`; sent on submit |
-
-#### Buttons (region Buttons)
-
-| Button name | Label | Slot / seq | Action | DB action | Server-side condition | Authorization (f101) | Other |
-|---|---|---|---|---|---|---|---|
-| CANCEL | Cancel | CLOSE / 10 | Defined by Dynamic Action | | none | none | |
-| DELETE | Delete | DELETE / 20 | Submit Page, validations not executed | SQL DELETE | Item is NOT NULL: `P16_REQUEST_ID` | Must Not Be Public User | confirmation `&APP_TEXT$DELETE_MSG!RAW.`, style Danger; CSS class `u-danger` |
-| INSERT | Save Only | NEXT / 50 | Submit Page | SQL INSERT | `:P16_REQUEST_ID IS NULL` | Must Not Be Public User | |
-| INSERT-BEFORE-SUBMIT | Submit Request | NEXT / 60, hot | Submit Page | SQL INSERT | `:P16_REQUEST_ID IS NULL` | Must Not Be Public User | |
-| UPDATE | Save Only | NEXT / 80 | Submit Page | SQL UPDATE | `:P16_REQUEST_ID IS NOT NULL AND :P16_STATUS = 'Draft'` | Must Not Be Public User | |
-| UPDATE-BEFORE-SUBMIT | Submit Request | NEXT / 90, hot | Submit Page | SQL UPDATE | `:P16_REQUEST_ID IS NOT NULL AND :P16_STATUS = 'Draft'` | Must Not Be Public User | |
-
-#### Validations, computations, branches
-
-None declared. The only validation is "value required" on Employee, Reason, Start Date, End Date. There is no check that End Date ≥ Start Date, no overlap check, and no check that the employee is the current user.
-
-#### Processes
-
-| Seq | Point | Name | Type | Settings | Condition |
-|---|---|---|---|---|---|
-| 10 | Before Header | Initialize Form | Form - Initialization | form region Request Form | none |
-| 20 | Processing | Process Form | Form - Automatic Row Processing (DML) | target Region Source, prevent lost updates, lock row, return primary key after insert | none (operation derived from the button's database action) |
-| 30 | Processing | Request Workflow | Workflow, type Start | see "Starting the workflow" under the end-to-end behaviour sub-section | `:REQUEST IN ('INSERT-BEFORE-SUBMIT','UPDATE-BEFORE-SUBMIT')` |
-| 40 | Processing | Close Dialog | Close Dialog | show success messages true | none |
-
-#### Dynamic actions
-
-"Cancel Dialog": Click on button CANCEL → action Cancel Dialog. No JavaScript.
-
-#### Links
-
-Opened from page 15 (Create button; row edit link). Closing the dialog triggers page 15's refresh dynamic action. No outgoing page links.
-
-#### Quirks to preserve
-
-- Once a request leaves `Draft`, the form shows no save buttons, but **Delete stays available** for any status; deleting does not touch the workflow instance or task.
-- Fields are not rendered read-only when the status is not `Draft`; they are simply not saveable because the buttons are hidden.
-- "Save Only" then later "Submit Request" on a draft works (update, then workflow start).
-- Nothing prevents starting the workflow for an employee other than the logged-in user.
-
-#### f102 differences (page 16)
-
-| Aspect | f101 | f102 |
-|---|---|---|
-| Authentication | Page Is Public | Page Requires Authentication |
-| `enable-meta-tags: false` | present | absent |
-| Authorization on INSERT, INSERT-BEFORE-SUBMIT, UPDATE, UPDATE-BEFORE-SUBMIT, DELETE | Must Not Be Public User | none |
-| DELETE CSS class `u-danger` | present | absent |
-| Everything else (items, processes, workflow parameters, conditions) | | identical |
-
-Employee LOV text differs through the shared LOV: f102 `EMPLOYEES` displays `employee_id || ' - ' || first_name || ' ' || last_name`, default sort ID.
-
-
-### Page 17 — Calendar
-
-File `export/f101/readable/application/pages/p00017.yaml`.
-
-| Aspect | Value |
-|---|---|
-| Regions | "Breadcrumb" (REGION_POSITION_01); "Calendar" (type Calendar, template Standard, BODY, seq 10) |
-| Calendar settings | display column `DISPLAY`; start `START_DATE`; end `END_DATE`; primary key `REQUEST_ID`; CSS class column `CSS_CLASS`; show time false; multiple-line events; tooltip on; additional views `list:navigation`; drag and drop off; maximum 10 events per day; weekends shown; automatic event sorting; no lazy loading |
-| Items, buttons, dynamic actions, processes, validations, branches | none |
-| Event link | none (events are not clickable to another page) |
-
-Region SQL:
-
-```sql
-SELECT
-    r.request_id,
-    r.employee_id,
-    r.start_date,
-    r.end_date,
-    r.reason,
-    r.status,
-    e.first_name
-    || ' '
-    || e.last_name                              AS display,
-    trunc(r.end_date) - trunc(r.start_date) + 1 AS days,
-    CASE status
-        WHEN 'Approved'     THEN
-            'apex-cal-green'
-        ELSE
-            'apex-cal-gray'
-    END                                         AS css_class
-FROM
-         requests r
-    JOIN employees e ON e.employee_id = r.employee_id
-WHERE
-    status IN ( 'Approved', 'Submitted', 'Under Review' )
-```
-
-Supplemental information (tooltip), verbatim:
-
-```
-ID = &REQUEST_ID. <br> 
-REASON = &REASON. <br>
-STATUS = &STATUS. <br> 
-DAYS = &DAYS. <br> 
-```
-
-`Draft` and `Rejected` requests are not shown. Approved events are green, Submitted/Under Review grey. All employees' requests are shown to everyone.
-
-f102 differences: authentication "Page Requires Authentication" (f101: Page Is Public) and no `enable-meta-tags` attribute. SQL and settings identical.
-
-
-### Page 18 — Workflows (workflow console; identical in f101 and f102)
-
-File `export/f101/readable/application/pages/p00018.yaml`.
-
-| Region | Type | Source |
-|---|---|---|
-| Breadcrumb (seq 20, REGION_POSITION_01) | Breadcrumb | |
-| Initiated by Me - Smart Filters (child of Breadcrumb, slot SMART_FILTERS) | Smart Filters, filtered region "My Workflows  - Report" | |
-| My Workflows  - Report (BODY, seq 20) | Content Row, template Cards Container | SQL below |
-
-```sql
-SELECT
-    workflow_id,
-    workflow_def_name,
-    workflow_def_app_name,
-    title,
-    initiator,
-    state_code,
-    created_on,
-    created_ago,
-    created_ago_hours,
-    last_updated_on,
-    badge_text,
-    badge_state
-FROM
-    TABLE ( apex_workflow.get_workflows( p_context => 'ADMIN_WORKFLOWS') )
-```
-
-Order-by item `P18_SORT_BY`: `CREATED_ON` → `created_on desc`; `LAST_UPDATED_ON` → `last_updated_on desc`. Row: title `&TITLE.`, description `<strong>&WORKFLOW_DEF_NAME!HTML.</strong>`, badge `BADGE_TEXT` with state `BADGE_STATE` (label "State"), entity title workflow/workflows, `CREATED_ON` and `LAST_UPDATED_ON` formatted `SINCE`.
-
-Row action: Title Link → page 19, clear-cache `RP`, `P19_WORKFLOW_ID = &WORKFLOW_ID.` (`f?p=&APP_ID.:19:&SESSION.::&DEBUG.:RP,:P19_WORKFLOW_ID:&WORKFLOW_ID.`).
-
-Facets:
-
-| Facet | Type | Label | Column | LOV |
-|---|---|---|---|---|
-| P18_SEARCH | Search (row search) | Search | | |
-| P18_TYPE | Checkbox Group | Type | WORKFLOW_DEF_NAME | distinct values |
-| P18_STATE | Checkbox Group | State | STATE_CODE | `WORKFLOW_CONSOLE.LOV.WORKFLOW_STATE` (`apex_workflow.get_lov_workflow_state`) |
-| P18_APPLICATION | Checkbox Group | Application | WORKFLOW_DEF_APP_NAME | distinct values |
-| P18_INITIATOR | Checkbox Group | Initiator | INITIATOR | distinct values |
-| P18_INITIATED | Range, multi-select | Initiated | CREATED_AGO_HOURS | `WORKFLOW_CONSOLE.LOV.INITIATED` (Last hour `\|1`, Last 24 hours `1\|24`, Last 7 days `24\|168`, Last 30 days `168\|720`, Older than 30 days `720\|`) |
-
-Items: `P18_WORKFLOW_ID` (Hidden, not value-protected, never referenced); `P18_SORT_BY` (Select List "Sort By", `STATIC2:Create Date;CREATED_ON,Last Update;LAST_UPDATED_ON`, default `LAST_UPDATED_ON`).
-
-Dynamic action "Refresh - Initiated by Me - Report": Dialog Closed or Canceled on the report region → Refresh report, Refresh smart filters. No buttons, processes, validations, branches.
-
-Quirk: region names say "Initiated by Me"/"My Workflows" but the context is `ADMIN_WORKFLOWS`.
-
-
-### Page 19 — Workflow Form (workflow details; identical in f101 and f102)
-
-File `export/f101/readable/application/pages/p00019.yaml`. Modal drawer; duplicate submissions not allowed.
-
-#### Regions
-
-| Seq | Region | Type | Source |
-|---|---|---|---|
-| 60 | Subject | Content Row, single (partial) | SQL A |
-| 70 | Activities | Content Row, multiple | SQL B; title link `#` with `class="audit" data-id="&ACTIVITY_ID." aria-haspopup="dialog"` |
-| 80 | Activity Audit (child of Activities) | Comments, Inline Popup | SQL C |
-| 90 | Variables | Content Row, Collapsible, static id `VARIABLES` | SQL D; primary action "Edit" |
-| 100 | Edit Variable (child of Variables) | Static Content, Inline Popup | |
-| 110 | Parameters | Content Row, Collapsible | SQL E |
-| 120 | History | Comments, Collapsible | SQL F |
-| 130 | Workflow Diagram | Workflow Diagram, Collapsible | workflow id item `P19_WORKFLOW_ID`, navigator enabled, zoom to fit |
-| 200 | Buttons | Static Content, Buttons Container, REGION_POSITION_03 | |
-
-SQL A (Subject):
-
-```sql
-select title,
-       workflow_def_name,
-       initiator,
-       created_ago,
-       badge_text,
-       badge_state
-  from table ( apex_workflow.get_workflows (
-                   p_context     => 'SINGLE_WORKFLOW',
-                   p_workflow_id => :P19_WORKFLOW_ID ) );
-```
-
-Subject description template:
-
-```html
-<strong>&WORKFLOW_DEF_NAME!HTML.</strong>
-{if INITIATOR/}
-    <span role="separator" aria-label="&middot;"> &middot; </span>
-    Initiated by &INITIATOR!HTML. &CREATED_AGO.
-{endif/}
-```
-
-SQL B (Activities):
-
-```sql
-select activity_id,
-       type,
-       name,
-       state,
-       error_message,
-       due_on,
-       retry_count,
-       start_time,
-       end_time,
-       initcap(state) as badge_text,
-       case state
-           when 'WAITING'    then 'danger'
-           when 'COMPLETED'  then 'success'
-           when 'TERMINATED' then 'warning'
-           when 'FAULTED'    then 'danger'
-       end as badge_state
-  from apex_workflow_activities
- where workflow_id = :P19_WORKFLOW_ID
- order by start_time
-```
-
-Activities row: title `&NAME.`, description `&ERROR_MESSAGE.`, badge outline; miscellaneous template:
-
-```html
-{case STATE/}
-    {when COMPLETED/}
-        Completed &END_TIME.
-    {otherwise/}
-        Started &START_TIME.
-{endcase/}
-{if DUE_ON/}
-    <span role="separator" aria-label="&middot;"> &middot; </span>
-    Due &DUE_ON.
-{endif/}
-{case RETRY_COUNT/}
-    {when 0/}
-    {when 1/}
-        <span role="separator" aria-label="&middot;"> &middot; </span>
-        &RETRY_COUNT. retry
-    {otherwise/}
-        <span role="separator" aria-label="&middot;"> &middot; </span>
-        &RETRY_COUNT. retries
-{endcase/}
-```
-
-SQL C (Activity Audit; comment text DISPLAY_MSG, user CREATED_BY, date CREATED_ON):
-
-```sql
-select created_by,
-       created_on,
-       action,
-       display_msg
-  from apex_workflow_audit
- where workflow_id         = :P19_WORKFLOW_ID
-   and current_activity_id = :P19_ACTIVITY_ID
- order by audit_id
-```
-
-SQL D (Variables; overline `&LABEL.`, title `&DISPLAY_VALUE.`):
-
-```sql
-select static_id,
-       label,
-       display_value
-  from apex_workflow_variables
- where workflow_id = :P19_WORKFLOW_ID
-   and variable_type = 'VARIABLE'
- order by label
-```
-
-Variables "Edit" action: link `#` with attributes `class="variable" data-id="&STATIC_ID!ATTR." data-label="&LABEL!ATTR." data-value="&VALUE!ATTR." aria-haspopup="dialog"`; rendered when (evaluated once):
-
-```sql
-apex_workflow.is_allowed (
-    p_instance_id => :P19_WORKFLOW_ID,
-    p_operation   => apex_workflow.c_workflow$_op_update_var )
-```
-
-SQL E (Parameters):
-
-```sql
-select label,
-       display_value
-  from apex_workflow_variables
- where workflow_id = :P19_WORKFLOW_ID
-   and variable_type = 'PARAMETER'
- order by label
-```
-
-SQL F (History):
-
-```sql
-select created_on,
-       created_by,
-       action,
-       display_msg
-  from apex_workflow_audit
- where workflow_id = :P19_WORKFLOW_ID
-   and current_activity_id is null
- order by audit_id
-```
-
-#### Items
-
-| Item | Type | Region | Details |
-|---|---|---|---|
-| P19_WORKFLOW_ID | Hidden, value protected | page | checksum required (session level) |
-| P19_ACTIVITY_ID | Hidden, not protected | page | set by JS |
-| P19_VARIABLE_ID | Hidden, not protected | Edit Variable | set by JS |
-| P19_VARIABLE_LABEL | Display Only "Variable", not sent on submit | Edit Variable | |
-| P19_CURRENT_VALUE | Hidden, not protected | Edit Variable | |
-| P19_NEW_VALUE | Textarea "New Value", max 4000, trim both, required template but value-required false | Edit Variable | |
-
-#### Buttons
-
-| Button | Label | Region / slot | Action | Condition |
-|---|---|---|---|---|
-| CANCEL_ACTIVITY_AUDIT | Cancel | Activity Audit / CLOSE | Dynamic Action | none |
-| CANCEL_EDIT_VARIABLE | Cancel | Edit Variable / CLOSE | Dynamic Action | none |
-| UPDATE_VARIABLE | Apply Changes | Edit Variable / EDIT, hot | Submit Page | none |
-| CANCEL | Cancel | Buttons / CLOSE | Dynamic Action | none |
-| SUSPEND | Suspend | Buttons / CREATE, seq 10 | Submit Page | `apex_workflow.is_allowed (p_instance_id => :P19_WORKFLOW_ID, p_operation => apex_workflow.c_workflow$_op_suspend )` |
-| RESUME | Resume | Buttons / CREATE, seq 20 | Submit Page | `… c_workflow$_op_resume` |
-| TERMINATE | Terminate | Buttons / CREATE, seq 30 | Submit Page | `… c_workflow$_op_terminate` |
-| RETRY | Retry | Buttons / CREATE, seq 40, hot | Submit Page | `… c_workflow$_op_retry` |
-
-#### Processes (point Processing, error message `#SQLERRM_TEXT#`)
-
-| Seq | Name | Type | Success message | Condition |
-|---|---|---|---|---|
-| 10 | Update Variable | Execute Code (below) | Variable updated | button UPDATE_VARIABLE |
-| 20 | Suspend | Workflow, type Suspend, id item `P19_WORKFLOW_ID` | Workflow suspended | button SUSPEND |
-| 30 | Resume | Workflow, Resume | Workflow resumed | button RESUME |
-| 40 | Terminate | Workflow, Terminate | Workflow terminated | button TERMINATE |
-| 50 | Retry | Workflow, Retry | Workflow retried | button RETRY |
-| 60 | Close Dialog | Close Dialog, show success messages | | Request is NOT contained in `UPDATE_VARIABLE` |
-
-```sql
-apex_workflow.update_variables (
-    p_instance_id    => :P19_WORKFLOW_ID,
-    p_changed_params => apex_workflow.t_workflow_parameters (
-        1 => apex_workflow.t_workflow_parameter (
-                static_id    => :P19_VARIABLE_ID,
-                string_value => :P19_NEW_VALUE ) ) );
-```
-
-No validations, no branches.
-
-#### Dynamic actions
-
-| Name | Event | Actions |
-|---|---|---|
-| Activity Audit | Click on `a.audit` | 1 Open Region Activity Audit; 2 Set Value `P19_ACTIVITY_ID` = `apex.jQuery(this.triggeringElement).attr("data-id")` (suppress change event); 3 Refresh Activity Audit |
-| Cancel Activity Audit | Click CANCEL_ACTIVITY_AUDIT | Close Region Activity Audit |
-| Edit Variable | Click on `a.variable` (dynamic scope, container `#VARIABLES`) | 1 Open Region Edit Variable; 2 Disable UPDATE_VARIABLE; 3 Set `P19_VARIABLE_ID` = `apex.jQuery(this.triggeringElement).attr("data-id")`; 4 Set `P19_VARIABLE_LABEL` = `apex.jQuery(this.triggeringElement).attr("data-label")`; 5 Set `P19_CURRENT_VALUE` and `P19_NEW_VALUE` = `apex.jQuery(this.triggeringElement).attr("data-value")`; 6 Set Focus `P19_NEW_VALUE` |
-| Cancel Edit Variable | Click CANCEL_EDIT_VARIABLE | 1 Set Value (static, empty) on item **`P48_NEW_VALUE`**; 2 Close Region Edit Variable |
-| Cancel Dialog | Click CANCEL | Cancel Dialog |
-| Disable/Enable Update Button | Key Release on `P19_NEW_VALUE`; client condition JS `apex.items.P19_NEW_VALUE.value != apex.items.P19_CURRENT_VALUE.value` | true → Enable UPDATE_VARIABLE; false → Disable UPDATE_VARIABLE |
-
-#### Quirks
-
-- "Cancel Edit Variable" clears `P48_NEW_VALUE`, an item that does not exist in this app (the page has `P19_NEW_VALUE`).
-- The Edit link uses `&VALUE!ATTR.` but the Variables query returns no `VALUE` column (only `static_id`, `label`, `display_value`), so the current value passed to the popup is not backed by the query.
-- The workflow has one variable (`TASK_OUTCOME`) and two parameters (`REQUEST_SUBJECT`, `REQUEST_ID`).
-
-
-### Page 21 — Tasks (unified task list; identical in f101 and f102)
-
-File `export/f101/readable/application/pages/p00021.yaml`.
-
-#### Regions
-
-| Region | Type | Source |
-|---|---|---|
-| Breadcrumb (REGION_POSITION_01, seq 20) | Breadcrumb | |
-| My Tasks - Smart Filters (child of Breadcrumb, slot SMART_FILTERS) | Smart Filters, filtered region "My Tasks - Report"; maximum suggestion chips 0 | |
-| My Tasks - Report (BODY, seq 20) | Cards, layout Horizontal (Row), primary key `TASK_ID` | SQL below; page items to submit `P21_SHOW_EXPIRED` |
-
-```sql
-SELECT
-    *
-FROM
-    TABLE ( apex_approval.get_tasks(p_context => 'MY_TASKS') )
-```
-
-Order-by item `P21_SORT_BY`: `CREATED_ON` → `created_on desc`; `DUE_ON` → `priority asc, due_on asc nulls last`.
-
-Card: title column `SUBJECT`; badge column `BADGE_TEXT` with CSS classes `&BADGE_CSS_CLASSES.`; no icon, no media. Subtitle HTML expression (verbatim, as far as exported):
-
-```html
-<small role="group" aria-label="Task Details">
-    <strong>&TASK_DEF_NAME!HTML.</strong>
-{if INITIATOR/}
-    <span role="separator" aria-label="&middot;"> &middot; </span> Initiated by &INITIATOR!HTML. 
-{endif/}
-{if !IS_COMPLETED/}
-    {case DUE_CODE/}
-        {when OVERDUE/}
-            <span role="separator" aria-label="&middot;"> &middot; </span><strong class="u-danger-text">Due &DUE_IN.</strong>
-        {when NEXT_HOUR/}
-            <span role="separator" aria-label="&middot;"> &middot; </span> <strong class="u-danger-text">Due &DUE_IN.</strong>
-        {when NEXT_24_HOURS/}
-            <span role="separator" aria-label="&middot;"> &middot; </span> <span class="u-danger-text">Due &DUE_IN.</span>
-        {otherwise/}
-            {if DUE_IN/}<span role="separator" aria-label="&middot;"> &middot; </span> <span>Due &DUE_IN.</span>{endif/}
-    {endcase/}
-{endif/}
-{if !IS_COMPLETED/}
-    {case PRIORITY/}
-        {when 1/}
-            <span role="separator" aria-label="&middot;"> &middot; </span> <strong class="u-danger-text">Urgent</strong>
-        {when 2/}
-            <span role="separator" aria-label="&middot;"> &middot; </span> <span class="u-danger-text">High priority</span>
-    {endcase/}
-{endif/}
-</small>
-```
-
-Card actions:
-
-| Action | Type | Target | CSS / icon | Server-side condition (per row) |
-|---|---|---|---|---|
-| Title | Title link | `&DETAILS_LINK_TARGET.` (the task definition's details page, i.e. page 7 with `P7_TASK_ID`) | | none |
-| Claim | Button, secondary, seq 20 | `#`, attribute `data-id="&TASK_ID."` | class `claim`, icon `fa-user-plus u-hot-text` | `:STATE_CODE = 'UNASSIGNED'` |
-| Approve | Button, secondary, seq 30 | `#`, `data-id="&TASK_ID."` | class `approve`, icon `fa-check-square u-success-text` | `:TASK_TYPE = 'APPROVAL'` |
-| Reject | Button, secondary, seq 40 | `#`, `data-id="&TASK_ID."` | class `reject`, icon `fa-times u-danger-text` | `:TASK_TYPE = 'APPROVAL'` |
-
-#### Smart-filter facets
-
-| Facet | Type | Label | Column | LOV |
-|---|---|---|---|---|
-| P21_SEARCH | Search (row search) | Search | | |
-| P21_DUE | Range, multi-select | Due | DUE_IN_HOURS | `UNIFIED_TASK_LIST.LOV.DUE`: Overdue `\|0`, Next hour `0\|1`, Next 24 hours `1\|24`, Next 7 days `24\|168`, Next 30 days `168\|720`, More than 30 days `720\|` |
-| P21_TYPE | Checkbox Group | Type | TASK_TYPE | `UNIFIED_TASK_LIST.LOV.TYPE` (`apex_approval.get_lov_type`) |
-| P21_CATEGORY | Checkbox Group | Category | TASK_DEF_NAME | distinct values |
-| P21_PRIORITY | Checkbox Group | Priority | PRIORITY | `UNIFIED_TASK_LIST.LOV.PRIORITY` (`apex_approval.get_lov_priority`) |
-| P21_STATE | Checkbox Group | State | STATE_CODE | `UNIFIED_TASK_LIST.LOV.STATE` (`apex_approval.get_lov_state`) |
-| P21_OUTCOME | Checkbox Group | Outcome | OUTCOME | distinct values |
-| P21_APPLICATION | Checkbox Group | Application | DETAILS_APP_NAME | distinct values |
-| P21_INITIATOR | Checkbox Group | Initiator | INITIATOR | distinct values |
-| P21_INITIATED | Range, multi-select | Initiated | CREATED_AGO_HOURS | `UNIFIED_TASK_LIST.LOV.INITIATED`: Last hour `\|1`, Last 24 hours `1\|24`, Last 7 days `24\|168`, Last 30 days `168\|720`, Older than 30 days `720\|` |
-
-Facets compute and show counts and hide zero-count entries.
-
-#### Items
-
-| Item | Type | Details |
-|---|---|---|
-| P21_TASK_ID | Hidden, value protected | set by the dynamic actions |
-| P21_SORT_BY | Select List "Sort by" (slot ORDER_BY_ITEM) | `STATIC2:Create Date;CREATED_ON,Due Date;DUE_ON`, default `DUE_ON` |
-| P21_SHOW_EXPIRED | Checkbox "Show expired tasks" | checked `Y`, unchecked `N`, default `N` |
-
-#### Dynamic actions
-
-| Name | Event / selector | Actions in order |
-|---|---|---|
-| Show Success Message | Dialog Closed or Canceled on `body` | Execute JavaScript (below) |
-| Claim | Click on `a.claim` (dynamic scope, container `body`) | 1 Set Value `P21_TASK_ID` = JS expression `this.triggeringElement.dataset.id`; 2 Execute Server-side Code (submits `P21_TASK_ID`); 3 JS `apex.message.showPageSuccess('Task claimed' );`; 4 Refresh Smart Filters; 5 Refresh Report |
-| Approve | Click on `a.approve` | same pattern; server code approve; JS `apex.message.showPageSuccess('Task approved' );` |
-| Reject | Click on `a.reject` | same pattern; server code reject; JS `apex.message.showPageSuccess('Task rejected' );` |
-| Refresh - My Tasks - Report | Dialog Closed or Canceled on region Report | Refresh Report; Refresh Smart Filters |
-| Refresh - My Tasks - Report | Change of `P21_SHOW_EXPIRED` | Refresh Report; Refresh Smart Filters |
-
-```javascript
-if ( this.data.successMessage ) {
-    apex.message.showPageSuccess(this.data.successMessage.text);
-}
-```
-
-```sql
-apex_approval.claim_task (
-    p_task_id   => :P21_TASK_ID );
-```
-```sql
-apex_approval.approve_task (
-    p_task_id   => :P21_TASK_ID,
-    p_autoclaim => true );
-```
-```sql
-apex_approval.reject_task (
-    p_task_id   => :P21_TASK_ID,
-    p_autoclaim => true );
-```
-
-Server-side actions stop on error and wait for the result. No buttons, validations, processes or branches on the page.
-
-#### Quirks
-
-- `P21_SHOW_EXPIRED` is submitted with the region and triggers a refresh, but the query does not pass it to `apex_approval.get_tasks` (no `p_show_expired_tasks` argument), so the checkbox has no effect on the result.
-- Approve and Reject buttons are rendered for every task of type `APPROVAL` regardless of state, including completed ones; an invalid action surfaces as an engine error.
-- Region names say "My Tasks"; the menu entry is restricted to Admin Role while the page is not.
-
-
-### Page 22 — Quick Edit (f101 only)
-
-File `export/f101/readable/application/pages/p00022.yaml`. Not present in f102 (no page file, no menu entry, no breadcrumb entry).
-
-| Aspect | Value |
-|---|---|
-| Authentication | Page Is Public |
-| Regions | "Breadcrumb" (REGION_POSITION_01, seq 10); "Quick Edit" (Interactive Grid, BODY, seq 20, table `EMPLOYEES`, no ROWID) |
-| Grid edit | enabled; Add Row, Update Row, Delete Row; lost-update type Row Values; add row if empty |
-| Grid edit authorization | add, update, delete: each "Must Not Be Public User" |
-| Grid appearance | select first row, fixed row height, pagination Scroll with total count; toolbar: search column selection, search field, actions menu, reset, save; download CSV, HTML, PDF, Excel, e-mail; heading fixed to page |
-| Items, buttons, dynamic actions, validations, branches | none |
-
-Columns (besides `APEX$ROW_SELECTOR` seq 10, multi-select with select-all, and `APEX$ROW_ACTION` seq 20):
-
-| Column | Heading | Type | Seq | Required | Max length | Other |
-|---|---|---|---|---|---|---|
-| EMPLOYEE_ID (PK) | Employee ID | Number Field | 30 | no | | not included in export/print |
-| FIRST_NAME | First Name | Text Field | 40 | no | 20 | trim both |
-| LAST_NAME | Last Name | Text Field | 50 | yes | 25 | trim both |
-| DEPARTMENT_ID | Department | Select List | 60 | no | | LOV `DEPARTMENTS` (table DEPARTMENTS: DEPARTMENT_ID / DEPARTMENT_NAME) |
-| MANAGER_ID | Manager | Select List | 70 | no | | LOV `MANAGERS` (`SELECT employee_id, first_name \|\| ' ' \|\| last_name as first_and_last_name FROM employees`) |
-| JOB_ID | Job | Select List | 80 | yes | | LOV `JOBS` (table JOBS: JOB_ID / JOB_TITLE) |
-| HIRE_DATE | Hire Date | Date Picker (popup, no time) | 90 | yes | | format `YYYY-MM-DD` |
-| SALARY | Salary | Number Field | 110 | no | | format `FML999G999G999G999G990` |
-| COMMISSION_PCT | Comm. % | Number Field | 120 | no | | |
-| EMAIL | Email | Text Field | 130 | yes | 25 | trim both |
-| PHONE_NUMBER | Phone Number | Text Field | 140 | no | 20 | trim both |
-
-All select lists show a null value and extra values; "duplicate copies existing value" is on for every column.
-
-Process: "Quick Edit - Save Interactive Grid Data" (Interactive Grid - Automatic Row Processing (DML)), seq 10, point Processing, target Region Source, prevent lost updates, lock row, return primary key after insert, scope "For Created and Modified Rows".
-
-Links: none outgoing; reached from the navigation menu (under Employees).
-
-
-### Page 9999 — Login Page (identical in f101 and f102)
-
-File `export/f101/readable/application/pages/p09999.yaml`. Title "HR APP - Log In"; page template Login; cursor focus on first item; warn on unsaved changes off; public.
-
-Region "HR APP": Static Content, region template Login, image `#APP_FILES#icons/app-icon-512.png`, HTML output.
-
-| Item | Type | Label | Details |
-|---|---|---|---|
-| P9999_USERNAME | Text Field | Username | max 100, no trim, label template Hidden, attribute `autocomplete="username"` |
-| P9999_PASSWORD | Password | Password | max 100, submit when Enter pressed, `autocomplete="current-password"` |
-| P9999_REMEMBER | Checkbox | Remember username | rendered only when `apex_authentication.persistent_cookies_enabled` |
-
-Button: LOGIN, label "Sign In", slot NEXT, hot, Submit Page.
-
-Processes:
-
-| Point | Seq | Name | Type | Details |
-|---|---|---|---|---|
-| Before Header | 10 | Get Username Cookie | Execute Code | below |
-| Processing | 10 | Set Username Cookie | Invoke API `APEX_AUTHENTICATION.SEND_LOGIN_USERNAME_COOKIE` | `p_username` = PL/SQL expression `lower( :P9999_USERNAME )`; `p_consent` = item `P9999_REMEMBER` |
-| Processing | 20 | Login | Invoke API `APEX_AUTHENTICATION.LOGIN` | `p_username` = `P9999_USERNAME`; `p_password` = `P9999_PASSWORD`; `p_set_persistent_auth` = API default |
-| Processing | 30 | Clear Page(s) Cache | Clear Session State | clear all items on the current page |
-
-```sql
-:P9999_USERNAME := apex_authentication.get_login_username_cookie;
-:P9999_REMEMBER := case when :P9999_USERNAME is not null then 'Y' end;
-```
-
-No validations, dynamic actions or branches; after login APEX redirects to the originally requested page or the home page (page 1). The user name is passed to `LOGIN` as typed (only the cookie value is lower-cased).
-
-
-### Navigation map (HR data pages)
-| From | Trigger | To | Parameters |
-|---|---|---|---|
-| p1 | Donut slice (f101 only) | p10 | P10_DEPARTMENT_ID |
-| p1 | Pie slice (f101 only) | p10 | P10_JOB_ID |
-| p2 | CREATE button | p3 | clear cache 3 |
-| p2 | Edit link | p3 | P3_EMPLOYEE_ID |
-| p2 | Details link | p5 | P5_EMPLOYEE_ID |
-| p4 | tree node | p5 | P5_EMPLOYEE_ID |
-| p5 | tree node | p5 | P5_EMPLOYEE_ID |
-| p5 | Up button | p2 | – |
-| p6 | card | p13 | P13_DEPARTMENT_ID |
-| p6 / p11 | RESET | same page | clear cache RR,page |
-| p11 | map point | p14 | P14_LOCATION_ID |
-| p3/p13/p14 | CREATE/SAVE/DELETE | close dialog -> parent | p2 refreshes report; p6/p11 have no refresh DA |
-
-### End-to-end behaviour: request → workflow → task (pages 15, 16, 21, 7)
-
-#### Status values of `REQUESTS.STATUS`
-
-`Draft` (item default on page 16) → `Submitted` → `Under Review` → `Approved` or `Rejected`. Only the workflow writes the last four.
-
-#### Creating / saving a request (page 16)
-
-1. Page 15 "Create" button opens page 16 with cache of page 16 cleared; `P16_REQUEST_ID` is null, `P16_STATUS` defaults to `Draft`.
-2. "Save Only" (`INSERT`) runs process "Process Form" (automatic row DML on `REQUESTS`, insert) and "Close Dialog". No workflow is started; the row stays `Draft`.
-3. "Submit Request" (`INSERT-BEFORE-SUBMIT`) runs the same insert, then process "Request Workflow" (type Workflow, Start), then "Close Dialog".
-4. An existing row (opened by the edit link on page 15 with `P16_REQUEST_ID`) offers "Save Only" (`UPDATE`) and "Submit Request" (`UPDATE-BEFORE-SUBMIT`) only while `STATUS = 'Draft'`; `UPDATE-BEFORE-SUBMIT` updates the row and then starts the workflow.
-5. "Delete" is offered for every existing row whatever its status.
-
-Processing order on submit of page 16 (point "Processing"): seq 20 Process Form → seq 30 Request Workflow (conditional) → seq 40 Close Dialog.
-
-#### Starting the workflow
-
-File `export/f101/readable/application/pages/p00016.yaml`, process "Request Workflow" (id 7623194040361541): type `Workflow`, settings type `Start`, definition "Request Workflow" (id 439075702069489, static id `request-workflow`), seq 30, error display "Inline in Notification".
-
-Server-side condition (PL/SQL expression):
-
-```sql
-:REQUEST IN ('INSERT-BEFORE-SUBMIT','UPDATE-BEFORE-SUBMIT')
-```
-
-Parameter "Request Subject" (`REQUEST_SUBJECT`, VARCHAR2) — SQL Query (return single value):
-
-```sql
-SELECT
-    '['
-    || to_char(r.request_id)
-    || '] '
-    || r.reason
-    || ' requested by '
-    || e.first_name
-    || ' '
-    || e.last_name AS subject
-FROM
-         requests r
-    JOIN employees e ON r.employee_id = e.employee_id
-WHERE
-    r.request_id = :P16_REQUEST_ID
-```
-
-Parameter "Request ID" (`REQUEST_ID`, NUMBER) — Item `P16_REQUEST_ID` (populated after insert because "Process Form" has return-primary-key(s)-after-insert = true).
-
-In `f101.sql` this is `p_process_type=>'NATIVE_WORKFLOW'`, `p_attribute_01=>'START'`. There is no direct `apex_workflow.start_workflow` call anywhere in the export. The workflow initiator is the session user (`APP_USER`), not the employee chosen in `P16_EMPLOYEE_ID` (inference from APEX behaviour; the export passes no initiator).
-
-#### Approving / rejecting
-
-Two entry points, both delegate to APEX's approval engine:
-
-| Where | Mechanism | Code |
-|---|---|---|
-| Page 21 card buttons "Approve" / "Reject" | Dynamic action → Execute Server-side Code (AJAX) | `apex_approval.approve_task (p_task_id => :P21_TASK_ID, p_autoclaim => true);` / `apex_approval.reject_task (p_task_id => :P21_TASK_ID, p_autoclaim => true);` |
-| Page 21 card button "Claim" | Dynamic action | `apex_approval.claim_task (p_task_id => :P21_TASK_ID );` |
-| Page 7 buttons "Approve" / "Reject" / "Claim Task" | Page processes of type "Human Task - Manage" (Approve / Reject / Claim) on `P7_TASK_ID` | declarative, no PL/SQL |
-
-Who may act is decided by the engine, not by page authorization: page 21 lists `apex_approval.get_tasks(p_context => 'MY_TASKS')`, and page 7 shows each button only when `apex_approval.is_allowed(p_task_id, <operation>)` is true. Completion of the task sets `TASK_OUTCOME`; the workflow then sets the request to `Approved` when the outcome equals `APPROVED`, otherwise `Rejected`.
-
-#### Who may see / do what (as exported, f101)
-
-| Capability | Anonymous (public) | Any authenticated user | Admin Role | Task potential owners (`HR_DEV`, `HR_ADMIN`, `ALICE`) | Workflow admin `HR_ADMIN` / owner `ALICE` |
-|---|---|---|---|---|---|
-| View all requests (page 15), all rows, no per-user filter | yes | yes | yes | yes | yes |
-| View calendar (page 17) | yes | yes | yes | yes | yes |
-| Open request form (page 16) | yes, only Cancel is shown | yes | yes | yes | yes |
-| Create (page 15 button), Save Only, Submit Request, Delete on page 16 | no ("Must Not Be Public User") | yes, for **any** employee in the select list | yes | yes | yes |
-| Quick Edit grid (page 22) view | yes | yes | yes | yes | yes |
-| Quick Edit add / update / delete employees | no | yes | yes | yes | yes |
-| See "Tasks" and "Workflows" menu entries | no | no | yes | only if also Admin Role | only if also Admin Role |
-| Open pages 21, 7, 18, 19 by URL | no (login required) | yes (no page authorization) | yes | yes | yes |
-| See a task on page 21 / act on it on pages 21 and 7 | no | only tasks the engine returns for them | same | yes | per engine rules |
-| See workflow instances on page 18 (`ADMIN_WORKFLOWS` context); suspend / resume / terminate / retry / edit variables on page 19 (`apex_workflow.is_allowed`) | no | only what the engine returns/permits | same | same | yes |
-
-In f102 pages 15, 16, 17 require authentication and the "Must Not Be Public User" button authorizations are removed; page 22 does not exist.
-
-There is no link between the logged-in user and an `EMPLOYEES` row anywhere on these pages, and no page uses "User Auth Scheme".
-
-### Component census generated from the YAML (f101)
-
-Generated mechanically from `export/f101/readable/application/pages/*.yaml` (every region, item, button, validation, computation, process, dynamic action and branch; `authz` = component authorization scheme, `cond` = server-side condition). It is the completeness check for the prose above.
-
-#### f101 page 0 — Global Page (`export/f101/readable/application/pages/p00000.yaml`)
-
-- Mode: —; alias: none; title: `None`; page group: none; authentication: n/a (global page); page authorization scheme: none; page-level JavaScript/CSS: none.
-- **Regions** (0): none
-- **Items** (0): none
-- **Buttons** (0): none
-- **Validations** (0): none
-- **Computations** (0): none
-- **Processes** (0): none
-- **Dynamic actions** (0): none
-- **Branches** (0): none
-
-#### f101 page 1 — Home (`export/f101/readable/application/pages/p00001.yaml`)
-
-- Mode: Normal; alias: HOME; title: `HR APP`; page group: none; authentication: Page Is Public; page authorization scheme: none; page-level JavaScript/CSS: none.
-- **Regions** (6): 
-  - Employees Distribution by Department — Chart
-  - Salary Growth Over the Years by Department — Chart
-  - Employees Distribution by Job Title — Chart
-  - KPI Cards — Cards on SQL query (Appendix A)
-  - Salary Distribution by Department — Chart
-  - Employees by Hire Date — Chart
-- **Items** (0): none
-- **Buttons** (0): none
-- **Validations** (0): none
-- **Computations** (0): none
-- **Processes** (0): none
-- **Dynamic actions** (0): none
-- **Branches** (0): none
-
-#### f101 page 2 — Employees (`export/f101/readable/application/pages/p00002.yaml`)
-
-- Mode: Normal; alias: EMPLOYEES; title: `Employees`; page group: none; authentication: Page Is Public; page authorization scheme: none; page-level JavaScript/CSS: none.
-- **Regions** (2): 
-  - Employees — Interactive Report on SQL query (Appendix A)
-  - Breadcrumb — Breadcrumb
-- **Items** (0): none
-- **Buttons** (1): 
-  - `CREATE` "Create" — Redirect to Page in this Application, target `f?p=&APP_ID.:3:&APP_SESSION.::&DEBUG.:3::` cond: type=`User is Authenticated (not public)`
-- **Validations** (0): none
-- **Computations** (0): none
-- **Processes** (0): none
-- **Dynamic actions** (1): 
-  - Edit Report - Dialog Closed — on Dialog Closed (Region `Employees`) → Refresh
-- **Branches** (0): none
-
-#### f101 page 3 — Employee Form (`export/f101/readable/application/pages/p00003.yaml`)
-
-- Mode: Modal Dialog (Drawer); alias: EMPLOYEE-FORM; title: `Employee Form`; page group: none; authentication: Page Requires Authentication; page authorization scheme: none; page-level JavaScript/CSS: none.
-- **Regions** (2): 
-  - Employee Form — Form on table/view `EMPLOYEES`
-  - Buttons — Static Content
-- **Items** (11): 
-  - `P3_EMPLOYEE_ID` — Display Only, label "Employee Id"
-  - `P3_FIRST_NAME` — Text Field, label "First Name", required, max 20
-  - `P3_LAST_NAME` — Text Field, label "Last Name", required, max 25
-  - `P3_EMAIL` — Text Field, label "Email", required, max 25
-  - `P3_PHONE_NUMBER` — Text Field, label "Phone Number", max 20
-  - `P3_HIRE_DATE` — Date Picker, label "Hire Date", required, max 255, mask `YYYY-MM-DD`
-  - `P3_JOB_ID` — Select List, label "Job", required, LOV JOBS
-  - `P3_SALARY` — Number Field, label "Salary", required, max 255, mask `FML999G999G999G999G990D00`
-  - `P3_COMMISSION_PCT` — Number Field, label "Commission %", max 255
-  - `P3_MANAGER_ID` — Select List, label "Manager", LOV MANAGERS
-  - `P3_DEPARTMENT_ID` — Select List, label "Department", required, LOV DEPARTMENTS
-- **Buttons** (4): 
-  - `CANCEL` "Cancel" — Defined by Dynamic Action
-  - `DELETE` "Delete" — Submit Page, SQL DELETE action authz: **Must Not Be Public User** cond: type=`Item is NOT NULL`, item=`P3_EMPLOYEE_ID`
-  - `SAVE` "Apply Changes" — Submit Page, SQL UPDATE action authz: **Must Not Be Public User** cond: type=`Item is NOT NULL`, item=`P3_EMPLOYEE_ID`
-  - `CREATE` "Create" — Submit Page, SQL INSERT action authz: **Must Not Be Public User** cond: type=`Item is NULL`, item=`P3_EMPLOYEE_ID`
-- **Validations** (0): none
-- **Computations** (0): none
-- **Processes** (3): 
-  - Initialize form Employee Form — Form - Initialization; point Before Header, seq 10
-  - Process form Employee Form — Form - Automatic Row Processing (DML); point Processing, seq 10
-  - Close Dialog — Close Dialog; point Processing, seq 50 cond: type=`Request is contained in Value`, value=`CREATE,SAVE,DELETE`
-- **Dynamic actions** (1): 
-  - Cancel Dialog — on Click (Button `CANCEL`) → Cancel Dialog
-- **Branches** (0): none
-
-#### f101 page 4 — Employee Hierarchy (`export/f101/readable/application/pages/p00004.yaml`)
-
-- Mode: Normal; alias: EMPLOYEE-HIERARCHY; title: `Employee Hierarchy`; page group: none; authentication: Page Is Public; page authorization scheme: none; page-level JavaScript/CSS: none.
-- **Regions** (2): 
-  - Breadcrumb — Breadcrumb
-  - Hierarchy — Tree on SQL query (Appendix A)
-- **Items** (0): none
-- **Buttons** (2): 
-  - `CONTRACT_ALL` "Collapse All" — Defined by Dynamic Action
-  - `EXPAND_ALL` "Expand All" — Defined by Dynamic Action
-- **Validations** (0): none
-- **Computations** (0): none
-- **Processes** (0): none
-- **Dynamic actions** (2): 
-  - CONTRACT_ALL — on Click (Button `CONTRACT_ALL`) → Collapse Tree
-  - EXPAND_ALL — on Click (Button `EXPAND_ALL`) → Expand Tree
-- **Branches** (0): none
-
-#### f101 page 5 — Employee Details (`export/f101/readable/application/pages/p00005.yaml`)
-
-- Mode: Normal, template Left Side Column; alias: EMPLOYEE-DETAILS; title: `&P5_FIRST_NAME. &P5_LAST_NAME.`; page group: none; authentication: Page Is Public; page authorization scheme: none; page-level JavaScript/CSS: none.
-- **Regions** (7): 
-  - Employee — Static Content
-  - Details — Classic Report on table/view `EMPLOYEES` where `employee_id = :P5_EMPLOYEE_ID`; parent Employee
-  - Breadcrumb — Breadcrumb
-  - Region Display Selector — Region Display Selector
-  - Job History — Classic Report on SQL query (Appendix A)
-  - Department — Classic Report on SQL query (Appendix A)
-  - Hierarchy — Tree on SQL query (Appendix A)
-- **Items** (3): 
-  - `P5_EMPLOYEE_ID` — Hidden
-  - `P5_FIRST_NAME` — Hidden
-  - `P5_LAST_NAME` — Hidden
-- **Buttons** (1): 
-  - `Up` "Navigate Up" — Redirect to Page in this Application, target `f?p=&APP_ID.:2:&SESSION.::&DEBUG.:::`
-- **Validations** (0): none
-- **Computations** (0): none
-- **Processes** (1): 
-  - Select First and Last Name — Execute Code; point Before Header, seq 10 ; PL/SQL in Appendix A
-- **Dynamic actions** (1): 
-  - Expand Tree — on Page Load (None ) → Expand Tree
-- **Branches** (0): none
-
-#### f101 page 6 — Departments (`export/f101/readable/application/pages/p00006.yaml`)
-
-- Mode: Normal, template Left Side Column; alias: DEPARTMENTS; title: `Departments`; page group: none; authentication: Page Is Public; page authorization scheme: none; page-level JavaScript/CSS: none.
-- **Regions** (4): 
-  - Breadcrumb — Breadcrumb
-  - Search Results — Cards on SQL query (Appendix A)
-  - Search — Faceted Search
-  - Button Bar — Static Content
-- **Items** (1): 
-  - `P6_ORDER_BY` — Select List, label "Order By", required, static LOV `STATIC2:Department Name;DEPARTMENT_NAME`, default `DEPARTMENT_NAME`
-- **Buttons** (1): 
-  - `RESET` "Reset" — Redirect to Page in this Application, target `f?p=&APP_ID.:6:&APP_SESSION.::&DEBUG.:RR,6::`
-- **Validations** (0): none
-- **Computations** (0): none
-- **Processes** (0): none
-- **Dynamic actions** (0): none
-- **Branches** (0): none
-
-#### f101 page 7 — Task Details (`export/f101/readable/application/pages/p00007.yaml`)
-
-- Mode: Modal Dialog (Drawer); alias: none; title: `Task Details`; page group: none; authentication: Page Requires Authentication; page authorization scheme: none; page-level JavaScript/CSS: none.
-- **Regions** (17): 
-  - Subject — Dynamic Content
-  - Overview — Classic Report on SQL query (Appendix A)
-  - Details — Classic Report on SQL query (Appendix A)
-  - Edit Task — Static Content
-  - Delegate — Static Content; parent Edit Task cond: type=`Expression`, pl/sql-expression=`apex_approval.is_allowed ( p_task_id => :P7_TASK_ID, p_operation => apex_approval.c_task_o …`
-  - Priority — Static Content; parent Edit Task cond: type=`Expression`, pl/sql-expression=`apex_approval.is_allowed ( p_task_id => :P7_TASK_ID, p_operation => apex_approval.c_task_o …`
-  - Due — Static Content; parent Edit Task cond: type=`Expression`, pl/sql-expression=`apex_approval.is_allowed ( p_task_id => :P7_TASK_ID, p_operation => apex_approval.c_task_o …`
-  - Request Information — Static Content; parent Edit Task cond: type=`Expression`, pl/sql-expression=`apex_approval.is_allowed ( p_task_id => :P7_TASK_ID, p_operation => apex_approval.c_task_o …`
-  - Submit Information — Static Content; parent Edit Task cond: type=`Expression`, pl/sql-expression=`apex_approval.is_allowed ( p_task_id => :P7_TASK_ID, p_operation => apex_approval.c_task_o …`
-  - Invite Participant — Static Content; parent Edit Task cond: type=`Expression`, pl/sql-expression=`apex_approval.is_allowed ( p_task_id => :P7_TASK_ID, p_operation => apex_approval.c_task_o …`
-  - Remove Participant — Static Content; parent Edit Task cond: type=`Expression`, pl/sql-expression=`apex_approval.is_allowed ( p_task_id => :P7_TASK_ID, p_operation => apex_approval.c_task_o …`
-  - Cancel Task — Static Content; parent Edit Task cond: type=`Expression`, pl/sql-expression=`apex_approval.is_allowed ( p_task_id => :P7_TASK_ID, p_operation => apex_approval.c_task_o …`
-  - Edit Parameters — Static Content; parent Details cond: type=`Expression`, pl/sql-expression=`apex_approval.is_allowed ( p_task_id => :P7_TASK_ID, p_operation => apex_approval.c_task_o …`
-  - Comments — Classic Report on SQL query (Appendix A)
-  - History — Static Content
-  - History — Classic Report on SQL query (Appendix A); parent History
-  - Buttons — Static Content
-- **Items** (14): 
-  - `P7_TASK_ID` — Hidden
-  - `P7_SUCCESS_MESSAGE` — Hidden
-  - `P7_NEW_OWNER` — Select List, label "New Owner", LOV SQL (Appendix A)
-  - `P7_NEW_PRIORITY` — Radio Group, label "New Priority", LOV UNIFIED_TASK_LIST.LOV.PRIORITY, source SQL (Appendix A)
-  - `P7_NEW_DUE_DATE` — Date Picker, label "New Due Date", source SQL (Appendix A), mask `YYYY-MM-DD HH24:MI`
-  - `P7_REQUEST_TEXT` — Textarea, label "Message", max 4000
-  - `P7_SUBMIT_TEXT` — Textarea, label "Message", max 4000
-  - `P7_NEW_POTENTIAL_OWNER` — Text Field, label "New Potential Owner", max 100
-  - `P7_POTENTIAL_OWNER` — Select List, label "Potential Owner", LOV SQL (Appendix A)
-  - `P7_PARAMETER` — Select List, label "Parameter", LOV SQL (Appendix A)
-  - `P7_NEW_VALUE` — Text Field, label "New Value", max 100
-  - `P7_ALL_COMMENTS` — Checkbox, label "Include comments from expired tasks" cond: type=`Rows returned`, sql-query=`select task_id from apex_tasks where task_id = :P7_TASK_ID and previous_task_id is not nul …`
-  - `P7_COMMENT_TEXT` — Textarea, label "Comment", max 2000
-  - `P7_ALL_HISTORY` — Checkbox, label "Include history from expired tasks" cond: type=`Rows returned`, sql-query=`select task_id from apex_tasks where task_id = :P7_TASK_ID and previous_task_id is not nul …`
-- **Buttons** (25): 
-  - `RELEASE` "Release" — Submit Page cond: type=`Expression`, pl/sql-expression=`apex_approval.is_allowed ( p_task_id => :P7_TASK_ID, p_operation => apex_approval.c_task_o …`
-  - `OPEN_DELEGATE_DIALOG` "Delegate" — Defined by Dynamic Action cond: type=`Expression`, pl/sql-expression=`apex_approval.is_allowed ( p_task_id => :P7_TASK_ID, p_operation => apex_approval.c_task_o …`
-  - `OPEN_PRIORITY_DIALOG` "Change Priority" — Defined by Dynamic Action cond: type=`Expression`, pl/sql-expression=`apex_approval.is_allowed ( p_task_id => :P7_TASK_ID, p_operation => apex_approval.c_task_o …`
-  - `OPEN_DUE_DIALOG` "Change Due Date" — Defined by Dynamic Action cond: type=`Expression`, pl/sql-expression=`apex_approval.is_allowed ( p_task_id => :P7_TASK_ID, p_operation => apex_approval.c_task_o …`
-  - `OPEN_REQUEST_INFORMATION_DIALOG` "Request Information" — Defined by Dynamic Action cond: type=`Expression`, pl/sql-expression=`apex_approval.is_allowed ( p_task_id => :P7_TASK_ID, p_operation => apex_approval.c_task_o …`
-  - `OPEN_SUBMIT_INFORMATION_DIALOG` "Submit Information" — Defined by Dynamic Action cond: type=`Expression`, pl/sql-expression=`apex_approval.is_allowed ( p_task_id => :P7_TASK_ID, p_operation => apex_approval.c_task_o …`
-  - `OPEN_INVITE_PARTICIPANT_DIALOG` "Invite Participant" — Defined by Dynamic Action cond: type=`Expression`, pl/sql-expression=`apex_approval.is_allowed ( p_task_id => :P7_TASK_ID, p_operation => apex_approval.c_task_o …`
-  - `OPEN_REMOVE_PARTICIPANT_DIALOG` "Remove Participant" — Defined by Dynamic Action cond: type=`Expression`, pl/sql-expression=`apex_approval.is_allowed ( p_task_id => :P7_TASK_ID, p_operation => apex_approval.c_task_o …`
-  - `OPEN_CANCEL_TASK_DIALOG` "Cancel Task" — Defined by Dynamic Action cond: type=`Expression`, pl/sql-expression=`apex_approval.is_allowed ( p_task_id => :P7_TASK_ID, p_operation => apex_approval.c_task_o …`
-  - `RENEW` "Renew Task" — Submit Page cond: type=`Expression`, pl/sql-expression=`apex_approval.is_allowed ( p_task_id => :P7_TASK_ID, p_operation => apex_approval.c_task_o …`
-  - `OPEN_EDIT_PARAMETERS_DIALOG` "Edit" — Defined by Dynamic Action cond: type=`Expression`, pl/sql-expression=`apex_approval.is_allowed ( p_task_id => :P7_TASK_ID, p_operation => apex_approval.c_task_o …`
-  - `DELEGATE` "Delegate" — Submit Page
-  - `SET_PRIORITY` "Change Priority" — Submit Page
-  - `SET_DUE` "Change Due Date" — Submit Page
-  - `REQUEST_INFORMATION` "Request Information" — Submit Page
-  - `SUBMIT_INFORMATION` "Submit Information" — Submit Page
-  - `INVITE_PARTICIPANT` "Invite Participant" — Submit Page
-  - `REMOVE_PARTICIPANT` "Remove Participant" — Submit Page
-  - `CANCEL_TASK` "Cancel Task" — Submit Page
-  - `UPDATE_PARAMETER` "Apply Changes" — Submit Page
-  - `ADD_COMMENT` "Add Comment" — Defined by Dynamic Action
-  - `CANCEL` "Cancel" — Defined by Dynamic Action
-  - `CLAIM` "Claim Task" — Submit Page cond: type=`Expression`, pl/sql-expression=`apex_approval.is_allowed ( p_task_id => :P7_TASK_ID, p_operation => apex_approval.c_task_o …`
-  - `REJECT` "Reject" — Submit Page cond: type=`Expression`, pl/sql-expression=`apex_approval.is_allowed ( p_task_id => :P7_TASK_ID, p_operation => apex_approval.c_task_o …`
-  - `APPROVE` "Approve" — Submit Page cond: type=`Expression`, pl/sql-expression=`apex_approval.is_allowed ( p_task_id => :P7_TASK_ID, p_operation => apex_approval.c_task_o …`
-- **Validations** (2): 
-  - New Potential Owner — Item is NOT NULL `P7_NEW_POTENTIAL_OWNER`; message "Please provide a new potential owner" cond: when-button-pressed=`INVITE_PARTICIPANT`
-  - New Value — Item is NOT NULL `P7_NEW_VALUE`; message "Please provide a new parameter value" cond: when-button-pressed=`UPDATE_PARAMETER`
-- **Computations** (0): none
-- **Processes** (16): 
-  - Claim — Human Task - Manage / Claim; point Processing, seq 10 cond: when-button-pressed=`CLAIM`
-  - Approve — Human Task - Manage / Approve; point Processing, seq 20 cond: when-button-pressed=`APPROVE`
-  - Reject — Human Task - Manage / Reject; point Processing, seq 30 cond: when-button-pressed=`REJECT`
-  - Release — Human Task - Manage / Release; point Processing, seq 40 cond: when-button-pressed=`RELEASE`
-  - Delegate — Human Task - Manage / Delegate; point Processing, seq 50 cond: when-button-pressed=`DELEGATE`
-  - Change Priority — Human Task - Manage / Set Priority; point Processing, seq 60 cond: when-button-pressed=`SET_PRIORITY`
-  - Change Due Date — Human Task - Manage / Set Due Date; point Processing, seq 70 cond: when-button-pressed=`SET_DUE`
-  - Request Information — Human Task - Manage / Request Information; point Processing, seq 80 cond: when-button-pressed=`REQUEST_INFORMATION`
-  - Submit Information — Human Task - Manage / Submit Information; point Processing, seq 90 cond: when-button-pressed=`SUBMIT_INFORMATION`
-  - Invite Participant — Human Task - Manage / Invite Participant; point Processing, seq 100 cond: when-button-pressed=`INVITE_PARTICIPANT`
-  - Remove Participant — Human Task - Manage / Remove Participaint; point Processing, seq 110 cond: when-button-pressed=`REMOVE_PARTICIPANT`
-  - Cancel Task — Human Task - Manage / Cancel; point Processing, seq 120 cond: when-button-pressed=`CANCEL_TASK`
-  - Renew Task — Human Task - Manage / Renew; point Processing, seq 130 cond: when-button-pressed=`RENEW`
-  - Update Parameter — Human Task - Manage / Update Parameter; point Processing, seq 140 cond: when-button-pressed=`UPDATE_PARAMETER`
-  - Set Success Message — Execute Code; point Processing, seq 150 ; PL/SQL in Appendix A
-  - Close Dialog — Close Dialog; point Processing, seq 160 cond: type=`Request is NOT contained in Value`, value=`CLAIM,SET_PRIORITY,SET_DUE,INVITE_PARTICIPANT,REMOVE_PARTICIPANT,RENEW,UPDATE_PARAMETER,SA …`
-- **Dynamic actions** (13): 
-  - Delegate — on Click (Button `OPEN_DELEGATE_DIALOG`) → Open Region
-  - Change Priority — on Click (Button `OPEN_PRIORITY_DIALOG`) → Open Region
-  - Change Due Date — on Click (Button `OPEN_DUE_DIALOG`) → Open Region
-  - Request Information — on Click (Button `OPEN_REQUEST_INFORMATION_DIALOG`) → Open Region
-  - Submit Information — on Click (Button `OPEN_SUBMIT_INFORMATION_DIALOG`) → Open Region
-  - Invite Participant — on Click (Button `OPEN_INVITE_PARTICIPANT_DIALOG`) → Open Region
-  - Remove Participant — on Click (Button `OPEN_REMOVE_PARTICIPANT_DIALOG`) → Open Region
-  - Open Cancel Task Dialog — on Click (Button `OPEN_CANCEL_TASK_DIALOG`) → Open Region
-  - Edit Parameters — on Click (Button `OPEN_EDIT_PARAMETERS_DIALOG`) → Open Region
-  - Refresh - Comments — on Change (Item(s) `['P7_ALL_COMMENTS']`) → Refresh
-  - Refresh - History — on Change (Item(s) `['P7_ALL_HISTORY']`) → Refresh
-  - Add Comment — on Click (Button `ADD_COMMENT`) → Execute Server-side Code, Refresh, Clear, Set Focus, Refresh
-  - Cancel — on Click (Button `CANCEL`) → Cancel Dialog
-- **Branches** (1): 
-  - Reload Dialog — Page or URL (Redirect) at After Processing → `f?p=&APP_ID.:&APP_PAGE_ID.:&APP_SESSION.::&DEBUG.::P7_TASK_ID:&P7_TASK_ID.&success_msg=#SUCCESS_MSG#`
-
-#### f101 page 8 — Job Titles (`export/f101/readable/application/pages/p00008.yaml`)
-
-- Mode: Normal; alias: JOB-TITLES; title: `Job Titles`; page group: none; authentication: Page Is Public; page authorization scheme: none; page-level JavaScript/CSS: none.
-- **Regions** (5): 
-  - Region Display Selector — Region Display Selector
-  - Current Employees — Interactive Grid on SQL query (Appendix A)
-  - Breadcrumb — Breadcrumb
-  - Job Titles — Interactive Grid on table/view `JOB_DETAILS_VIEW`
-  - Past Employees — Interactive Grid on SQL query (Appendix A)
-- **Items** (0): none
-- **Buttons** (0): none
-- **Validations** (0): none
-- **Computations** (0): none
-- **Processes** (0): none
-- **Dynamic actions** (0): none
-- **Branches** (0): none
-
-#### f101 page 9 — Charts (`export/f101/readable/application/pages/p00009.yaml`)
-
-- Mode: Normal; alias: CHARTS; title: `Charts`; page group: none; authentication: Page Is Public; page authorization scheme: none; page-level JavaScript/CSS: none.
-- **Regions** (5): 
-  - Breadcrumb — Breadcrumb
-  - Percentage of Employees by Job Title — Chart
-  - Average Salary by Job Title — Chart
-  - Salary Range for Each Job — Chart
-  - Minimum and Maximum Salary for Each Job Title — Chart
-- **Items** (0): none
-- **Buttons** (0): none
-- **Validations** (0): none
-- **Computations** (0): none
-- **Processes** (0): none
-- **Dynamic actions** (0): none
-- **Branches** (0): none
-
-#### f101 page 10 — Employee Drill Down (`export/f101/readable/application/pages/p00010.yaml`)
-
-- Mode: Modal Dialog; alias: EMPLOYEE-DRILL-DOWN; title: `Employee Drill Down`; page group: none; authentication: Page Is Public; page authorization scheme: none; page-level JavaScript/CSS: none.
-- **Regions** (1): 
-  - Employee Drill Down — Interactive Report on table/view `EMPLOYEES` where `DEPARTMENT_ID = NVL(:P10_DEPARTMENT_ID, DEPARTMENT_ID) AND JOB_ID = NVL(:P10_JOB …`
-- **Items** (2): 
-  - `P10_DEPARTMENT_ID` — Hidden
-  - `P10_JOB_ID` — Hidden
-- **Buttons** (0): none
-- **Validations** (0): none
-- **Computations** (0): none
-- **Processes** (0): none
-- **Dynamic actions** (0): none
-- **Branches** (0): none
-
-#### f101 page 11 — Locations (`export/f101/readable/application/pages/p00011.yaml`)
-
-- Mode: Normal, template Left Side Column; alias: LOCATIONS; title: `Locations`; page group: none; authentication: Page Is Public; page authorization scheme: none; page-level JavaScript/CSS: none.
-- **Regions** (4): 
-  - Breadcrumb — Breadcrumb
-  - Locations — Map on SQL query (Appendix A)
-  - Search — Faceted Search
-  - Button Bar — Static Content
-- **Items** (0): none
-- **Buttons** (1): 
-  - `RESET` "Reset" — Redirect to Page in this Application, target `f?p=&APP_ID.:11:&APP_SESSION.::&DEBUG.:RR,11::`
-- **Validations** (0): none
-- **Computations** (0): none
-- **Processes** (0): none
-- **Dynamic actions** (0): none
-- **Branches** (0): none
-
-#### f101 page 13 — Department Form (`export/f101/readable/application/pages/p00013.yaml`)
-
-- Mode: Modal Dialog; alias: DEPARTMENT-FORM; title: `Department Form`; page group: none; authentication: Page Is Public; page authorization scheme: none; page-level JavaScript/CSS: none.
-- **Regions** (2): 
-  - Department Form — Form on table/view `DEPARTMENTS`
-  - Buttons — Static Content
-- **Items** (4): 
-  - `P13_DEPARTMENT_ID` — Display Only, label "Department ID"
-  - `P13_DEPARTMENT_NAME` — Text Field, label "Department Name", required, max 30
-  - `P13_MANAGER_ID` — Select List, label "Manager", LOV MANAGERS
-  - `P13_LOCATION_ID` — Select List, label "Location", LOV LOCATIONS
-- **Buttons** (4): 
-  - `CANCEL` "Cancel" — Defined by Dynamic Action
-  - `DELETE` "Delete" — Submit Page, SQL DELETE action authz: **Must Not Be Public User** cond: type=`Item is NOT NULL`, item=`P13_DEPARTMENT_ID`
-  - `SAVE` "Apply Changes" — Submit Page, SQL UPDATE action authz: **Must Not Be Public User** cond: type=`Item is NOT NULL`, item=`P13_DEPARTMENT_ID`
-  - `CREATE` "Create" — Submit Page, SQL INSERT action authz: **Must Not Be Public User** cond: type=`Item is NULL`, item=`P13_DEPARTMENT_ID`
-- **Validations** (0): none
-- **Computations** (0): none
-- **Processes** (3): 
-  - Initialize form Department Form — Form - Initialization; point Before Header, seq 10
-  - Process form Department Form — Form - Automatic Row Processing (DML); point Processing, seq 10
-  - Close Dialog — Close Dialog; point Processing, seq 50 cond: type=`Request is contained in Value`, value=`CREATE,SAVE,DELETE`
-- **Dynamic actions** (1): 
-  - Cancel Dialog — on Click (Button `CANCEL`) → Cancel Dialog
-- **Branches** (0): none
-
-#### f101 page 14 — Location Form (`export/f101/readable/application/pages/p00014.yaml`)
-
-- Mode: Modal Dialog; alias: LOCATION-FORM; title: `Location Form`; page group: none; authentication: Page Is Public; page authorization scheme: none; page-level JavaScript/CSS: none.
-- **Regions** (2): 
-  - Location Form — Form on table/view `LOCATIONS`
-  - Buttons — Static Content
-- **Items** (8): 
-  - `P14_LOCATION_ID` — Display Only, label "Location ID"
-  - `P14_STREET_ADDRESS` — Text Field, label "Street Address", max 40
-  - `P14_POSTAL_CODE` — Text Field, label "Postal Code", max 12
-  - `P14_CITY` — Text Field, label "City", required, max 30
-  - `P14_STATE_PROVINCE` — Text Field, label "State Province", max 25
-  - `P14_COUNTRY_ID` — Select List, label "Country", LOV COUNTRIES
-  - `P14_LATITUDE` — Number Field, label "Latitude", max 255
-  - `P14_LONGITUDE` — Number Field, label "Longitude", max 255
-- **Buttons** (4): 
-  - `CANCEL` "Cancel" — Defined by Dynamic Action
-  - `DELETE` "Delete" — Submit Page, SQL DELETE action authz: **Must Not Be Public User** cond: type=`Item is NOT NULL`, item=`P14_LOCATION_ID`
-  - `SAVE` "Apply Changes" — Submit Page, SQL UPDATE action authz: **Must Not Be Public User** cond: type=`Item is NOT NULL`, item=`P14_LOCATION_ID`
-  - `CREATE` "Create" — Submit Page, SQL INSERT action authz: **Must Not Be Public User** cond: type=`Item is NULL`, item=`P14_LOCATION_ID`
-- **Validations** (0): none
-- **Computations** (0): none
-- **Processes** (3): 
-  - Initialize form Location Form — Form - Initialization; point Before Header, seq 10
-  - Process form Location Form — Form - Automatic Row Processing (DML); point Processing, seq 10
-  - Close Dialog — Close Dialog; point Processing, seq 50 cond: type=`Request is contained in Value`, value=`CREATE,SAVE,DELETE`
-- **Dynamic actions** (1): 
-  - Cancel Dialog — on Click (Button `CANCEL`) → Cancel Dialog
-- **Branches** (0): none
-
-#### f101 page 15 — Requests (`export/f101/readable/application/pages/p00015.yaml`)
-
-- Mode: Normal; alias: REQUESTS; title: `Requests`; page group: none; authentication: Page Is Public; page authorization scheme: none; page-level JavaScript/CSS: none.
-- **Regions** (2): 
-  - Requests — Interactive Report on table/view `REQUESTS`
-  - Breadcrumb — Breadcrumb
-- **Items** (0): none
-- **Buttons** (1): 
-  - `CREATE` "Create" — Redirect to Page in this Application, target `f?p=&APP_ID.:16:&APP_SESSION.::&DEBUG.:16::` authz: **Must Not Be Public User**
-- **Validations** (0): none
-- **Computations** (0): none
-- **Processes** (0): none
-- **Dynamic actions** (1): 
-  - Edit Report - Dialog Closed — on Dialog Closed (Region `Requests`) → Refresh
-- **Branches** (0): none
-
-#### f101 page 16 — Request Form (`export/f101/readable/application/pages/p00016.yaml`)
-
-- Mode: Modal Dialog; alias: REQUEST-FORM; title: `Request Form`; page group: none; authentication: Page Is Public; page authorization scheme: none; page-level JavaScript/CSS: none.
-- **Regions** (2): 
-  - Request Form — Form on table/view `REQUESTS`
-  - Buttons — Static Content
-- **Items** (8): 
-  - `P16_REQUEST_ID` — Display Only, label "Request ID"
-  - `P16_EMPLOYEE_ID` — Select List, label "Employee", required, LOV EMPLOYEES
-  - `P16_START_DATE` — Date Picker, label "Start Date", required, max 255, mask `YYYY-MM-DD`
-  - `P16_END_DATE` — Date Picker, label "End Date", required, max 255, mask `YYYY-MM-DD`
-  - `P16_REASON` — Select List, label "Reason", required, static LOV `STATIC:Maternity Leave;Maternity Leave,Medical Appointment;Medical Appointment,Sick Leave;Sick Leave,Vacation;Vacation`
-  - `P16_STATUS` — Display Only, label "Status", default `Draft`
-  - `P16_CREATED` — Display Only, label "Created", mask `YYYY-MM-DD HH24:MI:SS`
-  - `P16_UPDATED` — Display Only, label "Updated", mask `YYYY-MM-DD HH24:MI:SS`
-- **Buttons** (6): 
-  - `UPDATE-BEFORE-SUBMIT` "Submit Request" — Submit Page, SQL UPDATE action authz: **Must Not Be Public User** cond: type=`Expression`, pl/sql-expression=`:P16_REQUEST_ID IS NOT NULL AND :P16_STATUS = 'Draft'`
-  - `INSERT-BEFORE-SUBMIT` "Submit Request" — Submit Page, SQL INSERT action authz: **Must Not Be Public User** cond: type=`Expression`, pl/sql-expression=`:P16_REQUEST_ID IS NULL`
-  - `CANCEL` "Cancel" — Defined by Dynamic Action
-  - `DELETE` "Delete" — Submit Page, SQL DELETE action authz: **Must Not Be Public User** cond: type=`Item is NOT NULL`, item=`P16_REQUEST_ID`
-  - `UPDATE` "Save Only" — Submit Page, SQL UPDATE action authz: **Must Not Be Public User** cond: type=`Expression`, pl/sql-expression=`:P16_REQUEST_ID IS NOT NULL AND :P16_STATUS = 'Draft'`
-  - `INSERT` "Save Only" — Submit Page, SQL INSERT action authz: **Must Not Be Public User** cond: type=`Expression`, pl/sql-expression=`:P16_REQUEST_ID IS NULL`
-- **Validations** (0): none
-- **Computations** (0): none
-- **Processes** (4): 
-  - Initialize Form — Form - Initialization; point Before Header, seq 10
-  - Process Form — Form - Automatic Row Processing (DML); point Processing, seq 20
-  - Close Dialog — Close Dialog; point Processing, seq 40
-  - Request Workflow — Workflow / Start; point Processing, seq 30 cond: type=`Expression`, pl/sql-expression=`:REQUEST IN ('INSERT-BEFORE-SUBMIT','UPDATE-BEFORE-SUBMIT')`
-- **Dynamic actions** (1): 
-  - Cancel Dialog — on Click (Button `CANCEL`) → Cancel Dialog
-- **Branches** (0): none
-
-#### f101 page 17 — Calendar (`export/f101/readable/application/pages/p00017.yaml`)
-
-- Mode: Normal; alias: CALENDAR; title: `Calendar`; page group: none; authentication: Page Is Public; page authorization scheme: none; page-level JavaScript/CSS: none.
-- **Regions** (2): 
-  - Breadcrumb — Breadcrumb
-  - Calendar — Calendar on SQL query (Appendix A)
-- **Items** (0): none
-- **Buttons** (0): none
-- **Validations** (0): none
-- **Computations** (0): none
-- **Processes** (0): none
-- **Dynamic actions** (0): none
-- **Branches** (0): none
-
-#### f101 page 18 — Workflows (`export/f101/readable/application/pages/p00018.yaml`)
-
-- Mode: Normal; alias: WORKFLOWS; title: `Workflows`; page group: none; authentication: Page Requires Authentication; page authorization scheme: none; page-level JavaScript/CSS: none.
-- **Regions** (3): 
-  - Breadcrumb — Breadcrumb
-  - Initiated by Me - Smart Filters — Smart Filters; parent Breadcrumb
-  - My Workflows  - Report — Content Row on SQL query (Appendix A)
-- **Items** (2): 
-  - `P18_WORKFLOW_ID` — Hidden
-  - `P18_SORT_BY` — Select List, label "Sort By", static LOV `STATIC2:Create Date;CREATED_ON,Last Update;LAST_UPDATED_ON`
-- **Buttons** (0): none
-- **Validations** (0): none
-- **Computations** (0): none
-- **Processes** (0): none
-- **Dynamic actions** (1): 
-  - Refresh - Initiated by Me - Report — on Dialog Closed or Canceled (Region `My Workflows - Report`) → Refresh, Refresh
-- **Branches** (0): none
-
-#### f101 page 19 — Workflow Form (`export/f101/readable/application/pages/p00019.yaml`)
-
-- Mode: Modal Dialog (Drawer); alias: none; title: `Workflow Form`; page group: none; authentication: Page Requires Authentication; page authorization scheme: none; page-level JavaScript/CSS: none.
-- **Regions** (9): 
-  - Subject — Content Row on SQL query (Appendix A)
-  - Activities — Content Row on SQL query (Appendix A)
-  - Activity Audit — Comments on SQL query (Appendix A); parent Activities
-  - Variables — Content Row on SQL query (Appendix A)
-  - Edit Variable — Static Content; parent Variables
-  - Parameters — Content Row on SQL query (Appendix A)
-  - History — Comments on SQL query (Appendix A)
-  - Workflow Diagram — Workflow Diagram
-  - Buttons — Static Content
-- **Items** (6): 
-  - `P19_WORKFLOW_ID` — Hidden
-  - `P19_ACTIVITY_ID` — Hidden
-  - `P19_VARIABLE_ID` — Hidden
-  - `P19_VARIABLE_LABEL` — Display Only, label "Variable"
-  - `P19_CURRENT_VALUE` — Hidden
-  - `P19_NEW_VALUE` — Textarea, label "New Value", max 4000
-- **Buttons** (8): 
-  - `CANCEL_ACTIVITY_AUDIT` "Cancel" — Defined by Dynamic Action
-  - `CANCEL_EDIT_VARIABLE` "Cancel" — Defined by Dynamic Action
-  - `UPDATE_VARIABLE` "Apply Changes" — Submit Page
-  - `CANCEL` "Cancel" — Defined by Dynamic Action
-  - `SUSPEND` "Suspend" — Submit Page cond: type=`Expression`, pl/sql-expression=`apex_workflow.is_allowed ( p_instance_id => :P19_WORKFLOW_ID, p_operation => apex_workflow …`
-  - `RESUME` "Resume" — Submit Page cond: type=`Expression`, pl/sql-expression=`apex_workflow.is_allowed ( p_instance_id => :P19_WORKFLOW_ID, p_operation => apex_workflow …`
-  - `TERMINATE` "Terminate" — Submit Page cond: type=`Expression`, pl/sql-expression=`apex_workflow.is_allowed ( p_instance_id => :P19_WORKFLOW_ID, p_operation => apex_workflow …`
-  - `RETRY` "Retry" — Submit Page cond: type=`Expression`, pl/sql-expression=`apex_workflow.is_allowed ( p_instance_id => :P19_WORKFLOW_ID, p_operation => apex_workflow …`
-- **Validations** (0): none
-- **Computations** (0): none
-- **Processes** (6): 
-  - Update Variable — Execute Code; point Processing, seq 10 ; PL/SQL in Appendix A cond: when-button-pressed=`UPDATE_VARIABLE`
-  - Suspend — Workflow / Suspend; point Processing, seq 20 cond: when-button-pressed=`SUSPEND`
-  - Resume — Workflow / Resume; point Processing, seq 30 cond: when-button-pressed=`RESUME`
-  - Terminate — Workflow / Terminate; point Processing, seq 40 cond: when-button-pressed=`TERMINATE`
-  - Retry — Workflow / Retry; point Processing, seq 50 cond: when-button-pressed=`RETRY`
-  - Close Dialog — Close Dialog; point Processing, seq 60 cond: type=`Request is NOT contained in Value`, value=`UPDATE_VARIABLE`
-- **Dynamic actions** (6): 
-  - Activity Audit — on Click (jQuery Selector `a.audit`) → Open Region, Set Value, Refresh
-  - Cancel Activity Audit — on Click (Button `CANCEL_ACTIVITY_AUDIT`) → Close Region
-  - Edit Variable — on Click (jQuery Selector `a.variable`) → Open Region, Disable, Set Value, Set Value, Set Value, Set Focus
-  - Cancel Edit Variable — on Click (Button `CANCEL_EDIT_VARIABLE`) → Set Value, Close Region
-  - Cancel Dialog — on Click (Button `CANCEL`) → Cancel Dialog
-  - Disable/Enable Update Button — on Key Release (Item(s) `['P19_NEW_VALUE']`) → Enable, Disable
-- **Branches** (0): none
-
-#### f101 page 21 — Tasks (`export/f101/readable/application/pages/p00021.yaml`)
-
-- Mode: Normal; alias: TASKS; title: `Tasks`; page group: none; authentication: Page Requires Authentication; page authorization scheme: none; page-level JavaScript/CSS: none.
-- **Regions** (3): 
-  - Breadcrumb — Breadcrumb
-  - My Tasks - Smart Filters — Smart Filters; parent Breadcrumb
-  - My Tasks - Report — Cards on SQL query (Appendix A)
-- **Items** (3): 
-  - `P21_TASK_ID` — Hidden
-  - `P21_SORT_BY` — Select List, label "Sort by", static LOV `STATIC2:Create Date;CREATED_ON,Due Date;DUE_ON`
-  - `P21_SHOW_EXPIRED` — Checkbox, label "Show expired tasks"
-- **Buttons** (0): none
-- **Validations** (0): none
-- **Computations** (0): none
-- **Processes** (0): none
-- **Dynamic actions** (6): 
-  - Show Success Message — on Dialog Closed or Canceled (jQuery Selector `body`) → Execute JavaScript Code
-  - Claim — on Click (jQuery Selector `a.claim`) → Set Value, Execute Server-side Code, Execute JavaScript Code, Refresh, Refresh
-  - Approve — on Click (jQuery Selector `a.approve`) → Set Value, Execute Server-side Code, Execute JavaScript Code, Refresh, Refresh
-  - Reject — on Click (jQuery Selector `a.reject`) → Set Value, Execute Server-side Code, Execute JavaScript Code, Refresh, Refresh
-  - Refresh - My Tasks - Report — on Dialog Closed or Canceled (Region `My Tasks - Report`) → Refresh, Refresh
-  - Refresh - My Tasks - Report — on Change (Item(s) `['P21_SHOW_EXPIRED']`) → Refresh, Refresh
-- **Branches** (0): none
-
-#### f101 page 22 — Quick Edit (`export/f101/readable/application/pages/p00022.yaml`)
-
-- Mode: Normal; alias: QUICK-EDIT; title: `Quick Edit`; page group: none; authentication: Page Is Public; page authorization scheme: none; page-level JavaScript/CSS: none.
-- **Regions** (2): 
-  - Breadcrumb — Breadcrumb
-  - Quick Edit — Interactive Grid on table/view `EMPLOYEES`
-- **Items** (0): none
-- **Buttons** (0): none
-- **Validations** (0): none
-- **Computations** (0): none
-- **Processes** (1): 
-  - Quick Edit - Save Interactive Grid Data — Interactive Grid - Automatic Row Processing (DML); point Processing, seq 10 cond: execution-scope=`For Created and Modified Rows`
-- **Dynamic actions** (0): none
-- **Branches** (0): none
-
-#### f101 page 9999 — Login Page (`export/f101/readable/application/pages/p09999.yaml`)
-
-- Mode: Normal, template Login; alias: LOGIN; title: `HR APP - Log In`; page group: none; authentication: Page Is Public; page authorization scheme: none; page-level JavaScript/CSS: none.
-- **Regions** (1): 
-  - HR APP — Static Content
-- **Items** (3): 
-  - `P9999_USERNAME` — Text Field, label "Username", max 100
-  - `P9999_PASSWORD` — Password, label "Password", max 100
-  - `P9999_REMEMBER` — Checkbox, label "Remember username" cond: type=`Expression`, pl/sql-expression=`apex_authentication.persistent_cookies_enabled`
-- **Buttons** (1): 
-  - `LOGIN` "Sign In" — Submit Page
-- **Validations** (0): none
-- **Computations** (0): none
-- **Processes** (4): 
-  - Login — Invoke API / PL/SQL Package; point Processing, seq 20
-  - Set Username Cookie — Invoke API / PL/SQL Package; point Processing, seq 10
-  - Get Username Cookie — Execute Code; point Before Header, seq 10 ; PL/SQL in Appendix A
-  - Clear Page(s) Cache — Clear Session State / Clear all Items on the Current Page; point Processing, seq 30
-- **Dynamic actions** (0): none
-- **Branches** (0): none
-
-## 14. Detailed shared-component inventory
-
-Covers the application definition, the workflow and task definition (all attributes), authentication schemes, ACL roles, authorization schemes, LOVs, lists (navigation menu and navigation bar), breadcrumbs, build options, plugins, static files, page groups and supporting objects. [V] = read in the export, [I] = inference.
-### Application definition (`f101.yaml` / `f102.yaml`)
-
-| Attribute | f101 | f102 |
-|---|---|---|
-| id | 101 | 102 |
-| name | HR APP | HR APP |
-| alias (YAML) | `HR-APP` | `HR-APP102` |
-| alias (install script `p_alias` default) | `HR-APP` (`f101.sql:90`) | `HR-APP101` (`f102.sql:90`) — disagrees with `f102.yaml` |
-| version | Release 1.0 | same |
-| APEX release (`.sql` header) | 24.1.7 | 24.1.0 |
-| compatibility mode | 21.2 to 24.1 | same |
-| parsing schema | HR | same |
-| availability | Available with Developer Toolbar; Run and Build Application | same |
-| current authentication scheme | Oracle APEX Accounts (# 6719389803641859) | same |
-| public user | APEX_PUBLIC_USER | same |
-| authorization: source for role/group schemes | Access Control User Role Assignments | same |
-| rejoin sessions | Enabled for All Sessions (`p_rejoin_existing_sessions=>'Y'`) | Disabled (`'N'`) |
-| session state protection | enabled | same |
-| deep linking / browser cache / embed in frames / referrer policy / HTML escaping | Enabled / Disabled / Deny / strict-origin / Extended | same |
-| friendly URLs, feedback, logging, debugging | true, true, true, false | same |
-| error display default | Inline with Field and in Notification | same |
-| language | English (en), LTR, derived from Application Primary Language | same |
-| format masks | date `DS`, timestamp `DS`, timestamp-tz `DS` (Oracle "date short", NLS dependent) | same |
-| automatic time zone / CSV encoding | false / true | same |
-| logo | Text `HR APP` | same |
-| PWA | enabled, installable, Fullscreen, orientation Any, push disabled | same |
-| home URL | `f?p=&APP_ID.:1:&APP_SESSION.::&DEBUG.:::` (page 1 Home) | same |
-| login URL | `f?p=&APP_ID.:LOGIN:&APP_SESSION.::&DEBUG.:::` | same |
-| navigation menu | list "Navigation Menu" (# 6720140776641864), template Side Navigation Menu, position Side, options `js-navCollapsed--hidden`, `t-TreeNav--styleA` | same |
-| navigation bar | list "Navigation Bar" (# 7009590931642284), template Navigation Bar | same |
-| theme / global page | Universal Theme 42 / page 0 | same |
-| substitution | `APP_NAME` = `HR APP` (id 14291308611129797) | same value (id 8254011293271161) |
-| report printing | Native Printing | same |
-| "Built with APEX" footer / auto-dismiss success messages | true / false | same |
-| Supporting objects (`.sql` header) | Included | Excluded |
-| Counts in `.sql` header | Pages 22, Items 91, Processes 41, Regions 83, breadcrumb entries 13, Authentication 3 | Pages 19, Items 89, Processes 40, Regions 75, breadcrumb entries 11, Authentication 2 |
-
-Component settings (identical in both apps, all subscription version 33915365): `NATIVE_DISPLAY_SELECTOR`, `NATIVE_OPEN_AI_ASSISTANT`, `NATIVE_DATE_PICKER_APEX` (`MONTH-PICKER:YEAR-PICKER:TODAY-BUTTON`, `VISIBLE`, `15`, `FOCUS`), `NATIVE_GEOCODED_ADDRESS`, `NATIVE_MAP_REGION`, `NATIVE_ADFBC`, `NATIVE_GEOCODING`, `NATIVE_SINGLE_CHECKBOX` (Y/N), `NATIVE_IR`, `NATIVE_SELECT_MANY` (`separated`), `NATIVE_COLOR_PICKER`, `NATIVE_STAR_RATING`, `NATIVE_YES_NO` (Y/N, `SWITCH_CB`). These are APEX defaults with no business logic.
-
-### Workflow: "Request Workflow" (`shared_components/workflows.yaml`)
-
-One workflow per app. id 439075702069489, static id `request-workflow`, title `&REQUEST_SUBJECT.`.
-
-#### Explicit answers
-
-| Question | Answer |
-|---|---|
-| Parallel approvals? | **No.** One "Human Task - Create" activity, strictly sequential graph; no parallel/split/join activities. Several potential owners exist, but it is a single task: one of them claims/completes it (first to act decides). |
-| Escalations? | **No.** No escalation activities, no task-definition actions (0 `create_task_def_action` calls in either `.sql`). |
-| Deadlines? | **No.** Every activity and the task definition have `deadline: due-on-type: None`. |
-| Timers / wait activities? | **No.** No Wait activity, no timeout connections. |
-| Task expiry? | **No.** `p_expiration_policy=>'NONE'` (`f101.sql:165`, `f102.sql:165`); `p_max_renewal_count=>3` is present but has no effect without an expiration policy [I]. |
-| Notifications / e-mail? | **None** defined in the workflow or task definition. |
-
-#### Workflow parameters (inputs, both apps)
-
-| Static id | Label | Type | Required | Direction |
-|---|---|---|---|---|
-| `REQUEST_SUBJECT` | Request Subject | VARCHAR2 | yes | IN |
-| `REQUEST_ID` | Request ID | NUMBER | yes | IN |
-
-#### Versions
-
-| App | Version | State | Version id |
-|---|---|---|---|
-| f101 | Version 1.4 | In Development | 28712704360603 |
-| f101 | Version 1.3 | **Active** | 99747863747421 |
-| f102 | Version 1.2 | In Development | 1037366206986521 |
-| f102 | Version 1.1 | **Active** | 8256093922084322 |
-
-- f101 v1.4 and f101 v1.3 are identical apart from ids.
-- f102 v1.2 is identical to f101 v1.4/v1.3 apart from ids.
-- f102 v1.1 differs in two places (switch SQL and task subject), see "f102 Version 1.1" below.
-
-Each version has one variable and two participants:
-
-| Kind | Name / static id | Type | Value |
-|---|---|---|---|
-| Variable | `TASK_OUTCOME` (label "Task Outcome") | VARCHAR2 | initial value Null |
-| Participant | `HR_ADMIN` | Workflow Administrator, identity type USER | static `HR_ADMIN` |
-| Participant | `ALICE` | Workflow Owner, identity type USER | static `ALICE` |
-
-#### Activities (f101 v1.3 Active; same in f101 v1.4 and f102 v1.2)
-
-| Seq | Name | Static id | Type | Details | Outgoing connections |
-|---|---|---|---|---|---|
-| 10 | Start | `start` | Workflow Start | — | "Start" (Normal) → Request Submitted |
-| 20 | Request Submitted | `request_submitted` | Execute Code (PL/SQL, local DB) | sets status `Submitted` | "Evaluate days" (Normal) → More than 1 day ? |
-| 30 | More than 1 day ? | `more_than_one_day` | Switch, True False Check, condition "Rows Returned" | SQL below | "TRUE" (when True) → Request Under Review; "FALSE" (when False) → Request Approved |
-| 40 | Request Under Review | `request_under_reivew` (typo is in the export) | Execute Code | sets status `Under Review` | "Manual Approval" (Normal) → Manual Approval |
-| 50 | Manual Approval | `manual_approval` | Human Task - Create | task definition Request Approval (# 8017786483299752); subject `&REQUEST_SUBJECT.`; initiator-can-complete Yes; details PK item `REQUEST_ID`; outcome variable `TASK_OUTCOME` | "Manual Approval" (Normal) → Approved ? |
-| 60 | Approved ? | `approved` | Switch, Check Workflow Variable, compare `TASK_OUTCOME` | — | "APPROVED" (Is Equal To `APPROVED`) → Request Approved; "REJECTED" (Is Not Equal To `APPROVED`) → Request Rejected |
-| 70 | Request Approved | `request_approved` | Execute Code | sets status `Approved` | "Request Approved" (Normal) → End |
-| 80 | Request Rejected | `request_rejected` | Execute Code | sets status `Rejected` | "Request Rejected" (Normal) → End |
-| 90 | End | `end` | Workflow End | end-state Completed | — |
-
-Flow:
-
-```
-Start -> Request Submitted -> More than 1 day ?
-   FALSE -> Request Approved -> End                      (auto-approval, no human task)
-   TRUE  -> Request Under Review -> Manual Approval (human task) -> Approved ?
-              = APPROVED  -> Request Approved -> End
-              != APPROVED -> Request Rejected -> End
-```
-
-Status values written to `requests.status`: `Submitted`, `Under Review`, `Approved`, `Rejected` (exact case).
-
-#### Embedded code (verbatim, `export/f101/readable/application/shared_components/workflows.yaml`, v1.3 lines 495-498, 531-539, 583-585, 622-633, 748-750, 782-784)
-
-Request Submitted:
-```sql
-UPDATE requests
-   SET status = 'Submitted'
-WHERE request_id = :REQUEST_ID;
-```
-
-More than 1 day ? (f101 v1.3, f101 v1.4, f102 v1.2):
-```sql
-SELECT
-    NULL
-FROM
-    requests
-WHERE
-    request_id = :request_id
-HAVING
-    SUM(trunc(end_date) - trunc(start_date) + 1) > 1
-```
-
-Request Under Review:
-```sql
-UPDATE requests
-   SET status = 'Under Review'
-WHERE request_id = :REQUEST_ID;
-```
-
-Manual Approval, additional-data query (its columns feed `&EMPLOYEE.`, `&REASON.`, `&START_DATE.`, `&END_DATE.`):
-```sql
-SELECT
-    e.first_name
-    || ' '
-    || e.last_name AS employee,
-    r.reason,
-    r.start_date,
-    r.end_date
-FROM
-         requests r
-    JOIN employees e ON r.employee_id = e.employee_id
-WHERE
-    request_id = :REQUEST_ID;
-```
-
-Request Approved:
-```sql
-UPDATE requests
-   SET status = 'Approved'
-WHERE request_id = :REQUEST_ID;
-```
-
-Request Rejected:
-```sql
-UPDATE requests
-   SET status = 'Rejected'
-WHERE request_id = :REQUEST_ID;
-```
-
-Human-task parameters passed by Manual Approval (all "Static Value"):
-
-| Task parameter | Value |
-|---|---|
-| 1. Employee (`EMPLOYEE`) | `&EMPLOYEE.` |
-| 2. Reason (`REASON`) | `&REASON.` |
-| 3. Start Date (`START_DATE`) | `&START_DATE.` |
-| 4. End Date (`END_DATE`) | `&END_DATE.` |
-
-Semantics of the f101 switch:
-- Inclusive day count = `trunc(end_date) - trunc(start_date) + 1`. Count > 1 → manual approval. Count ≤ 1 (start and end on the same calendar day, or end before start) → **auto-approved** with no human task. Time of day is ignored (`trunc`). [V]
-- If the request row is missing or either date is NULL, `SUM` is NULL, no row is returned, and the request is auto-approved. [I]
-- Days are calendar days; weekends/holidays are not excluded. [V]
-
-#### f102 Version 1.1 (Active in f102) — differences
-
-`export/f102/readable/application/shared_components/workflows.yaml` lines 529-537:
-```sql
-SELECT
-    trunc(end_date) - trunc(start_date) as days
-FROM
-    requests
-WHERE
-        request_id = :request_id
-    AND trunc(end_date) - trunc(start_date) > 1;
-```
-
-| Item | f101 v1.3 (Active) | f102 v1.1 (Active) |
-|---|---|---|
-| Switch SQL | inclusive days (`end - start + 1`) > 1 | plain difference (`end - start`) > 1, trailing `;` |
-| Request of 1 calendar day (start = end) | auto-approved | auto-approved |
-| Request spanning 2 calendar days (end = start + 1) | **manual approval** | **auto-approved** |
-| Request spanning 3+ calendar days | manual approval | manual approval |
-| Connection order in YAML | FALSE then TRUE | TRUE then FALSE (same targets) |
-| Human task subject | `&REQUEST_SUBJECT.` | `Request from &EMPLOYEE.` |
-
-Everything else (activities, PL/SQL, variables, participants, parameters) is the same.
-
-#### How the workflow is started (cross-reference, `pages/p00016.yaml`, identical in f101 and f102)
-
-Page 16 "Request Form" has process "Request Workflow" (type Workflow, Start, sequence 30, point Processing), server-side condition:
-```sql
-:REQUEST IN ('INSERT-BEFORE-SUBMIT','UPDATE-BEFORE-SUBMIT')
-```
-Parameter `Request ID` = item `P16_REQUEST_ID`. Parameter `Request Subject` = SQL (return single value):
-```sql
-SELECT
-    '['
-    || to_char(r.request_id)
-    || '] '
-    || r.reason
-    || ' requested by '
-    || e.first_name
-    || ' '
-    || e.last_name AS subject
-FROM
-         requests r
-    JOIN employees e ON r.employee_id = e.employee_id
-WHERE
-    r.request_id = :P16_REQUEST_ID
-```
-Other pages using workflow/task APIs (section 13): p7 Task Details (`apex_approval.*`, 14 "Human Task - Manage" processes), p18 Workflows (`apex_workflow.get_workflows(p_context => 'ADMIN_WORKFLOWS')`), p19 Workflow Form (`apex_workflow.is_allowed`, suspend/resume/terminate/retry, `update_variables`), p21 Tasks (`apex_approval.get_tasks(p_context => 'MY_TASKS')`, `claim_task`, `approve_task`, `reject_task`).
-
-### Task definition: "Request Approval" (`shared_components/task_definitions.yaml`)
-
-| Attribute | Value |
-|---|---|
-| id / static id | 8017786483299752 / `REQUEST_APPROVAL` |
-| subject | `Request Approval` (overridden by the workflow activity subject) |
-| task type | Approval Task (`p_task_type=>'APPROVAL'`) |
-| initiator can complete | **N** in the task definition (`p_initiator_can_complete=>false`); the workflow activity sets **Yes** (`p_attribute_10=>'Y'`) |
-| priority | 3-Medium |
-| details page | page 7 "Task Details": `f?p=&APP_ID.:7:&SESSION.::&DEBUG.:RP,7:P7_TASK_ID:&TASK_ID.` (clear cache `RP,7`, sets `P7_TASK_ID`) |
-| deadline | due-on-type None |
-| expiration | policy NONE; max renewal count 3 (`.sql` only) |
-| actions source | table `HR.REQUESTS`, primary key column `REQUEST_ID` |
-| actions / PL/SQL | **None defined** (no task-definition actions in YAML or `.sql`) |
-| outcomes | Not listed in the export. An APEX Approval Task yields `APPROVED` or `REJECTED` [I]; the workflow compares against the literal `APPROVED`. |
-
-Parameters (all String/VARCHAR2, required, shown on task details, not updatable):
-
-| Static id | Label |
-|---|---|
-| `EMPLOYEE` | 1. Employee |
-| `REASON` | 2. Reason |
-| `START_DATE` | 3. Start Date |
-| `END_DATE` | 4. End Date |
-
-Participants (identity type USER, static values):
-
-| Participant type | f101 | f102 |
-|---|---|---|
-| Potential Owner | `HR_DEV`, `HR_ADMIN`, `ALICE` | `HR_ADMIN`, `ALICE` |
-| Business Administrator | `HR_DEV`, `HR_ADMIN`, `ALICE` | `HR_ADMIN`, `ALICE` |
-
-The approver set is a hard-coded list of APEX usernames. It is not derived from the requester's manager (`employees.manager_id`) or from ACL roles.
-
-### Security
-
-#### Authentication schemes (`shared_components/authentications.yaml`)
-
-| Scheme | id | Type | Settings | f101 | f102 |
-|---|---|---|---|---|---|
-| No Authentication | 668436914673090 | No Authentication (`NATIVE_DAD`) | username `nobody`; switch-in-session false | present, not current | **absent** |
-| Oracle APEX Accounts | 6719389803641859 | Oracle APEX Accounts | session not valid → Login Page; switch-in-session false | **current** | **current** |
-| JWT | 7052561043697581 | Custom | sentry function `validate_token`; legacy attributes false; session not valid → Login Page; switch-in-session **true** | present, not current | present, not current |
-
-- All three have RAS disabled and `p_use_secure_cookie_yn=>'N'`.
-- `validate_token` is referenced once per `.sql` and never defined; its body is not in the repository.
-- Users are APEX workspace accounts; no user table exists in the export.
-
-#### ACL roles (`shared_components/acl_roles.yaml`, identical in both apps)
-
-| Role | Static id | id |
-|---|---|---|
-| Admin Role | `ADMIN_ROLE` | 7053189350720858 |
-| User Role | `USER_ROLE` | 7053283248721440 |
-
-User-to-role assignments are not part of the export (they live in the APEX instance).
-
-#### Authorization schemes (`shared_components/authorizations.yaml`, identical in both apps)
-
-| Scheme | id | Type | Roles | Evaluation |
-|---|---|---|---|---|
-| Admin Auth Scheme | 7053737228729021 | Is In Role or Group, Application Role (any, `p_attribute_02=>'A'`) | `Admin Role` | Once per Session |
-| User Auth Scheme | 7053970736733005 | Is In Role or Group, Application Role (any) | `Admin Role,User Role` | Once per Session |
-
-Where they are used:
-
-| Scheme | Usage found |
-|---|---|
-| Admin Auth Scheme | Only on two Navigation Menu entries: "Workflows" (page 18) and "Tasks" (page 21) — `f101.sql:965,976`, same in f102. Not applied to any page, region, button or process. |
-| User Auth Scheme | **Not used anywhere** in either app. |
-| Built-in `Must Not Be Public User` | f101 only: 19 references (p2: 1, p3: 3, p13: 3, p14: 3, p15: 1, p16: 5, p22: 3 for the grid operations add, update, delete). f102: none. |
-
-Page-level authentication (cross-reference from `pages/*.yaml`):
-
-| Page | Name | Alias | Mode | f101 | f102 |
-|---|---|---|---|---|---|
-| 0 | Global Page | — | — | — | — |
-| 1 | Home | HOME | Normal | Public | Requires Authentication |
-| 2 | Employees | EMPLOYEES | Normal | Public | Requires Authentication |
-| 3 | Employee Form | EMPLOYEE-FORM | Modal Dialog | Requires Authentication | Requires Authentication |
-| 4 | Employee Hierarchy | EMPLOYEE-HIERARCHY | Normal | Public | Requires Authentication |
-| 5 | Employee Details | EMPLOYEE-DETAILS | Normal | Public | Requires Authentication |
-| 6 | Departments | DEPARTMENTS | Normal | Public | Requires Authentication |
-| 7 | Task Details | — | Modal Dialog | Requires Authentication | Requires Authentication |
-| 8 | Job Titles | JOB-TITLES | Normal | Public | Requires Authentication |
-| 9 | Charts | CHARTS | Normal | Public | page absent |
-| 10 | Employee Drill Down | EMPLOYEE-DRILL-DOWN | Modal Dialog | Public | page absent |
-| 11 | Locations | LOCATIONS | Normal | Public | Requires Authentication |
-| 13 | Department Form | DEPARTMENT-FORM | Modal Dialog | Public | Requires Authentication |
-| 14 | Location Form | LOCATION-FORM | Modal Dialog | Public | Requires Authentication |
-| 15 | Requests | REQUESTS | Normal | Public | Requires Authentication |
-| 16 | Request Form | REQUEST-FORM | Modal Dialog | Public | Requires Authentication |
-| 17 | Calendar | CALENDAR | Normal | Public | Requires Authentication |
-| 18 | Workflows | WORKFLOWS | Normal | Requires Authentication | Requires Authentication |
-| 19 | Workflow Form | — | Modal Dialog | Requires Authentication | Requires Authentication |
-| 21 | Tasks | TASKS | Normal | Requires Authentication | Requires Authentication |
-| 22 | Quick Edit | QUICK-EDIT | Normal | Public | page absent |
-| 9999 | Login Page | LOGIN | Normal | Public | Public |
-
-No page has a page-level authorization scheme and no page is assigned to a page group in either app. Full per-page detail (regions, items, buttons, validations, computations, processes, dynamic actions, branches) is in section 13.
-
-Consequences in the legacy app [I]:
-- f101 is a public read-only demo: 16 pages are public; write buttons are hidden from the public user via `Must Not Be Public User`.
-- Pages 18 and 21 are only hidden in the menu for non-admins; any authenticated user can open them by URL. Data shown there is still limited by APEX itself (`ADMIN_WORKFLOWS` returns workflows the user administers; `MY_TASKS` returns tasks the user owns or may own).
-
-### Lists of values (`shared_components/lovs.yaml`)
-
-| LOV | Type | Return / Display | Default sort | f101 vs f102 |
-|---|---|---|---|---|
-| MANAGERS | SQL | `EMPLOYEE_ID` / `FIRST_AND_LAST_NAME` | display, asc nulls last | same |
-| LOCATIONS | SQL | `RETURN_VALUE` / `DISPLAY_VALUE` | display, asc nulls last | same |
-| COUNTRIES | Table `COUNTRIES` | `COUNTRY_ID` / `COUNTRY_NAME` | name, asc nulls last | same |
-| EMPLOYEES | SQL | `ID` / `NAME` | f101: `NAME`; f102: `ID` | **differs** |
-| JOBS | Table `JOBS` | `JOB_ID` / `JOB_TITLE` | title, asc nulls last | same |
-| DEPARTMENTS | Table `DEPARTMENTS` | `DEPARTMENT_ID` / `DEPARTMENT_NAME` | name, asc nulls last | same |
-| UNIFIED_TASK_LIST.LOV.PRIORITY | SQL (`apex_approval.get_lov_priority`) | `VAL` / `DISP` | query order | same |
-| UNIFIED_TASK_LIST.LOV.TYPE | SQL (`apex_approval.get_lov_type`) | `VAL` / `DISP` | query order | same |
-| UNIFIED_TASK_LIST.LOV.STATE | SQL (`apex_approval.get_lov_state`) | `VAL` / `DISP` | query order | same |
-| WORKFLOW_CONSOLE.LOV.WORKFLOW_STATE | SQL (`apex_workflow.get_lov_workflow_state`) | `VAL` / `DISP` | query order | same |
-| WORKFLOW_CONSOLE.LOV.INITIATED | Static | see below | sequence | same |
-| UNIFIED_TASK_LIST.LOV.INITIATED | Static | see below | sequence | same |
-| UNIFIED_TASK_LIST.LOV.DUE | Static | see below | sequence | same |
-
-MANAGERS:
-```sql
-SELECT
-    employee_id,
-    first_name || ' ' || last_name as first_and_last_name
-FROM
-    employees
-;
-```
-
-LOCATIONS:
-```sql
-select 
-       l.street_address
-       || nvl2(l.postal_code, ', ' || l.postal_code, null)
-       || ', ' || l.city
-       || nvl2(l.state_province, ', ' || l.state_province, null)
-       || ', ' || l.country_id
-       as display_value,
-       l.location_id as return_value
-from locations l;
-```
-
-EMPLOYEES, f101 (default sort `NAME`):
-```sql
-SELECT
-    employee_id as id,
-    first_name || ' ' || last_name as name
-FROM
-    employees
-```
-
-EMPLOYEES, f102 (default sort `ID`):
-```sql
-SELECT
-    employee_id as id,
-    employee_id || ' - ' || first_name || ' ' || last_name as name
-FROM
-    employees
-;
-```
-
-APEX-API LOVs (same shape for each function named in the table):
-```sql
-select disp,
-       val
-  from table ( apex_approval.get_lov_priority )
- order by insert_order
-```
-The values these functions return are not in the export.
-
-Static LOVs (display → return; return is `from|to` in hours):
-
-| LOV | Entries |
-|---|---|
-| WORKFLOW_CONSOLE.LOV.INITIATED and UNIFIED_TASK_LIST.LOV.INITIATED | Last hour → `\|1`; Last 24 hours → `1\|24`; Last 7 days → `24\|168`; Last 30 days → `168\|720`; Older than 30 days → `720\|` |
-| UNIFIED_TASK_LIST.LOV.DUE | Overdue → `\|0`; Next hour → `0\|1`; Next 24 hours → `1\|24`; Next 7 days → `24\|168`; Next 30 days → `168\|720`; More than 30 days → `720\|` |
-
-### Navigation lists (`shared_components/lists.yaml`)
-
-#### Navigation Menu (id 6720140776641864, static entries)
-
-| Seq | Label | Parent | Icon | Target page | Current for pages | Authorization | f102 |
-|---|---|---|---|---|---|---|---|
-| 10 | Home | — | fa-home | 1 | target page | — | same |
-| 20 | Employees | — | fa-users | 2 | 2, 3 | — | same |
-| 30 | Hierarchy | Employees | fa-tree-org | 4 | 4 | — | same |
-| 120 | Quick Edit | Employees | fa-user-wrench | 22 | 22 | — | **absent** |
-| 40 | Departments | — | fa-building-o | 6 | 6 | — | same |
-| 70 | Locations | Departments | fa-map-marker-o | 11 | 11 | — | same |
-| 50 | Job Titles | — | fa-suitcase | 8 | 8 | — | same |
-| 110 | Charts | Job Titles | fa-combo-chart | 9 | 9 | — | **absent** |
-| 80 | Requests | — | fa-clipboard-list | 15 | 15, 16 | — | same |
-| 90 | Calendar | Requests | fa-calendar-user | 17 | 17 | — | same |
-| 95 | Tasks | Requests | fa-tasks | 21 | 21 | Admin Auth Scheme | same |
-| 100 | Workflows | Requests | fa-workflow | 18 | 18 | Admin Auth Scheme | same |
-
-Page 10 (Employee Drill Down, modal) has no menu or breadcrumb entry.
-
-#### Navigation Bar (id 7009590931642284, identical in both apps)
-
-| Seq | Label | Parent | Icon | Target | Condition |
-|---|---|---|---|---|---|
-| 1 | Install App | — | fa-cloud-download | `#action$a-pwa-install` (attr `a-pwaInstall`) | — |
-| 10 | `&APP_USER.` | — | fa-user | `#` (attr `has-username`) | — |
-| 20 | `---` | `&APP_USER.` | — | `separator` | User is Authenticated (not public) |
-| 30 | Sign Out | `&APP_USER.` | fa-sign-out | `&LOGOUT_URL.` | User is Authenticated (not public) |
-
-### Breadcrumb (`shared_components/breadcrumbs.yaml`, one breadcrumb "Breadcrumb", id 6719602858641861)
-
-| Entry | Page | Parent | f102 |
-|---|---|---|---|
-| Home | 1 | — | same |
-| Employees | 2 | — | same |
-| Hierarchy | 4 | Employees | same |
-| `&P5_FIRST_NAME. &P5_LAST_NAME.` | 5 | — | same |
-| Quick Edit | 22 | Employees | **absent** |
-| Departments | 6 | — | same |
-| Locations | 11 | Departments | same |
-| Job Titles | 8 | — | same |
-| Charts | 9 | Job Titles | **absent** |
-| Requests | 15 | — | same |
-| Calendar | 17 | Requests | same |
-| Tasks | 21 | Requests | same |
-| Workflows | 18 | Requests | same |
-
-All entries have sequence 10. No entry's parent is Home, and page 5 has no parent.
-
-### Other shared components
-
-| Component | Content | f101 vs f102 |
-|---|---|---|
-| `build_options.yaml` | One build option "Commented Out", status Exclude. No component references it (`p_required_patch`/`p_build_option_id` absent in both `.sql`). | identical |
-| `plugins.yaml` (4951 lines) | Seven Universal Theme template-component plugins: Avatar (`THEME_42$AVATAR`), Badge, Button, Comments, Content Row, Media List, Timeline. HTML templates only; no PL/SQL or business logic. | identical |
-| `app_static_files.yaml` | Five PWA icons: `icons/app-icon-32.png`, `-192.png`, `-512.png`, `-256-rounded.png`, `-144-rounded.png` (image/png). | identical |
-| `page_groups.yaml` | One group "Administration" (id 7013454995642312). No page is assigned to it. | identical |
-| `supporting_objects/` | `substitutions.yaml`: `APP_NAME`, prompt-substitution false. `supporting_objects.yaml`: empty definition (id 48062900409124). `f101.sql` has only an empty `create_install`; **no install scripts, no DDL, no seed data**. | folder **absent** in f102 (supporting objects "Excluded") |
-| `theme_42/` | 12 YAML files of Universal Theme 42 templates (page, region, button, list, breadcrumb, field, classic report, popup LOV, legacy calendar, global template options). Presentation only; the React frontend does not need to reproduce them beyond the general layout (side navigation tree, top navigation bar, breadcrumb, modal dialogs). | not diffed in detail |
-
-
-## Appendix A. Embedded SQL, PL/SQL, JavaScript and HTML templates of f101 (verbatim)
-
-Extracted mechanically from the readable YAML of f101 (146 snippets): every property whose key contains `sql`, `javascript`, `code`, `clause`, `expression`, `html`, `jquery-selector`, plus multi-line template text, for all pages and for `workflows.yaml`, `task_definitions.yaml`, `lovs.yaml`, `lists.yaml`, `authentications.yaml`, `authorizations.yaml`, `breadcrumbs.yaml`. Each snippet gives its component path, file and line range. The same code is embedded as `wwv_flow_string.join(...)` literals in `export/f101/f101.sql`. `plugins.yaml` and `theme_42/` hold only Universal Theme HTML templates and are not reproduced.
-
-### A · `export/f101/readable/application/pages/p00001.yaml`
-
-**A1. regions > Employees Distribution by Department > attributes > series > Employee Distribution > source > sql-query** — `export/f101/readable/application/pages/p00001.yaml` lines 129-140
+| f101-L1 | p1 / region:Employees Distribution by Department / region.series Employee Distribution | source.sql-query | Fetches Employee Distribution chart series from EMPLOYEES, DEPARTMENTS | none | f101/readable/application/pages/p00001.yaml:129 | [f101-L1](#f101-L1) |
+| f101-L2 | p1 / region:Salary Growth Over the Years by Department / region.series Shipping | source.sql-query | Fetches Shipping chart series from EMPLOYEES, DEPARTMENTS | SYSDATE, hierarchical query (CONNECT BY), NVL/NVL2, MONTHS_BETWEEN/ADD_MONTHS, TRUNC(date), TO_CHAR | f101/readable/application/pages/p00001.yaml:250 | [f101-L2](#f101-L2) |
+| f101-L3 | p1 / region:Salary Growth Over the Years by Department / region.series Sales | source.sql-query | Fetches Sales chart series from EMPLOYEES, DEPARTMENTS | SYSDATE, hierarchical query (CONNECT BY), NVL/NVL2, MONTHS_BETWEEN/ADD_MONTHS, TRUNC(date), TO_CHAR | f101/readable/application/pages/p00001.yaml:328 | [f101-L3](#f101-L3) |
+| f101-L4 | p1 / region:Salary Growth Over the Years by Department / region.series IT | source.sql-query | Fetches IT chart series from EMPLOYEES, DEPARTMENTS | SYSDATE, hierarchical query (CONNECT BY), NVL/NVL2, MONTHS_BETWEEN/ADD_MONTHS, TRUNC(date), TO_CHAR | f101/readable/application/pages/p00001.yaml:406 | [f101-L4](#f101-L4) |
+| f101-L5 | p1 / region:Salary Growth Over the Years by Department / region.series Purchasing | source.sql-query | Fetches Purchasing chart series from EMPLOYEES, DEPARTMENTS | SYSDATE, hierarchical query (CONNECT BY), NVL/NVL2, MONTHS_BETWEEN/ADD_MONTHS, TRUNC(date), TO_CHAR | f101/readable/application/pages/p00001.yaml:484 | [f101-L5](#f101-L5) |
+| f101-L6 | p1 / region:Salary Growth Over the Years by Department / region.series Finance | source.sql-query | Fetches Finance chart series from EMPLOYEES, DEPARTMENTS | SYSDATE, hierarchical query (CONNECT BY), NVL/NVL2, MONTHS_BETWEEN/ADD_MONTHS, TRUNC(date), TO_CHAR | f101/readable/application/pages/p00001.yaml:562 | [f101-L6](#f101-L6) |
+| f101-L7 | p1 / region:Employees Distribution by Job Title / region.series Employee Distribution | source.sql-query | Fetches Employee Distribution chart series from EMPLOYEES, JOBS | none | f101/readable/application/pages/p00001.yaml:766 | [f101-L7](#f101-L7) |
+| f101-L8 | p1 / region KPI Cards | source.sql-query | Fetches KPI Cards data from EMPLOYEES | SYSDATE, TO_CHAR | f101/readable/application/pages/p00001.yaml:806 | [f101-L8](#f101-L8) |
+| f101-L9 | p1 / region:Salary Distribution by Department / region.series Salary Distribution | source.sql-query | Fetches Salary Distribution chart series from EMPLOYEES, DEPARTMENTS | MEDIAN | f101/readable/application/pages/p00001.yaml:999 | [f101-L9](#f101-L9) |
+| f101-L10 | p1 / region:Employees by Hire Date / region.series Employee | source.sql-query | Fetches Employee chart series from EMPLOYEES | none | f101/readable/application/pages/p00001.yaml:1163 | [f101-L10](#f101-L10) |
+| f101-L11 | p2 / region Employees | source.sql-query | Fetches Employees data from EMPLOYEES | none | f101/readable/application/pages/p00002.yaml:50 | [f101-L11](#f101-L11) |
+| f101-L12 | p4 / region Hierarchy | source.sql-query | Fetches Hierarchy data from EMP_HIERARCHY_VIEW | USER, hierarchical query (CONNECT BY) | f101/readable/application/pages/p00004.yaml:93 | [f101-L12](#f101-L12) |
+| f101-L13 | p5 / region Job History | source.sql-query | Fetches Job History data from DEPARTMENTS, JOBS, JOB_HISTORY using p5_employee_id | MONTHS_BETWEEN/ADD_MONTHS, bind variables (:ITEM) | f101/readable/application/pages/p00005.yaml:616 | [f101-L13](#f101-L13) |
+| f101-L14 | p5 / region Department | source.sql-query | Fetches Department data from EMPLOYEES, DEPARTMENTS, LOCATIONS, COUNTRIES, REGIONS using P5_EMPLOYEE_ID | bind variables (:ITEM) | f101/readable/application/pages/p00005.yaml:885 | [f101-L14](#f101-L14) |
+| f101-L15 | p5 / region Hierarchy | source.sql-query | Fetches Hierarchy data from EMPLOYEES, JOBS using P5_EMPLOYEE_ID | USER, hierarchical query (CONNECT BY), bind variables (:ITEM) | f101/readable/application/pages/p00005.yaml:1277 | [f101-L15](#f101-L15) |
+| f101-L16 | p5 / process Select First and Last Name | source.pl/sql-code | Evaluates Select First and Last Name using P5_FIRST_NAME, P5_LAST_NAME, P5_EMPLOYEE_ID | bind variables (:ITEM) | f101/readable/application/pages/p00005.yaml:1530 | [f101-L16](#f101-L16) |
+| f101-L17 | p6 / region Search Results | source.sql-query | Fetches Search Results data from DEPARTMENTS, LOCATIONS, COUNTRIES, REGIONS | NVL/NVL2 | f101/readable/application/pages/p00006.yaml:93 | [f101-L17](#f101-L17) |
+| f101-L18 | p7 / region Subject | source.pl/sql-function-body-returning-a-clob | Checks or retrieves Subject via apex_approval.get_tasks | APEX approvals API, CLOB, TABLE() pipelined function, bind variables (:ITEM) | f101/readable/application/pages/p00007.yaml:51 | [f101-L18](#f101-L18) |
+| f101-L19 | p7 / region Overview | source.sql-query | Checks or retrieves Overview via apex_approval.get_tasks | APEX approvals API, TABLE() pipelined function, bind variables (:ITEM) | f101/readable/application/pages/p00007.yaml:127 | [f101-L19](#f101-L19) |
+| f101-L20 | p7 / region Details | source.sql-query | Fetches Details data from APEX_TASK_PARAMETERS using P7_TASK_ID | bind variables (:ITEM) | f101/readable/application/pages/p00007.yaml:450 | [f101-L20](#f101-L20) |
+| f101-L21 | p7 / region Delegate | server-side-condition.pl/sql-expression | Checks whether APEX allows c_task_op_delegate for Delegate | APEX approvals API, bind variables (:ITEM) | f101/readable/application/pages/p00007.yaml:674 | [f101-L21](#f101-L21) |
+| f101-L22 | p7 / region Priority | server-side-condition.pl/sql-expression | Checks whether APEX allows c_task_op_set_priority for Priority | APEX approvals API, bind variables (:ITEM) | f101/readable/application/pages/p00007.yaml:726 | [f101-L22](#f101-L22) |
+| f101-L23 | p7 / region Due | server-side-condition.pl/sql-expression | Checks whether APEX allows c_task_op_set_due_date for Due | APEX approvals API, bind variables (:ITEM) | f101/readable/application/pages/p00007.yaml:778 | [f101-L23](#f101-L23) |
+| f101-L24 | p7 / region Request Information | server-side-condition.pl/sql-expression | Checks whether APEX allows c_task_op_request_info for Request Information | APEX approvals API, bind variables (:ITEM) | f101/readable/application/pages/p00007.yaml:830 | [f101-L24](#f101-L24) |
+| f101-L25 | p7 / region Submit Information | server-side-condition.pl/sql-expression | Checks whether APEX allows c_task_op_submit_info for Submit Information | APEX approvals API, bind variables (:ITEM) | f101/readable/application/pages/p00007.yaml:882 | [f101-L25](#f101-L25) |
+| f101-L26 | p7 / region Invite Participant | server-side-condition.pl/sql-expression | Checks whether APEX allows c_task_op_add_owner for Invite Participant | APEX approvals API, bind variables (:ITEM) | f101/readable/application/pages/p00007.yaml:934 | [f101-L26](#f101-L26) |
+| f101-L27 | p7 / region Remove Participant | server-side-condition.pl/sql-expression | Checks whether APEX allows c_task_op_remove_owner for Remove Participant | APEX approvals API, bind variables (:ITEM) | f101/readable/application/pages/p00007.yaml:986 | [f101-L27](#f101-L27) |
+| f101-L28 | p7 / region Cancel Task | server-side-condition.pl/sql-expression | Checks whether APEX allows c_task_op_cancel for Cancel Task | APEX approvals API, bind variables (:ITEM) | f101/readable/application/pages/p00007.yaml:1043 | [f101-L28](#f101-L28) |
+| f101-L29 | p7 / region Edit Parameters | server-side-condition.pl/sql-expression | Checks whether APEX allows c_task_op_set_params for Edit Parameters | APEX approvals API, bind variables (:ITEM) | f101/readable/application/pages/p00007.yaml:1095 | [f101-L29](#f101-L29) |
+| f101-L30 | p7 / region Comments | source.sql-query | Fetches Comments data from APEX_TASKS, APEX_TASK_COMMENTS using P7_TASK_ID, P7_ALL_COMMENTS | apex_string, hierarchical query (CONNECT BY), NVL/NVL2, ORA_HASH, bind variables (:ITEM) | f101/readable/application/pages/p00007.yaml:1117 | [f101-L30](#f101-L30) |
+| f101-L31 | p7 / region History | source.sql-query | Checks or retrieves History via apex_approval.get_task_history | APEX approvals API, TABLE() pipelined function, bind variables (:ITEM) | f101/readable/application/pages/p00007.yaml:1659 | [f101-L31](#f101-L31) |
+| f101-L32 | p7 / item P7_NEW_OWNER | list-of-values.sql-query | Checks or retrieves P7_NEW_OWNER via apex_approval.get_task_delegates | APEX approvals API, TABLE() pipelined function, bind variables (:ITEM) | f101/readable/application/pages/p00007.yaml:2022 | [f101-L32](#f101-L32) |
+| f101-L33 | p7 / item P7_NEW_PRIORITY | source.sql-query | Fetches P7_NEW_PRIORITY data from APEX_TASKS using P7_TASK_ID | bind variables (:ITEM) | f101/readable/application/pages/p00007.yaml:2092 | [f101-L33](#f101-L33) |
+| f101-L34 | p7 / item P7_NEW_DUE_DATE | source.sql-query | Fetches P7_NEW_DUE_DATE data from APEX_TASKS using MI, P7_TASK_ID | bind variables (:ITEM), TO_CHAR | f101/readable/application/pages/p00007.yaml:2156 | [f101-L34](#f101-L34) |
+| f101-L35 | p7 / item P7_POTENTIAL_OWNER | list-of-values.sql-query | Checks or retrieves P7_POTENTIAL_OWNER via apex_approval.get_task_delegates | APEX approvals API, TABLE() pipelined function, bind variables (:ITEM) | f101/readable/application/pages/p00007.yaml:2385 | [f101-L35](#f101-L35) |
+| f101-L36 | p7 / item P7_PARAMETER | list-of-values.sql-query | Supplies display/return options for P7_PARAMETER | bind variables (:ITEM) | f101/readable/application/pages/p00007.yaml:2449 | [f101-L36](#f101-L36) |
+| f101-L37 | p7 / item P7_ALL_COMMENTS | server-side-condition.sql-query | Determines whether P7_ALL_COMMENTS applies using P7_TASK_ID | bind variables (:ITEM) | f101/readable/application/pages/p00007.yaml:2581 | [f101-L37](#f101-L37) |
+| f101-L38 | p7 / item P7_ALL_HISTORY | server-side-condition.sql-query | Determines whether P7_ALL_HISTORY applies using P7_TASK_ID | bind variables (:ITEM) | f101/readable/application/pages/p00007.yaml:2702 | [f101-L38](#f101-L38) |
+| f101-L39 | p7 / button RELEASE | server-side-condition.pl/sql-expression | Checks whether APEX allows c_task_op_release for RELEASE | APEX approvals API, bind variables (:ITEM) | f101/readable/application/pages/p00007.yaml:2750 | [f101-L39](#f101-L39) |
+| f101-L40 | p7 / button OPEN_DELEGATE_DIALOG | server-side-condition.pl/sql-expression | Checks whether APEX allows c_task_op_delegate for OPEN_DELEGATE_DIALOG | APEX approvals API, bind variables (:ITEM) | f101/readable/application/pages/p00007.yaml:2789 | [f101-L40](#f101-L40) |
+| f101-L41 | p7 / button OPEN_PRIORITY_DIALOG | server-side-condition.pl/sql-expression | Checks whether APEX allows c_task_op_set_priority for OPEN_PRIORITY_DIALOG | APEX approvals API, bind variables (:ITEM) | f101/readable/application/pages/p00007.yaml:2828 | [f101-L41](#f101-L41) |
+| f101-L42 | p7 / button OPEN_DUE_DIALOG | server-side-condition.pl/sql-expression | Checks whether APEX allows c_task_op_set_due_date for OPEN_DUE_DIALOG | APEX approvals API, bind variables (:ITEM) | f101/readable/application/pages/p00007.yaml:2867 | [f101-L42](#f101-L42) |
+| f101-L43 | p7 / button OPEN_REQUEST_INFORMATION_DIALOG | server-side-condition.pl/sql-expression | Checks whether APEX allows c_task_op_request_info for OPEN_REQUEST_INFORMATION_DIALOG | APEX approvals API, bind variables (:ITEM) | f101/readable/application/pages/p00007.yaml:2906 | [f101-L43](#f101-L43) |
+| f101-L44 | p7 / button OPEN_SUBMIT_INFORMATION_DIALOG | server-side-condition.pl/sql-expression | Checks whether APEX allows c_task_op_submit_info for OPEN_SUBMIT_INFORMATION_DIALOG | APEX approvals API, bind variables (:ITEM) | f101/readable/application/pages/p00007.yaml:2945 | [f101-L44](#f101-L44) |
+| f101-L45 | p7 / button OPEN_INVITE_PARTICIPANT_DIALOG | server-side-condition.pl/sql-expression | Checks whether APEX allows c_task_op_add_owner for OPEN_INVITE_PARTICIPANT_DIALOG | APEX approvals API, bind variables (:ITEM) | f101/readable/application/pages/p00007.yaml:2984 | [f101-L45](#f101-L45) |
+| f101-L46 | p7 / button OPEN_REMOVE_PARTICIPANT_DIALOG | server-side-condition.pl/sql-expression | Checks whether APEX allows c_task_op_remove_owner for OPEN_REMOVE_PARTICIPANT_DIALOG | APEX approvals API, bind variables (:ITEM) | f101/readable/application/pages/p00007.yaml:3023 | [f101-L46](#f101-L46) |
+| f101-L47 | p7 / button OPEN_CANCEL_TASK_DIALOG | server-side-condition.pl/sql-expression | Checks whether APEX allows c_task_op_cancel for OPEN_CANCEL_TASK_DIALOG | APEX approvals API, bind variables (:ITEM) | f101/readable/application/pages/p00007.yaml:3062 | [f101-L47](#f101-L47) |
+| f101-L48 | p7 / button RENEW | server-side-condition.pl/sql-expression | Checks whether APEX allows c_task_op_renew for RENEW | APEX approvals API, bind variables (:ITEM) | f101/readable/application/pages/p00007.yaml:3103 | [f101-L48](#f101-L48) |
+| f101-L49 | p7 / button OPEN_EDIT_PARAMETERS_DIALOG | server-side-condition.pl/sql-expression | Checks whether APEX allows c_task_op_set_params for OPEN_EDIT_PARAMETERS_DIALOG | APEX approvals API, bind variables (:ITEM) | f101/readable/application/pages/p00007.yaml:3143 | [f101-L49](#f101-L49) |
+| f101-L50 | p7 / button CLAIM | server-side-condition.pl/sql-expression | Checks whether APEX allows c_task_op_claim for CLAIM | APEX approvals API, bind variables (:ITEM) | f101/readable/application/pages/p00007.yaml:3486 | [f101-L50](#f101-L50) |
+| f101-L51 | p7 / button REJECT | server-side-condition.pl/sql-expression | Checks whether APEX allows c_task_op_reject for REJECT | APEX approvals API, bind variables (:ITEM) | f101/readable/application/pages/p00007.yaml:3526 | [f101-L51](#f101-L51) |
+| f101-L52 | p7 / button APPROVE | server-side-condition.pl/sql-expression | Checks whether APEX allows c_task_op_approve for APPROVE | APEX approvals API, bind variables (:ITEM) | f101/readable/application/pages/p00007.yaml:3565 | [f101-L52](#f101-L52) |
+| f101-L53 | p7 / process Set Success Message | source.pl/sql-code | Copies the APEX success message into P7_SUCCESS_MESSAGE for the dialog | apex_application globals, bind variables (:ITEM) | f101/readable/application/pages/p00007.yaml:4471 | [f101-L53](#f101-L53) |
+| f101-L54 | p7 / dynamic-action:Add Comment / dynamic-action.action Execute Server-side Code | settings.pl/sql-code | Adds a comment to the human task via apex_approval.add_task_comment | APEX approvals API, bind variables (:ITEM) | f101/readable/application/pages/p00007.yaml:3941 | [f101-L54](#f101-L54) |
+| f101-L55 | p8 / region Current Employees | source.sql-query | Fetches Current Employees data from EMPLOYEES | none | f101/readable/application/pages/p00008.yaml:90 | [f101-L55](#f101-L55) |
+| f101-L56 | p8 / region Past Employees | source.sql-query | Fetches Past Employees data from EMPLOYEES, JOB_HISTORY | none | f101/readable/application/pages/p00008.yaml:1118 | [f101-L56](#f101-L56) |
+| f101-L57 | p9 / region:Percentage of Employees by Job Title / region.series Employees by Job Title | source.sql-query | Fetches Employees by Job Title chart series from EMPLOYEES, JOBS | none | f101/readable/application/pages/p00009.yaml:172 | [f101-L57](#f101-L57) |
+| f101-L58 | p9 / region:Average Salary by Job Title / region.series Average Salary by Job Title | source.sql-query | Fetches Average Salary by Job Title chart series from EMPLOYEES, JOBS | none | f101/readable/application/pages/p00009.yaml:285 | [f101-L58](#f101-L58) |
+| f101-L59 | p9 / region:Salary Range for Each Job / region.series Min | source.sql-query | Fetches Min chart series from JOBS | none | f101/readable/application/pages/p00009.yaml:449 | [f101-L59](#f101-L59) |
+| f101-L60 | p9 / region:Salary Range for Each Job / region.series Max | source.sql-query | Fetches Max chart series from JOBS | none | f101/readable/application/pages/p00009.yaml:490 | [f101-L60](#f101-L60) |
+| f101-L61 | p9 / region:Minimum and Maximum Salary for Each Job Title / region.series Minimum and Maximum Salary for Each Job Title | source.sql-query | Fetches Minimum and Maximum Salary for Each Job Title chart series from JOBS | none | f101/readable/application/pages/p00009.yaml:650 | [f101-L61](#f101-L61) |
+| f101-L62 | p11 / region Locations | source.sql-query | Fetches Locations data from DEPARTMENTS, LOCATIONS | NVL/NVL2 | f101/readable/application/pages/p00011.yaml:93 | [f101-L62](#f101-L62) |
+| f101-L63 | p16 / button UPDATE-BEFORE-SUBMIT | server-side-condition.pl/sql-expression | Determines whether UPDATE-BEFORE-SUBMIT applies using P16_REQUEST_ID, P16_STATUS | bind variables (:ITEM) | f101/readable/application/pages/p00016.yaml:631 | [f101-L63](#f101-L63) |
+| f101-L64 | p16 / button INSERT-BEFORE-SUBMIT | server-side-condition.pl/sql-expression | Determines whether INSERT-BEFORE-SUBMIT applies using P16_REQUEST_ID | bind variables (:ITEM) | f101/readable/application/pages/p00016.yaml:668 | [f101-L64](#f101-L64) |
+| f101-L65 | p16 / button UPDATE | server-side-condition.pl/sql-expression | Determines whether UPDATE applies using P16_REQUEST_ID, P16_STATUS | bind variables (:ITEM) | f101/readable/application/pages/p00016.yaml:773 | [f101-L65](#f101-L65) |
+| f101-L66 | p16 / button INSERT | server-side-condition.pl/sql-expression | Determines whether INSERT applies using P16_REQUEST_ID | bind variables (:ITEM) | f101/readable/application/pages/p00016.yaml:810 | [f101-L66](#f101-L66) |
+| f101-L67 | p16 / process Request Workflow | server-side-condition.pl/sql-expression | Determines whether Request Workflow applies using REQUEST | bind variables (:ITEM) | f101/readable/application/pages/p00016.yaml:919 | [f101-L67](#f101-L67) |
+| f101-L68 | p16 / process:Request Workflow / process.parameter Request Subject | value.sql-query | Computes the Request Subject value from the query | bind variables (:ITEM), TO_CHAR | f101/readable/application/pages/p00016.yaml:932 | [f101-L68](#f101-L68) |
+| f101-L69 | p17 / region Calendar | source.sql-query | Fetches Calendar data from EMPLOYEES, REQUESTS | TRUNC(date) | f101/readable/application/pages/p00017.yaml:93 | [f101-L69](#f101-L69) |
+| f101-L70 | p18 / region My Workflows  - Report | source.sql-query | Checks or retrieves My Workflows  - Report via apex_workflow.get_workflows | APEX workflow API, TABLE() pipelined function | f101/readable/application/pages/p00018.yaml:595 | [f101-L70](#f101-L70) |
+| f101-L71 | p19 / region Subject | source.sql-query | Checks or retrieves Subject via apex_workflow.get_workflows | APEX workflow API, TABLE() pipelined function, bind variables (:ITEM) | f101/readable/application/pages/p00019.yaml:52 | [f101-L71](#f101-L71) |
+| f101-L72 | p19 / region Activities | source.sql-query | Fetches Activities data from APEX_WORKFLOW_ACTIVITIES using P19_WORKFLOW_ID | bind variables (:ITEM) | f101/readable/application/pages/p00019.yaml:218 | [f101-L72](#f101-L72) |
+| f101-L73 | p19 / region Activity Audit | source.sql-query | Fetches Activity Audit data from APEX_WORKFLOW_AUDIT using P19_WORKFLOW_ID, P19_ACTIVITY_ID | bind variables (:ITEM) | f101/readable/application/pages/p00019.yaml:549 | [f101-L73](#f101-L73) |
+| f101-L74 | p19 / region Variables | source.sql-query | Fetches Variables data from APEX_WORKFLOW_VARIABLES using P19_WORKFLOW_ID | bind variables (:ITEM) | f101/readable/application/pages/p00019.yaml:695 | [f101-L74](#f101-L74) |
+| f101-L75 | p19 / region:Variables / region.action Edit | server-side-condition.pl/sql-expression | Checks whether APEX allows the configured operation for Edit | APEX workflow API, bind variables (:ITEM) | f101/readable/application/pages/p00019.yaml:841 | [f101-L75](#f101-L75) |
+| f101-L76 | p19 / region Parameters | source.sql-query | Fetches Parameters data from APEX_WORKFLOW_VARIABLES using P19_WORKFLOW_ID | bind variables (:ITEM) | f101/readable/application/pages/p00019.yaml:896 | [f101-L76](#f101-L76) |
+| f101-L77 | p19 / region History | source.sql-query | Fetches History data from APEX_WORKFLOW_AUDIT using P19_WORKFLOW_ID | bind variables (:ITEM) | f101/readable/application/pages/p00019.yaml:1008 | [f101-L77](#f101-L77) |
+| f101-L78 | p19 / button SUSPEND | server-side-condition.pl/sql-expression | Checks whether APEX allows the configured operation for SUSPEND | APEX workflow API, bind variables (:ITEM) | f101/readable/application/pages/p00019.yaml:1596 | [f101-L78](#f101-L78) |
+| f101-L79 | p19 / button RESUME | server-side-condition.pl/sql-expression | Checks whether APEX allows the configured operation for RESUME | APEX workflow API, bind variables (:ITEM) | f101/readable/application/pages/p00019.yaml:1634 | [f101-L79](#f101-L79) |
+| f101-L80 | p19 / button TERMINATE | server-side-condition.pl/sql-expression | Checks whether APEX allows the configured operation for TERMINATE | APEX workflow API, bind variables (:ITEM) | f101/readable/application/pages/p00019.yaml:1672 | [f101-L80](#f101-L80) |
+| f101-L81 | p19 / button RETRY | server-side-condition.pl/sql-expression | Checks whether APEX allows the configured operation for RETRY | APEX workflow API, bind variables (:ITEM) | f101/readable/application/pages/p00019.yaml:1710 | [f101-L81](#f101-L81) |
+| f101-L82 | p19 / process Update Variable | source.pl/sql-code | Updates the selected workflow variable via apex_workflow.update_variables | APEX workflow API, bind variables (:ITEM) | f101/readable/application/pages/p00019.yaml:2091 | [f101-L82](#f101-L82) |
+| f101-L83 | p19 / dynamic-action:Activity Audit / dynamic-action.action Set Value | settings.javascript-expression | Reads the triggering element's data-id for Activity Audit | APEX JavaScript API | f101/readable/application/pages/p00019.yaml:1754 | [f101-L83](#f101-L83) |
+| f101-L84 | p19 / dynamic-action:Edit Variable / dynamic-action.action Set Value | settings.javascript-expression | Reads the triggering element's data-id for Edit Variable | APEX JavaScript API | f101/readable/application/pages/p00019.yaml:1870 | [f101-L84](#f101-L84) |
+| f101-L85 | p19 / dynamic-action:Edit Variable / dynamic-action.action Set Value | settings.javascript-expression | Reads the triggering element's data-label for Edit Variable | APEX JavaScript API | f101/readable/application/pages/p00019.yaml:1893 | [f101-L85](#f101-L85) |
+| f101-L86 | p19 / dynamic-action:Edit Variable / dynamic-action.action Set Value | settings.javascript-expression | Reads the triggering element's data-value for Edit Variable | APEX JavaScript API | f101/readable/application/pages/p00019.yaml:1916 | [f101-L86](#f101-L86) |
+| f101-L87 | p19 / dynamic-action Disable/Enable Update Button | client-side-condition.javascript-expression | Checks whether the proposed workflow variable value differs from its current value | APEX JavaScript API | f101/readable/application/pages/p00019.yaml:2047 | [f101-L87](#f101-L87) |
+| f101-L88 | p21 / region My Tasks - Report | source.sql-query | Checks or retrieves My Tasks - Report via apex_approval.get_tasks | APEX approvals API, TABLE() pipelined function | f101/readable/application/pages/p00021.yaml:932 | [f101-L88](#f101-L88) |
+| f101-L89 | p21 / region:My Tasks - Report / region.action Claim | server-side-condition.pl/sql-expression | Determines whether Claim applies using STATE_CODE | bind variables (:ITEM) | f101/readable/application/pages/p00021.yaml:1083 | [f101-L89](#f101-L89) |
+| f101-L90 | p21 / region:My Tasks - Report / region.action Approve | server-side-condition.pl/sql-expression | Determines whether Approve applies using TASK_TYPE | bind variables (:ITEM) | f101/readable/application/pages/p00021.yaml:1111 | [f101-L90](#f101-L90) |
+| f101-L91 | p21 / region:My Tasks - Report / region.action Reject | server-side-condition.pl/sql-expression | Determines whether Reject applies using TASK_TYPE | bind variables (:ITEM) | f101/readable/application/pages/p00021.yaml:1139 | [f101-L91](#f101-L91) |
+| f101-L92 | p21 / dynamic-action:Show Success Message / dynamic-action.action Execute JavaScript Code | settings.code | Displays the success text supplied by the triggering event | APEX JavaScript API | f101/readable/application/pages/p00021.yaml:1315 | [f101-L92](#f101-L92) |
+| f101-L93 | p21 / dynamic-action:Claim / dynamic-action.action Set Value | settings.javascript-expression | Reads the triggering element's data-id for Claim | none | f101/readable/application/pages/p00021.yaml:1350 | [f101-L93](#f101-L93) |
+| f101-L94 | p21 / dynamic-action:Claim / dynamic-action.action Execute Server-side Code | settings.pl/sql-code | Claims the human task via apex_approval.claim_task | APEX approvals API, bind variables (:ITEM) | f101/readable/application/pages/p00021.yaml:1373 | [f101-L94](#f101-L94) |
+| f101-L95 | p21 / dynamic-action:Claim / dynamic-action.action Execute JavaScript Code | settings.code | Displays the success message “Task claimed” | APEX JavaScript API | f101/readable/application/pages/p00021.yaml:1394 | [f101-L95](#f101-L95) |
+| f101-L96 | p21 / dynamic-action:Approve / dynamic-action.action Set Value | settings.javascript-expression | Reads the triggering element's data-id for Approve | none | f101/readable/application/pages/p00021.yaml:1459 | [f101-L96](#f101-L96) |
+| f101-L97 | p21 / dynamic-action:Approve / dynamic-action.action Execute Server-side Code | settings.pl/sql-code | Approves the human task via apex_approval.approve_task | APEX approvals API, bind variables (:ITEM) | f101/readable/application/pages/p00021.yaml:1482 | [f101-L97](#f101-L97) |
+| f101-L98 | p21 / dynamic-action:Approve / dynamic-action.action Execute JavaScript Code | settings.code | Displays the success message “Task approved” | APEX JavaScript API | f101/readable/application/pages/p00021.yaml:1503 | [f101-L98](#f101-L98) |
+| f101-L99 | p21 / dynamic-action:Reject / dynamic-action.action Set Value | settings.javascript-expression | Reads the triggering element's data-id for Reject | none | f101/readable/application/pages/p00021.yaml:1568 | [f101-L99](#f101-L99) |
+| f101-L100 | p21 / dynamic-action:Reject / dynamic-action.action Execute Server-side Code | settings.pl/sql-code | Rejects the human task via apex_approval.reject_task | APEX approvals API, bind variables (:ITEM) | f101/readable/application/pages/p00021.yaml:1591 | [f101-L100](#f101-L100) |
+| f101-L101 | p21 / dynamic-action:Reject / dynamic-action.action Execute JavaScript Code | settings.code | Displays the success message “Task rejected” | APEX JavaScript API | f101/readable/application/pages/p00021.yaml:1612 | [f101-L101](#f101-L101) |
+| f101-L102 | p9999 / item P9999_REMEMBER | server-side-condition.pl/sql-expression | Determines whether P9999_REMEMBER applies | APEX authentication API | f101/readable/application/pages/p09999.yaml:244 | [f101-L102](#f101-L102) |
+| f101-L103 | p9999 / process:Set Username Cookie / process.parameter p_username | value.pl/sql-expression | Lowercases the username before it is stored in the login cookie | bind variables (:ITEM) | f101/readable/application/pages/p09999.yaml:388 | [f101-L103](#f101-L103) |
+| f101-L104 | p9999 / process Get Username Cookie | source.pl/sql-code | Restores the remembered username and sets the remember-me flag | APEX authentication API, bind variables (:ITEM) | f101/readable/application/pages/p09999.yaml:420 | [f101-L104](#f101-L104) |
+| f101-L105 | lov MANAGERS | source.sql-query | Supplies display/return options for MANAGERS | none | f101/readable/application/shared_components/lovs.yaml:13 | [f101-L105](#f101-L105) |
+| f101-L106 | lov LOCATIONS | source.sql-query | Supplies display/return options for LOCATIONS | NVL/NVL2 | f101/readable/application/shared_components/lovs.yaml:38 | [f101-L106](#f101-L106) |
+| f101-L107 | lov EMPLOYEES | source.sql-query | Supplies display/return options for EMPLOYEES | none | f101/readable/application/shared_components/lovs.yaml:86 | [f101-L107](#f101-L107) |
+| f101-L108 | lov UNIFIED_TASK_LIST.LOV.PRIORITY | source.sql-query | Supplies display/return options for UNIFIED_TASK_LIST.LOV.PRIORITY | APEX approvals API, TABLE() pipelined function | f101/readable/application/shared_components/lovs.yaml:151 | [f101-L108](#f101-L108) |
+| f101-L109 | lov WORKFLOW_CONSOLE.LOV.WORKFLOW_STATE | source.sql-query | Supplies display/return options for WORKFLOW_CONSOLE.LOV.WORKFLOW_STATE | APEX workflow API, TABLE() pipelined function | f101/readable/application/shared_components/lovs.yaml:173 | [f101-L109](#f101-L109) |
+| f101-L110 | lov UNIFIED_TASK_LIST.LOV.TYPE | source.sql-query | Supplies display/return options for UNIFIED_TASK_LIST.LOV.TYPE | APEX approvals API, TABLE() pipelined function | f101/readable/application/shared_components/lovs.yaml:296 | [f101-L110](#f101-L110) |
+| f101-L111 | lov UNIFIED_TASK_LIST.LOV.STATE | source.sql-query | Supplies display/return options for UNIFIED_TASK_LIST.LOV.STATE | APEX approvals API, TABLE() pipelined function | f101/readable/application/shared_components/lovs.yaml:318 | [f101-L111](#f101-L111) |
+| f101-L112 | workflow.version:Version 1.4 / workflow.version.activity Request Submitted | source.pl/sql-code | Sets the request status to Submitted for the bound request ID | bind variables (:ITEM) | f101/readable/application/shared_components/workflows.yaml:85 | [f101-L112](#f101-L112) |
+| f101-L113 | workflow.version:Version 1.4 / workflow.version.activity More than 1 day ? | condition.sql-query | Determines whether More than 1 day ? applies using request_id | TRUNC(date), bind variables (:ITEM) | f101/readable/application/shared_components/workflows.yaml:121 | [f101-L113](#f101-L113) |
+| f101-L114 | workflow.version:Version 1.4 / workflow.version.activity Request Under Review | source.pl/sql-code | Sets the request status to Under Review for the bound request ID | bind variables (:ITEM) | f101/readable/application/shared_components/workflows.yaml:172 | [f101-L114](#f101-L114) |
+| f101-L115 | workflow.version:Version 1.4 / workflow.version.activity Manual Approval | additional-data.sql-query | Fetches Manual Approval data from EMPLOYEES, REQUESTS using REQUEST_ID | bind variables (:ITEM) | f101/readable/application/shared_components/workflows.yaml:211 | [f101-L115](#f101-L115) |
+| f101-L116 | workflow.version:Version 1.4 / workflow.version.activity Request Approved | source.pl/sql-code | Sets the request status to Approved for the bound request ID | bind variables (:ITEM) | f101/readable/application/shared_components/workflows.yaml:337 | [f101-L116](#f101-L116) |
+| f101-L117 | workflow.version:Version 1.4 / workflow.version.activity Request Rejected | source.pl/sql-code | Sets the request status to Rejected for the bound request ID | bind variables (:ITEM) | f101/readable/application/shared_components/workflows.yaml:371 | [f101-L117](#f101-L117) |
+| f101-L118 | workflow.version:Version 1.3 / workflow.version.activity Request Submitted | source.pl/sql-code | Sets the request status to Submitted for the bound request ID | bind variables (:ITEM) | f101/readable/application/shared_components/workflows.yaml:494 | [f101-L118](#f101-L118) |
+| f101-L119 | workflow.version:Version 1.3 / workflow.version.activity More than 1 day ? | condition.sql-query | Determines whether More than 1 day ? applies using request_id | TRUNC(date), bind variables (:ITEM) | f101/readable/application/shared_components/workflows.yaml:530 | [f101-L119](#f101-L119) |
+| f101-L120 | workflow.version:Version 1.3 / workflow.version.activity Request Under Review | source.pl/sql-code | Sets the request status to Under Review for the bound request ID | bind variables (:ITEM) | f101/readable/application/shared_components/workflows.yaml:581 | [f101-L120](#f101-L120) |
+| f101-L121 | workflow.version:Version 1.3 / workflow.version.activity Manual Approval | additional-data.sql-query | Fetches Manual Approval data from EMPLOYEES, REQUESTS using REQUEST_ID | bind variables (:ITEM) | f101/readable/application/shared_components/workflows.yaml:620 | [f101-L121](#f101-L121) |
+| f101-L122 | workflow.version:Version 1.3 / workflow.version.activity Request Approved | source.pl/sql-code | Sets the request status to Approved for the bound request ID | bind variables (:ITEM) | f101/readable/application/shared_components/workflows.yaml:746 | [f101-L122](#f101-L122) |
+| f101-L123 | workflow.version:Version 1.3 / workflow.version.activity Request Rejected | source.pl/sql-code | Sets the request status to Rejected for the bound request ID | bind variables (:ITEM) | f101/readable/application/shared_components/workflows.yaml:780 | [f101-L123](#f101-L123) |
+| f102-L124 | p1 / region:Employees Distribution by Department / region.series Employee Distribution | source.sql-query | Fetches Employee Distribution chart series from EMPLOYEES, DEPARTMENTS | none | f102/readable/application/pages/p00001.yaml:128 | [f102-L124](#f102-L124) |
+| f102-L125 | p1 / region:Salary Growth Over the Years by Department / region.series Shipping | source.sql-query | Fetches Shipping chart series from EMPLOYEES, DEPARTMENTS | SYSDATE, hierarchical query (CONNECT BY), NVL/NVL2, MONTHS_BETWEEN/ADD_MONTHS, TRUNC(date), TO_CHAR | f102/readable/application/pages/p00001.yaml:239 | same as f101-L2 |
+| f102-L126 | p1 / region:Salary Growth Over the Years by Department / region.series Sales | source.sql-query | Fetches Sales chart series from EMPLOYEES, DEPARTMENTS | SYSDATE, hierarchical query (CONNECT BY), NVL/NVL2, MONTHS_BETWEEN/ADD_MONTHS, TRUNC(date), TO_CHAR | f102/readable/application/pages/p00001.yaml:317 | same as f101-L3 |
+| f102-L127 | p1 / region:Salary Growth Over the Years by Department / region.series IT | source.sql-query | Fetches IT chart series from EMPLOYEES, DEPARTMENTS | SYSDATE, hierarchical query (CONNECT BY), NVL/NVL2, MONTHS_BETWEEN/ADD_MONTHS, TRUNC(date), TO_CHAR | f102/readable/application/pages/p00001.yaml:395 | same as f101-L4 |
+| f102-L128 | p1 / region:Salary Growth Over the Years by Department / region.series Purchasing | source.sql-query | Fetches Purchasing chart series from EMPLOYEES, DEPARTMENTS | SYSDATE, hierarchical query (CONNECT BY), NVL/NVL2, MONTHS_BETWEEN/ADD_MONTHS, TRUNC(date), TO_CHAR | f102/readable/application/pages/p00001.yaml:473 | same as f101-L5 |
+| f102-L129 | p1 / region:Salary Growth Over the Years by Department / region.series Finance | source.sql-query | Fetches Finance chart series from EMPLOYEES, DEPARTMENTS | SYSDATE, hierarchical query (CONNECT BY), NVL/NVL2, MONTHS_BETWEEN/ADD_MONTHS, TRUNC(date), TO_CHAR | f102/readable/application/pages/p00001.yaml:551 | same as f101-L6 |
+| f102-L130 | p1 / region:Employees Distribution by Job Title / region.series Employee Distribution | source.sql-query | Fetches Employee Distribution chart series from EMPLOYEES, JOBS | none | f102/readable/application/pages/p00001.yaml:755 | [f102-L130](#f102-L130) |
+| f102-L131 | p1 / region KPI Cards | source.sql-query | Fetches KPI Cards data from EMPLOYEES | SYSDATE, TO_CHAR | f102/readable/application/pages/p00001.yaml:785 | same as f101-L8 |
+| f102-L132 | p1 / region:Salary Distribution by Department / region.series Salary Distribution | source.sql-query | Fetches Salary Distribution chart series from EMPLOYEES, DEPARTMENTS | MEDIAN | f102/readable/application/pages/p00001.yaml:978 | same as f101-L9 |
+| f102-L133 | p1 / region:Employees by Hire Date / region.series Employee | source.sql-query | Fetches Employee chart series from EMPLOYEES | none | f102/readable/application/pages/p00001.yaml:1142 | same as f101-L10 |
+| f102-L134 | p2 / region Employees | source.sql-query | Fetches Employees data from EMPLOYEES | none | f102/readable/application/pages/p00002.yaml:49 | same as f101-L11 |
+| f102-L135 | p4 / region Hierarchy | source.sql-query | Fetches Hierarchy data from EMP_HIERARCHY_VIEW | USER, hierarchical query (CONNECT BY) | f102/readable/application/pages/p00004.yaml:92 | same as f101-L12 |
+| f102-L136 | p5 / region Job History | source.sql-query | Fetches Job History data from DEPARTMENTS, JOBS, JOB_HISTORY using p5_employee_id | MONTHS_BETWEEN/ADD_MONTHS, bind variables (:ITEM) | f102/readable/application/pages/p00005.yaml:615 | same as f101-L13 |
+| f102-L137 | p5 / region Department | source.sql-query | Fetches Department data from EMPLOYEES, DEPARTMENTS, LOCATIONS, COUNTRIES, REGIONS using P5_EMPLOYEE_ID | bind variables (:ITEM) | f102/readable/application/pages/p00005.yaml:884 | same as f101-L14 |
+| f102-L138 | p5 / region Hierarchy | source.sql-query | Fetches Hierarchy data from EMPLOYEES, JOBS using P5_EMPLOYEE_ID | USER, hierarchical query (CONNECT BY), bind variables (:ITEM) | f102/readable/application/pages/p00005.yaml:1276 | same as f101-L15 |
+| f102-L139 | p5 / process Select First and Last Name | source.pl/sql-code | Evaluates Select First and Last Name using P5_FIRST_NAME, P5_LAST_NAME, P5_EMPLOYEE_ID | bind variables (:ITEM) | f102/readable/application/pages/p00005.yaml:1529 | same as f101-L16 |
+| f102-L140 | p6 / region Search Results | source.sql-query | Fetches Search Results data from DEPARTMENTS, LOCATIONS, COUNTRIES, REGIONS | NVL/NVL2 | f102/readable/application/pages/p00006.yaml:92 | same as f101-L17 |
+| f102-L141 | p7 / region Subject | source.pl/sql-function-body-returning-a-clob | Checks or retrieves Subject via apex_approval.get_tasks | APEX approvals API, CLOB, TABLE() pipelined function, bind variables (:ITEM) | f102/readable/application/pages/p00007.yaml:51 | same as f101-L18 |
+| f102-L142 | p7 / region Overview | source.sql-query | Checks or retrieves Overview via apex_approval.get_tasks | APEX approvals API, TABLE() pipelined function, bind variables (:ITEM) | f102/readable/application/pages/p00007.yaml:127 | same as f101-L19 |
+| f102-L143 | p7 / region Details | source.sql-query | Fetches Details data from APEX_TASK_PARAMETERS using P7_TASK_ID | bind variables (:ITEM) | f102/readable/application/pages/p00007.yaml:450 | same as f101-L20 |
+| f102-L144 | p7 / region Delegate | server-side-condition.pl/sql-expression | Checks whether APEX allows c_task_op_delegate for Delegate | APEX approvals API, bind variables (:ITEM) | f102/readable/application/pages/p00007.yaml:674 | same as f101-L21 |
+| f102-L145 | p7 / region Priority | server-side-condition.pl/sql-expression | Checks whether APEX allows c_task_op_set_priority for Priority | APEX approvals API, bind variables (:ITEM) | f102/readable/application/pages/p00007.yaml:726 | same as f101-L22 |
+| f102-L146 | p7 / region Due | server-side-condition.pl/sql-expression | Checks whether APEX allows c_task_op_set_due_date for Due | APEX approvals API, bind variables (:ITEM) | f102/readable/application/pages/p00007.yaml:778 | same as f101-L23 |
+| f102-L147 | p7 / region Request Information | server-side-condition.pl/sql-expression | Checks whether APEX allows c_task_op_request_info for Request Information | APEX approvals API, bind variables (:ITEM) | f102/readable/application/pages/p00007.yaml:830 | same as f101-L24 |
+| f102-L148 | p7 / region Submit Information | server-side-condition.pl/sql-expression | Checks whether APEX allows c_task_op_submit_info for Submit Information | APEX approvals API, bind variables (:ITEM) | f102/readable/application/pages/p00007.yaml:882 | same as f101-L25 |
+| f102-L149 | p7 / region Invite Participant | server-side-condition.pl/sql-expression | Checks whether APEX allows c_task_op_add_owner for Invite Participant | APEX approvals API, bind variables (:ITEM) | f102/readable/application/pages/p00007.yaml:934 | same as f101-L26 |
+| f102-L150 | p7 / region Remove Participant | server-side-condition.pl/sql-expression | Checks whether APEX allows c_task_op_remove_owner for Remove Participant | APEX approvals API, bind variables (:ITEM) | f102/readable/application/pages/p00007.yaml:986 | same as f101-L27 |
+| f102-L151 | p7 / region Cancel Task | server-side-condition.pl/sql-expression | Checks whether APEX allows c_task_op_cancel for Cancel Task | APEX approvals API, bind variables (:ITEM) | f102/readable/application/pages/p00007.yaml:1043 | same as f101-L28 |
+| f102-L152 | p7 / region Edit Parameters | server-side-condition.pl/sql-expression | Checks whether APEX allows c_task_op_set_params for Edit Parameters | APEX approvals API, bind variables (:ITEM) | f102/readable/application/pages/p00007.yaml:1095 | same as f101-L29 |
+| f102-L153 | p7 / region Comments | source.sql-query | Fetches Comments data from APEX_TASKS, APEX_TASK_COMMENTS using P7_TASK_ID, P7_ALL_COMMENTS | apex_string, hierarchical query (CONNECT BY), NVL/NVL2, ORA_HASH, bind variables (:ITEM) | f102/readable/application/pages/p00007.yaml:1117 | same as f101-L30 |
+| f102-L154 | p7 / region History | source.sql-query | Checks or retrieves History via apex_approval.get_task_history | APEX approvals API, TABLE() pipelined function, bind variables (:ITEM) | f102/readable/application/pages/p00007.yaml:1659 | same as f101-L31 |
+| f102-L155 | p7 / item P7_NEW_OWNER | list-of-values.sql-query | Checks or retrieves P7_NEW_OWNER via apex_approval.get_task_delegates | APEX approvals API, TABLE() pipelined function, bind variables (:ITEM) | f102/readable/application/pages/p00007.yaml:2022 | same as f101-L32 |
+| f102-L156 | p7 / item P7_NEW_PRIORITY | source.sql-query | Fetches P7_NEW_PRIORITY data from APEX_TASKS using P7_TASK_ID | bind variables (:ITEM) | f102/readable/application/pages/p00007.yaml:2092 | same as f101-L33 |
+| f102-L157 | p7 / item P7_NEW_DUE_DATE | source.sql-query | Fetches P7_NEW_DUE_DATE data from APEX_TASKS using MI, P7_TASK_ID | bind variables (:ITEM), TO_CHAR | f102/readable/application/pages/p00007.yaml:2156 | same as f101-L34 |
+| f102-L158 | p7 / item P7_POTENTIAL_OWNER | list-of-values.sql-query | Checks or retrieves P7_POTENTIAL_OWNER via apex_approval.get_task_delegates | APEX approvals API, TABLE() pipelined function, bind variables (:ITEM) | f102/readable/application/pages/p00007.yaml:2385 | same as f101-L35 |
+| f102-L159 | p7 / item P7_PARAMETER | list-of-values.sql-query | Supplies display/return options for P7_PARAMETER | bind variables (:ITEM) | f102/readable/application/pages/p00007.yaml:2449 | same as f101-L36 |
+| f102-L160 | p7 / item P7_ALL_COMMENTS | server-side-condition.sql-query | Determines whether P7_ALL_COMMENTS applies using P7_TASK_ID | bind variables (:ITEM) | f102/readable/application/pages/p00007.yaml:2581 | same as f101-L37 |
+| f102-L161 | p7 / item P7_ALL_HISTORY | server-side-condition.sql-query | Determines whether P7_ALL_HISTORY applies using P7_TASK_ID | bind variables (:ITEM) | f102/readable/application/pages/p00007.yaml:2702 | same as f101-L38 |
+| f102-L162 | p7 / button RELEASE | server-side-condition.pl/sql-expression | Checks whether APEX allows c_task_op_release for RELEASE | APEX approvals API, bind variables (:ITEM) | f102/readable/application/pages/p00007.yaml:2750 | same as f101-L39 |
+| f102-L163 | p7 / button OPEN_DELEGATE_DIALOG | server-side-condition.pl/sql-expression | Checks whether APEX allows c_task_op_delegate for OPEN_DELEGATE_DIALOG | APEX approvals API, bind variables (:ITEM) | f102/readable/application/pages/p00007.yaml:2789 | same as f101-L40 |
+| f102-L164 | p7 / button OPEN_PRIORITY_DIALOG | server-side-condition.pl/sql-expression | Checks whether APEX allows c_task_op_set_priority for OPEN_PRIORITY_DIALOG | APEX approvals API, bind variables (:ITEM) | f102/readable/application/pages/p00007.yaml:2828 | same as f101-L41 |
+| f102-L165 | p7 / button OPEN_DUE_DIALOG | server-side-condition.pl/sql-expression | Checks whether APEX allows c_task_op_set_due_date for OPEN_DUE_DIALOG | APEX approvals API, bind variables (:ITEM) | f102/readable/application/pages/p00007.yaml:2867 | same as f101-L42 |
+| f102-L166 | p7 / button OPEN_REQUEST_INFORMATION_DIALOG | server-side-condition.pl/sql-expression | Checks whether APEX allows c_task_op_request_info for OPEN_REQUEST_INFORMATION_DIALOG | APEX approvals API, bind variables (:ITEM) | f102/readable/application/pages/p00007.yaml:2906 | same as f101-L43 |
+| f102-L167 | p7 / button OPEN_SUBMIT_INFORMATION_DIALOG | server-side-condition.pl/sql-expression | Checks whether APEX allows c_task_op_submit_info for OPEN_SUBMIT_INFORMATION_DIALOG | APEX approvals API, bind variables (:ITEM) | f102/readable/application/pages/p00007.yaml:2945 | same as f101-L44 |
+| f102-L168 | p7 / button OPEN_INVITE_PARTICIPANT_DIALOG | server-side-condition.pl/sql-expression | Checks whether APEX allows c_task_op_add_owner for OPEN_INVITE_PARTICIPANT_DIALOG | APEX approvals API, bind variables (:ITEM) | f102/readable/application/pages/p00007.yaml:2984 | same as f101-L45 |
+| f102-L169 | p7 / button OPEN_REMOVE_PARTICIPANT_DIALOG | server-side-condition.pl/sql-expression | Checks whether APEX allows c_task_op_remove_owner for OPEN_REMOVE_PARTICIPANT_DIALOG | APEX approvals API, bind variables (:ITEM) | f102/readable/application/pages/p00007.yaml:3023 | same as f101-L46 |
+| f102-L170 | p7 / button OPEN_CANCEL_TASK_DIALOG | server-side-condition.pl/sql-expression | Checks whether APEX allows c_task_op_cancel for OPEN_CANCEL_TASK_DIALOG | APEX approvals API, bind variables (:ITEM) | f102/readable/application/pages/p00007.yaml:3062 | same as f101-L47 |
+| f102-L171 | p7 / button RENEW | server-side-condition.pl/sql-expression | Checks whether APEX allows c_task_op_renew for RENEW | APEX approvals API, bind variables (:ITEM) | f102/readable/application/pages/p00007.yaml:3103 | same as f101-L48 |
+| f102-L172 | p7 / button OPEN_EDIT_PARAMETERS_DIALOG | server-side-condition.pl/sql-expression | Checks whether APEX allows c_task_op_set_params for OPEN_EDIT_PARAMETERS_DIALOG | APEX approvals API, bind variables (:ITEM) | f102/readable/application/pages/p00007.yaml:3143 | same as f101-L49 |
+| f102-L173 | p7 / button CLAIM | server-side-condition.pl/sql-expression | Checks whether APEX allows c_task_op_claim for CLAIM | APEX approvals API, bind variables (:ITEM) | f102/readable/application/pages/p00007.yaml:3486 | same as f101-L50 |
+| f102-L174 | p7 / button REJECT | server-side-condition.pl/sql-expression | Checks whether APEX allows c_task_op_reject for REJECT | APEX approvals API, bind variables (:ITEM) | f102/readable/application/pages/p00007.yaml:3526 | same as f101-L51 |
+| f102-L175 | p7 / button APPROVE | server-side-condition.pl/sql-expression | Checks whether APEX allows c_task_op_approve for APPROVE | APEX approvals API, bind variables (:ITEM) | f102/readable/application/pages/p00007.yaml:3565 | same as f101-L52 |
+| f102-L176 | p7 / process Set Success Message | source.pl/sql-code | Copies the APEX success message into P7_SUCCESS_MESSAGE for the dialog | apex_application globals, bind variables (:ITEM) | f102/readable/application/pages/p00007.yaml:4471 | same as f101-L53 |
+| f102-L177 | p7 / dynamic-action:Add Comment / dynamic-action.action Execute Server-side Code | settings.pl/sql-code | Adds a comment to the human task via apex_approval.add_task_comment | APEX approvals API, bind variables (:ITEM) | f102/readable/application/pages/p00007.yaml:3941 | same as f101-L54 |
+| f102-L178 | p8 / region Current Employees | source.sql-query | Fetches Current Employees data from EMPLOYEES | none | f102/readable/application/pages/p00008.yaml:89 | same as f101-L55 |
+| f102-L179 | p8 / region Past Employees | source.sql-query | Fetches Past Employees data from EMPLOYEES, JOB_HISTORY | none | f102/readable/application/pages/p00008.yaml:1117 | same as f101-L56 |
+| f102-L180 | p11 / region Locations | source.sql-query | Fetches Locations data from DEPARTMENTS, LOCATIONS | NVL/NVL2 | f102/readable/application/pages/p00011.yaml:92 | same as f101-L62 |
+| f102-L181 | p15 / region Requests | source.sql-query | Fetches Requests data from EMPLOYEES, REQUESTS | none | f102/readable/application/pages/p00015.yaml:49 | [f102-L181](#f102-L181) |
+| f102-L182 | p16 / button UPDATE-BEFORE-SUBMIT | server-side-condition.pl/sql-expression | Determines whether UPDATE-BEFORE-SUBMIT applies using P16_REQUEST_ID, P16_STATUS | bind variables (:ITEM) | f102/readable/application/pages/p00016.yaml:630 | same as f101-L63 |
+| f102-L183 | p16 / button INSERT-BEFORE-SUBMIT | server-side-condition.pl/sql-expression | Determines whether INSERT-BEFORE-SUBMIT applies using P16_REQUEST_ID | bind variables (:ITEM) | f102/readable/application/pages/p00016.yaml:664 | same as f101-L64 |
+| f102-L184 | p16 / button UPDATE | server-side-condition.pl/sql-expression | Determines whether UPDATE applies using P16_REQUEST_ID, P16_STATUS | bind variables (:ITEM) | f102/readable/application/pages/p00016.yaml:761 | same as f101-L65 |
+| f102-L185 | p16 / button INSERT | server-side-condition.pl/sql-expression | Determines whether INSERT applies using P16_REQUEST_ID | bind variables (:ITEM) | f102/readable/application/pages/p00016.yaml:795 | same as f101-L66 |
+| f102-L186 | p16 / process Request Workflow | server-side-condition.pl/sql-expression | Determines whether Request Workflow applies using REQUEST | bind variables (:ITEM) | f102/readable/application/pages/p00016.yaml:901 | same as f101-L67 |
+| f102-L187 | p16 / process:Request Workflow / process.parameter Request Subject | value.sql-query | Computes the Request Subject value from the query | bind variables (:ITEM), TO_CHAR | f102/readable/application/pages/p00016.yaml:914 | same as f101-L68 |
+| f102-L188 | p17 / region Calendar | source.sql-query | Fetches Calendar data from EMPLOYEES, REQUESTS | TRUNC(date) | f102/readable/application/pages/p00017.yaml:92 | same as f101-L69 |
+| f102-L189 | p18 / region My Workflows  - Report | source.sql-query | Checks or retrieves My Workflows  - Report via apex_workflow.get_workflows | APEX workflow API, TABLE() pipelined function | f102/readable/application/pages/p00018.yaml:595 | same as f101-L70 |
+| f102-L190 | p19 / region Subject | source.sql-query | Checks or retrieves Subject via apex_workflow.get_workflows | APEX workflow API, TABLE() pipelined function, bind variables (:ITEM) | f102/readable/application/pages/p00019.yaml:52 | same as f101-L71 |
+| f102-L191 | p19 / region Activities | source.sql-query | Fetches Activities data from APEX_WORKFLOW_ACTIVITIES using P19_WORKFLOW_ID | bind variables (:ITEM) | f102/readable/application/pages/p00019.yaml:218 | same as f101-L72 |
+| f102-L192 | p19 / region Activity Audit | source.sql-query | Fetches Activity Audit data from APEX_WORKFLOW_AUDIT using P19_WORKFLOW_ID, P19_ACTIVITY_ID | bind variables (:ITEM) | f102/readable/application/pages/p00019.yaml:549 | same as f101-L73 |
+| f102-L193 | p19 / region Variables | source.sql-query | Fetches Variables data from APEX_WORKFLOW_VARIABLES using P19_WORKFLOW_ID | bind variables (:ITEM) | f102/readable/application/pages/p00019.yaml:695 | same as f101-L74 |
+| f102-L194 | p19 / region:Variables / region.action Edit | server-side-condition.pl/sql-expression | Checks whether APEX allows the configured operation for Edit | APEX workflow API, bind variables (:ITEM) | f102/readable/application/pages/p00019.yaml:841 | same as f101-L75 |
+| f102-L195 | p19 / region Parameters | source.sql-query | Fetches Parameters data from APEX_WORKFLOW_VARIABLES using P19_WORKFLOW_ID | bind variables (:ITEM) | f102/readable/application/pages/p00019.yaml:896 | same as f101-L76 |
+| f102-L196 | p19 / region History | source.sql-query | Fetches History data from APEX_WORKFLOW_AUDIT using P19_WORKFLOW_ID | bind variables (:ITEM) | f102/readable/application/pages/p00019.yaml:1008 | same as f101-L77 |
+| f102-L197 | p19 / button SUSPEND | server-side-condition.pl/sql-expression | Checks whether APEX allows the configured operation for SUSPEND | APEX workflow API, bind variables (:ITEM) | f102/readable/application/pages/p00019.yaml:1596 | same as f101-L78 |
+| f102-L198 | p19 / button RESUME | server-side-condition.pl/sql-expression | Checks whether APEX allows the configured operation for RESUME | APEX workflow API, bind variables (:ITEM) | f102/readable/application/pages/p00019.yaml:1634 | same as f101-L79 |
+| f102-L199 | p19 / button TERMINATE | server-side-condition.pl/sql-expression | Checks whether APEX allows the configured operation for TERMINATE | APEX workflow API, bind variables (:ITEM) | f102/readable/application/pages/p00019.yaml:1672 | same as f101-L80 |
+| f102-L200 | p19 / button RETRY | server-side-condition.pl/sql-expression | Checks whether APEX allows the configured operation for RETRY | APEX workflow API, bind variables (:ITEM) | f102/readable/application/pages/p00019.yaml:1710 | same as f101-L81 |
+| f102-L201 | p19 / process Update Variable | source.pl/sql-code | Updates the selected workflow variable via apex_workflow.update_variables | APEX workflow API, bind variables (:ITEM) | f102/readable/application/pages/p00019.yaml:2091 | same as f101-L82 |
+| f102-L202 | p19 / dynamic-action:Activity Audit / dynamic-action.action Set Value | settings.javascript-expression | Reads the triggering element's data-id for Activity Audit | APEX JavaScript API | f102/readable/application/pages/p00019.yaml:1754 | same as f101-L83 |
+| f102-L203 | p19 / dynamic-action:Edit Variable / dynamic-action.action Set Value | settings.javascript-expression | Reads the triggering element's data-id for Edit Variable | APEX JavaScript API | f102/readable/application/pages/p00019.yaml:1870 | same as f101-L84 |
+| f102-L204 | p19 / dynamic-action:Edit Variable / dynamic-action.action Set Value | settings.javascript-expression | Reads the triggering element's data-label for Edit Variable | APEX JavaScript API | f102/readable/application/pages/p00019.yaml:1893 | same as f101-L85 |
+| f102-L205 | p19 / dynamic-action:Edit Variable / dynamic-action.action Set Value | settings.javascript-expression | Reads the triggering element's data-value for Edit Variable | APEX JavaScript API | f102/readable/application/pages/p00019.yaml:1916 | same as f101-L86 |
+| f102-L206 | p19 / dynamic-action Disable/Enable Update Button | client-side-condition.javascript-expression | Checks whether the proposed workflow variable value differs from its current value | APEX JavaScript API | f102/readable/application/pages/p00019.yaml:2047 | same as f101-L87 |
+| f102-L207 | p21 / region My Tasks - Report | source.sql-query | Checks or retrieves My Tasks - Report via apex_approval.get_tasks | APEX approvals API, TABLE() pipelined function | f102/readable/application/pages/p00021.yaml:932 | same as f101-L88 |
+| f102-L208 | p21 / region:My Tasks - Report / region.action Claim | server-side-condition.pl/sql-expression | Determines whether Claim applies using STATE_CODE | bind variables (:ITEM) | f102/readable/application/pages/p00021.yaml:1083 | same as f101-L89 |
+| f102-L209 | p21 / region:My Tasks - Report / region.action Approve | server-side-condition.pl/sql-expression | Determines whether Approve applies using TASK_TYPE | bind variables (:ITEM) | f102/readable/application/pages/p00021.yaml:1111 | same as f101-L90 |
+| f102-L210 | p21 / region:My Tasks - Report / region.action Reject | server-side-condition.pl/sql-expression | Determines whether Reject applies using TASK_TYPE | bind variables (:ITEM) | f102/readable/application/pages/p00021.yaml:1139 | same as f101-L91 |
+| f102-L211 | p21 / dynamic-action:Show Success Message / dynamic-action.action Execute JavaScript Code | settings.code | Displays the success text supplied by the triggering event | APEX JavaScript API | f102/readable/application/pages/p00021.yaml:1315 | same as f101-L92 |
+| f102-L212 | p21 / dynamic-action:Claim / dynamic-action.action Set Value | settings.javascript-expression | Reads the triggering element's data-id for Claim | none | f102/readable/application/pages/p00021.yaml:1350 | same as f101-L93 |
+| f102-L213 | p21 / dynamic-action:Claim / dynamic-action.action Execute Server-side Code | settings.pl/sql-code | Claims the human task via apex_approval.claim_task | APEX approvals API, bind variables (:ITEM) | f102/readable/application/pages/p00021.yaml:1373 | same as f101-L94 |
+| f102-L214 | p21 / dynamic-action:Claim / dynamic-action.action Execute JavaScript Code | settings.code | Displays the success message “Task claimed” | APEX JavaScript API | f102/readable/application/pages/p00021.yaml:1394 | same as f101-L95 |
+| f102-L215 | p21 / dynamic-action:Approve / dynamic-action.action Set Value | settings.javascript-expression | Reads the triggering element's data-id for Approve | none | f102/readable/application/pages/p00021.yaml:1459 | same as f101-L96 |
+| f102-L216 | p21 / dynamic-action:Approve / dynamic-action.action Execute Server-side Code | settings.pl/sql-code | Approves the human task via apex_approval.approve_task | APEX approvals API, bind variables (:ITEM) | f102/readable/application/pages/p00021.yaml:1482 | same as f101-L97 |
+| f102-L217 | p21 / dynamic-action:Approve / dynamic-action.action Execute JavaScript Code | settings.code | Displays the success message “Task approved” | APEX JavaScript API | f102/readable/application/pages/p00021.yaml:1503 | same as f101-L98 |
+| f102-L218 | p21 / dynamic-action:Reject / dynamic-action.action Set Value | settings.javascript-expression | Reads the triggering element's data-id for Reject | none | f102/readable/application/pages/p00021.yaml:1568 | same as f101-L99 |
+| f102-L219 | p21 / dynamic-action:Reject / dynamic-action.action Execute Server-side Code | settings.pl/sql-code | Rejects the human task via apex_approval.reject_task | APEX approvals API, bind variables (:ITEM) | f102/readable/application/pages/p00021.yaml:1591 | same as f101-L100 |
+| f102-L220 | p21 / dynamic-action:Reject / dynamic-action.action Execute JavaScript Code | settings.code | Displays the success message “Task rejected” | APEX JavaScript API | f102/readable/application/pages/p00021.yaml:1612 | same as f101-L101 |
+| f102-L221 | p9999 / item P9999_REMEMBER | server-side-condition.pl/sql-expression | Determines whether P9999_REMEMBER applies | APEX authentication API | f102/readable/application/pages/p09999.yaml:244 | same as f101-L102 |
+| f102-L222 | p9999 / process:Set Username Cookie / process.parameter p_username | value.pl/sql-expression | Lowercases the username before it is stored in the login cookie | bind variables (:ITEM) | f102/readable/application/pages/p09999.yaml:388 | same as f101-L103 |
+| f102-L223 | p9999 / process Get Username Cookie | source.pl/sql-code | Restores the remembered username and sets the remember-me flag | APEX authentication API, bind variables (:ITEM) | f102/readable/application/pages/p09999.yaml:420 | same as f101-L104 |
+| f102-L224 | lov MANAGERS | source.sql-query | Supplies display/return options for MANAGERS | none | f102/readable/application/shared_components/lovs.yaml:13 | same as f101-L105 |
+| f102-L225 | lov LOCATIONS | source.sql-query | Supplies display/return options for LOCATIONS | NVL/NVL2 | f102/readable/application/shared_components/lovs.yaml:38 | same as f101-L106 |
+| f102-L226 | lov EMPLOYEES | source.sql-query | Supplies display/return options for EMPLOYEES | none | f102/readable/application/shared_components/lovs.yaml:86 | [f102-L226](#f102-L226) |
+| f102-L227 | lov UNIFIED_TASK_LIST.LOV.PRIORITY | source.sql-query | Supplies display/return options for UNIFIED_TASK_LIST.LOV.PRIORITY | APEX approvals API, TABLE() pipelined function | f102/readable/application/shared_components/lovs.yaml:151 | same as f101-L108 |
+| f102-L228 | lov WORKFLOW_CONSOLE.LOV.WORKFLOW_STATE | source.sql-query | Supplies display/return options for WORKFLOW_CONSOLE.LOV.WORKFLOW_STATE | APEX workflow API, TABLE() pipelined function | f102/readable/application/shared_components/lovs.yaml:173 | same as f101-L109 |
+| f102-L229 | lov UNIFIED_TASK_LIST.LOV.TYPE | source.sql-query | Supplies display/return options for UNIFIED_TASK_LIST.LOV.TYPE | APEX approvals API, TABLE() pipelined function | f102/readable/application/shared_components/lovs.yaml:296 | same as f101-L110 |
+| f102-L230 | lov UNIFIED_TASK_LIST.LOV.STATE | source.sql-query | Supplies display/return options for UNIFIED_TASK_LIST.LOV.STATE | APEX approvals API, TABLE() pipelined function | f102/readable/application/shared_components/lovs.yaml:318 | same as f101-L111 |
+| f102-L231 | workflow.version:Version 1.2 / workflow.version.activity Request Submitted | source.pl/sql-code | Sets the request status to Submitted for the bound request ID | bind variables (:ITEM) | f102/readable/application/shared_components/workflows.yaml:85 | [f102-L231](#f102-L231) |
+| f102-L232 | workflow.version:Version 1.2 / workflow.version.activity More than 1 day ? | condition.sql-query | Determines whether More than 1 day ? applies using request_id | TRUNC(date), bind variables (:ITEM) | f102/readable/application/shared_components/workflows.yaml:121 | [f102-L232](#f102-L232) |
+| f102-L233 | workflow.version:Version 1.2 / workflow.version.activity Request Under Review | source.pl/sql-code | Sets the request status to Under Review for the bound request ID | bind variables (:ITEM) | f102/readable/application/shared_components/workflows.yaml:172 | [f102-L233](#f102-L233) |
+| f102-L234 | workflow.version:Version 1.2 / workflow.version.activity Manual Approval | additional-data.sql-query | Fetches Manual Approval data from EMPLOYEES, REQUESTS using REQUEST_ID | bind variables (:ITEM) | f102/readable/application/shared_components/workflows.yaml:211 | [f102-L234](#f102-L234) |
+| f102-L235 | workflow.version:Version 1.2 / workflow.version.activity Request Approved | source.pl/sql-code | Sets the request status to Approved for the bound request ID | bind variables (:ITEM) | f102/readable/application/shared_components/workflows.yaml:337 | [f102-L235](#f102-L235) |
+| f102-L236 | workflow.version:Version 1.2 / workflow.version.activity Request Rejected | source.pl/sql-code | Sets the request status to Rejected for the bound request ID | bind variables (:ITEM) | f102/readable/application/shared_components/workflows.yaml:371 | [f102-L236](#f102-L236) |
+| f102-L237 | workflow.version:Version 1.1 / workflow.version.activity Request Submitted | source.pl/sql-code | Sets the request status to Submitted for the bound request ID | bind variables (:ITEM) | f102/readable/application/shared_components/workflows.yaml:494 | [f102-L237](#f102-L237) |
+| f102-L238 | workflow.version:Version 1.1 / workflow.version.activity More than 1 day ? | condition.sql-query | Determines whether More than 1 day ? applies using request_id | TRUNC(date), bind variables (:ITEM) | f102/readable/application/shared_components/workflows.yaml:530 | [f102-L238](#f102-L238) |
+| f102-L239 | workflow.version:Version 1.1 / workflow.version.activity Request Under Review | source.pl/sql-code | Sets the request status to Under Review for the bound request ID | bind variables (:ITEM) | f102/readable/application/shared_components/workflows.yaml:580 | [f102-L239](#f102-L239) |
+| f102-L240 | workflow.version:Version 1.1 / workflow.version.activity Manual Approval | additional-data.sql-query | Fetches Manual Approval data from EMPLOYEES, REQUESTS using REQUEST_ID | bind variables (:ITEM) | f102/readable/application/shared_components/workflows.yaml:619 | [f102-L240](#f102-L240) |
+| f102-L241 | workflow.version:Version 1.1 / workflow.version.activity Request Approved | source.pl/sql-code | Sets the request status to Approved for the bound request ID | bind variables (:ITEM) | f102/readable/application/shared_components/workflows.yaml:745 | [f102-L241](#f102-L241) |
+| f102-L242 | workflow.version:Version 1.1 / workflow.version.activity Request Rejected | source.pl/sql-code | Sets the request status to Rejected for the bound request ID | bind variables (:ITEM) | f102/readable/application/shared_components/workflows.yaml:779 | [f102-L242](#f102-L242) |
+
+#### f101-L1
 
 ```sql
 SELECT
@@ -3370,7 +2340,7 @@ GROUP BY
     d.department_id
 ```
 
-**A2. regions > Salary Growth Over the Years by Department > attributes > series > Shipping > source > sql-query** — `export/f101/readable/application/pages/p00001.yaml` lines 250-298
+#### f101-L2
 
 ```sql
 SELECT
@@ -3422,7 +2392,7 @@ ORDER BY
     h.sum_salary
 ```
 
-**A3. regions > Salary Growth Over the Years by Department > attributes > series > Sales > source > sql-query** — `export/f101/readable/application/pages/p00001.yaml` lines 328-376
+#### f101-L3
 
 ```sql
 SELECT
@@ -3474,7 +2444,7 @@ ORDER BY
     h.sum_salary
 ```
 
-**A4. regions > Salary Growth Over the Years by Department > attributes > series > IT > source > sql-query** — `export/f101/readable/application/pages/p00001.yaml` lines 406-454
+#### f101-L4
 
 ```sql
 SELECT
@@ -3526,7 +2496,7 @@ ORDER BY
     h.sum_salary
 ```
 
-**A5. regions > Salary Growth Over the Years by Department > attributes > series > Purchasing > source > sql-query** — `export/f101/readable/application/pages/p00001.yaml` lines 484-532
+#### f101-L5
 
 ```sql
 SELECT
@@ -3578,7 +2548,7 @@ ORDER BY
     h.sum_salary
 ```
 
-**A6. regions > Salary Growth Over the Years by Department > attributes > series > Finance > source > sql-query** — `export/f101/readable/application/pages/p00001.yaml` lines 562-610
+#### f101-L6
 
 ```sql
 SELECT
@@ -3630,7 +2600,7 @@ ORDER BY
     h.sum_salary
 ```
 
-**A7. regions > Employees Distribution by Job Title > attributes > series > Employee Distribution > source > sql-query** — `export/f101/readable/application/pages/p00001.yaml` lines 766-779
+#### f101-L7
 
 ```sql
 SELECT
@@ -3647,7 +2617,7 @@ ORDER BY
     3 ASC
 ```
 
-**A8. regions > KPI Cards > source > sql-query** — `export/f101/readable/application/pages/p00001.yaml` lines 806-846
+#### f101-L8
 
 ```sql
 SELECT
@@ -3691,7 +2661,7 @@ WHERE
     EXTRACT(YEAR FROM hire_date) = EXTRACT(YEAR FROM sysdate)
 ```
 
-**A9. regions > Salary Distribution by Department > attributes > series > Salary Distribution > source > sql-query** — `export/f101/readable/application/pages/p00001.yaml` lines 999-1015
+#### f101-L9
 
 ```sql
 select
@@ -3701,17 +2671,17 @@ select
     round(median(e.salary)) as median_salary,
     round(avg(e.salary))    as average_salary
 from employees e
-     join departments d 
+     join departments d
        on d.department_id = e.department_id
 group by
     d.department_name
-having 
+having
     count(employee_id) > 2
 order by
     d.department_name asc
 ```
 
-**A10. regions > Employees by Hire Date > attributes > series > Employee > source > sql-query** — `export/f101/readable/application/pages/p00001.yaml` lines 1163-1175
+#### f101-L10
 
 ```sql
 select
@@ -3727,10 +2697,7 @@ order by
     year asc;
 ```
 
-
-### A · `export/f101/readable/application/pages/p00002.yaml`
-
-**A11. regions > Employees > source > sql-query** — `export/f101/readable/application/pages/p00002.yaml` lines 50-69
+#### f101-L11
 
 ```sql
 select
@@ -3753,38 +2720,26 @@ order by
     employee_id asc
 ```
 
-
-### A · `export/f101/readable/application/pages/p00004.yaml`
-
-**A12. regions > Hierarchy > source > sql-query** — `export/f101/readable/application/pages/p00004.yaml` lines 93-108
+#### f101-L12
 
 ```sql
 select case when connect_by_isleaf = 1 then 0
             when level = 1             then 1
             else                           -1
-       end as status, 
-       level, 
-       "EMPLOYEE_NAME" as title, 
-       'fa fa-user' as icon, 
-       "EMPLOYEE_ID" as value, 
-       job_title as tooltip, 
-       null as link 
+       end as status,
+       level,
+       "EMPLOYEE_NAME" as title,
+       'fa fa-user' as icon,
+       "EMPLOYEE_ID" as value,
+       job_title as tooltip,
+       null as link
 from "#OWNER#"."EMP_HIERARCHY_VIEW"
 start with "MANAGER_ID" is null
 connect by prior "EMPLOYEE_ID" = "MANAGER_ID"
 order siblings by "EMPLOYEE_NAME"
 ```
 
-
-### A · `export/f101/readable/application/pages/p00005.yaml`
-
-**A13. regions > Details > source > where-clause** — `export/f101/readable/application/pages/p00005.yaml` lines 93-93
-
-```sql
-employee_id = :P5_EMPLOYEE_ID
-```
-
-**A14. regions > Job History > source > sql-query** — `export/f101/readable/application/pages/p00005.yaml` lines 616-631
+#### f101-L13
 
 ```sql
 SELECT
@@ -3804,7 +2759,7 @@ ORDER BY
     h.start_date DESC
 ```
 
-**A15. regions > Department > source > sql-query** — `export/f101/readable/application/pages/p00005.yaml` lines 885-903
+#### f101-L14
 
 ```sql
 SELECT
@@ -3827,7 +2782,7 @@ WHERE
     e.employee_id = :P5_EMPLOYEE_ID;
 ```
 
-**A16. regions > Hierarchy > source > sql-query** — `export/f101/readable/application/pages/p00005.yaml` lines 1277-1308
+#### f101-L15
 
 ```sql
 SELECT
@@ -3862,7 +2817,7 @@ FROM
     ) x
 ```
 
-**A17. processes > Select First and Last Name > source > pl/sql-code** — `export/f101/readable/application/pages/p00005.yaml` lines 1530-1543
+#### f101-L16
 
 ```sql
 BEGIN
@@ -3879,10 +2834,7 @@ BEGIN
 END;
 ```
 
-
-### A · `export/f101/readable/application/pages/p00006.yaml`
-
-**A18. regions > Search Results > source > sql-query** — `export/f101/readable/application/pages/p00006.yaml` lines 93-112
+#### f101-L17
 
 ```sql
 SELECT
@@ -3906,28 +2858,7 @@ FROM
     JOIN regions   r ON r.region_id = c.region_id;
 ```
 
-**A19. regions > Search Results > source > order-by-item > order-bys > #1 > clause** — `export/f101/readable/application/pages/p00006.yaml` lines 117-117
-
-```sql
-"DEPARTMENT_NAME" asc
-```
-
-**A20. regions > Search Results > source > order-by-item > order-bys > #2 > clause** — `export/f101/readable/application/pages/p00006.yaml` lines 120-120
-
-```sql
-"STATE_PROVINCE" asc
-```
-
-**A21. regions > Button Bar > source > html-code** — `export/f101/readable/application/pages/p00006.yaml` lines 653-653
-
-```html
-<div id="active_facets"></div>
-```
-
-
-### A · `export/f101/readable/application/pages/p00007.yaml`
-
-**A22. regions > Subject > source > pl/sql-function-body-returning-a-clob** — `export/f101/readable/application/pages/p00007.yaml` lines 51-79
+#### f101-L18
 
 ```sql
 declare
@@ -3959,7 +2890,7 @@ exception
 end;
 ```
 
-**A23. regions > Overview > source > sql-query** — `export/f101/readable/application/pages/p00007.yaml` lines 127-137
+#### f101-L19
 
 ```sql
 select task_def_name        as category,
@@ -3974,7 +2905,7 @@ select task_def_name        as category,
                    p_task_id => :P7_TASK_ID ) )
 ```
 
-**A24. regions > Details > source > sql-query** — `export/f101/readable/application/pages/p00007.yaml` lines 450-455
+#### f101-L20
 
 ```sql
 select param_label,
@@ -3984,7 +2915,7 @@ select param_label,
    and is_visible = 'Y';
 ```
 
-**A25. regions > Delegate > server-side-condition > pl/sql-expression** — `export/f101/readable/application/pages/p00007.yaml` lines 674-678
+#### f101-L21
 
 ```sql
 apex_approval.is_allowed (
@@ -3992,7 +2923,7 @@ apex_approval.is_allowed (
     p_operation => apex_approval.c_task_op_delegate )
 ```
 
-**A26. regions > Priority > server-side-condition > pl/sql-expression** — `export/f101/readable/application/pages/p00007.yaml` lines 726-730
+#### f101-L22
 
 ```sql
 apex_approval.is_allowed (
@@ -4000,7 +2931,7 @@ apex_approval.is_allowed (
     p_operation => apex_approval.c_task_op_set_priority )
 ```
 
-**A27. regions > Due > server-side-condition > pl/sql-expression** — `export/f101/readable/application/pages/p00007.yaml` lines 778-782
+#### f101-L23
 
 ```sql
 apex_approval.is_allowed (
@@ -4008,7 +2939,7 @@ apex_approval.is_allowed (
     p_operation => apex_approval.c_task_op_set_due_date )
 ```
 
-**A28. regions > Request Information > server-side-condition > pl/sql-expression** — `export/f101/readable/application/pages/p00007.yaml` lines 830-834
+#### f101-L24
 
 ```sql
 apex_approval.is_allowed (
@@ -4016,7 +2947,7 @@ apex_approval.is_allowed (
     p_operation => apex_approval.c_task_op_request_info )
 ```
 
-**A29. regions > Submit Information > server-side-condition > pl/sql-expression** — `export/f101/readable/application/pages/p00007.yaml` lines 882-886
+#### f101-L25
 
 ```sql
 apex_approval.is_allowed (
@@ -4024,7 +2955,7 @@ apex_approval.is_allowed (
     p_operation => apex_approval.c_task_op_submit_info )
 ```
 
-**A30. regions > Invite Participant > server-side-condition > pl/sql-expression** — `export/f101/readable/application/pages/p00007.yaml` lines 934-938
+#### f101-L26
 
 ```sql
 apex_approval.is_allowed (
@@ -4032,7 +2963,7 @@ apex_approval.is_allowed (
     p_operation => apex_approval.c_task_op_add_owner )
 ```
 
-**A31. regions > Remove Participant > server-side-condition > pl/sql-expression** — `export/f101/readable/application/pages/p00007.yaml` lines 986-990
+#### f101-L27
 
 ```sql
 apex_approval.is_allowed (
@@ -4040,14 +2971,7 @@ apex_approval.is_allowed (
     p_operation => apex_approval.c_task_op_remove_owner )
 ```
 
-**A32. regions > Cancel Task > source > html-code** — `export/f101/readable/application/pages/p00007.yaml` lines 1006-1009
-
-```html
-<p>Do you really want to cancel this task?</p>
-<p>This will mark the task as no longer needed.</p>
-```
-
-**A33. regions > Cancel Task > server-side-condition > pl/sql-expression** — `export/f101/readable/application/pages/p00007.yaml` lines 1043-1047
+#### f101-L28
 
 ```sql
 apex_approval.is_allowed (
@@ -4055,7 +2979,7 @@ apex_approval.is_allowed (
     p_operation => apex_approval.c_task_op_cancel )
 ```
 
-**A34. regions > Edit Parameters > server-side-condition > pl/sql-expression** — `export/f101/readable/application/pages/p00007.yaml` lines 1095-1099
+#### f101-L29
 
 ```sql
 apex_approval.is_allowed (
@@ -4063,7 +2987,7 @@ apex_approval.is_allowed (
     p_operation => apex_approval.c_task_op_set_params )
 ```
 
-**A35. regions > Comments > source > sql-query** — `export/f101/readable/application/pages/p00007.yaml` lines 1117-1139
+#### f101-L30
 
 ```sql
 select apex_string.get_initials(created_by) as user_icon,
@@ -4083,20 +3007,14 @@ select apex_string.get_initials(created_by) as user_icon,
        end                                  as column_css_class
   from apex_task_comments
  where nvl(:P7_ALL_COMMENTS, 'N') = 'N' and task_id = :P7_TASK_ID
-    or nvl(:P7_ALL_COMMENTS, 'N') = 'Y' and task_id in ( 
-                       select task_id 
+    or nvl(:P7_ALL_COMMENTS, 'N') = 'Y' and task_id in (
+                       select task_id
                          from apex_tasks
                       connect by prior previous_task_id = task_id
                         start with task_id = :P7_TASK_ID )
 ```
 
-**A36. regions > Comments > columns > Plain Text > column-formatting > html-expression** — `export/f101/readable/application/pages/p00007.yaml` lines 1294-1294
-
-```html
-<span style="text-transform:lowercase">#USER_NAME#</span>
-```
-
-**A37. regions > History > source > sql-query** — `export/f101/readable/application/pages/p00007.yaml` lines 1659-1666
+#### f101-L31
 
 ```sql
 select event_type,
@@ -4108,7 +3026,7 @@ select event_type,
                    p_include_all => :P7_ALL_HISTORY ) )
 ```
 
-**A38. page-items > P7_NEW_OWNER > list-of-values > sql-query** — `export/f101/readable/application/pages/p00007.yaml` lines 2022-2025
+#### f101-L32
 
 ```sql
 select disp,
@@ -4116,7 +3034,7 @@ select disp,
   from table ( apex_approval.get_task_delegates ( p_task_id => :P7_TASK_ID ) )
 ```
 
-**A39. page-items > P7_NEW_PRIORITY > source > sql-query** — `export/f101/readable/application/pages/p00007.yaml` lines 2092-2095
+#### f101-L33
 
 ```sql
 select priority
@@ -4124,7 +3042,7 @@ select priority
  where task_id = :P7_TASK_ID
 ```
 
-**A40. page-items > P7_NEW_DUE_DATE > source > sql-query** — `export/f101/readable/application/pages/p00007.yaml` lines 2156-2159
+#### f101-L34
 
 ```sql
 select to_char(due_on, 'YYYY-MM-DD HH24:MI')
@@ -4132,7 +3050,7 @@ select to_char(due_on, 'YYYY-MM-DD HH24:MI')
  where task_id = :P7_TASK_ID
 ```
 
-**A41. page-items > P7_POTENTIAL_OWNER > list-of-values > sql-query** — `export/f101/readable/application/pages/p00007.yaml` lines 2385-2388
+#### f101-L35
 
 ```sql
 select disp,
@@ -4140,7 +3058,7 @@ select disp,
   from table ( apex_approval.get_task_delegates ( p_task_id => :P7_TASK_ID ) )
 ```
 
-**A42. page-items > P7_PARAMETER > list-of-values > sql-query** — `export/f101/readable/application/pages/p00007.yaml` lines 2449-2454
+#### f101-L36
 
 ```sql
 select param_label,
@@ -4150,25 +3068,25 @@ select param_label,
    and is_updatable = 'Y'
 ```
 
-**A43. page-items > P7_ALL_COMMENTS > server-side-condition > sql-query** — `export/f101/readable/application/pages/p00007.yaml` lines 2581-2586
+#### f101-L37
 
 ```sql
-select task_id 
+select task_id
   from apex_tasks
  where task_id = :P7_TASK_ID
    and previous_task_id is not null
 ```
 
-**A44. page-items > P7_ALL_HISTORY > server-side-condition > sql-query** — `export/f101/readable/application/pages/p00007.yaml` lines 2702-2707
+#### f101-L38
 
 ```sql
-select task_id 
+select task_id
   from apex_tasks
  where task_id = :P7_TASK_ID
    and previous_task_id is not null
 ```
 
-**A45. buttons > RELEASE > server-side-condition > pl/sql-expression** — `export/f101/readable/application/pages/p00007.yaml` lines 2750-2754
+#### f101-L39
 
 ```sql
 apex_approval.is_allowed (
@@ -4176,7 +3094,7 @@ apex_approval.is_allowed (
     p_operation => apex_approval.c_task_op_release )
 ```
 
-**A46. buttons > OPEN_DELEGATE_DIALOG > server-side-condition > pl/sql-expression** — `export/f101/readable/application/pages/p00007.yaml` lines 2789-2793
+#### f101-L40
 
 ```sql
 apex_approval.is_allowed (
@@ -4184,7 +3102,7 @@ apex_approval.is_allowed (
     p_operation => apex_approval.c_task_op_delegate )
 ```
 
-**A47. buttons > OPEN_PRIORITY_DIALOG > server-side-condition > pl/sql-expression** — `export/f101/readable/application/pages/p00007.yaml` lines 2828-2832
+#### f101-L41
 
 ```sql
 apex_approval.is_allowed (
@@ -4192,7 +3110,7 @@ apex_approval.is_allowed (
     p_operation => apex_approval.c_task_op_set_priority )
 ```
 
-**A48. buttons > OPEN_DUE_DIALOG > server-side-condition > pl/sql-expression** — `export/f101/readable/application/pages/p00007.yaml` lines 2867-2871
+#### f101-L42
 
 ```sql
 apex_approval.is_allowed (
@@ -4200,7 +3118,7 @@ apex_approval.is_allowed (
     p_operation => apex_approval.c_task_op_set_due_date )
 ```
 
-**A49. buttons > OPEN_REQUEST_INFORMATION_DIALOG > server-side-condition > pl/sql-expression** — `export/f101/readable/application/pages/p00007.yaml` lines 2906-2910
+#### f101-L43
 
 ```sql
 apex_approval.is_allowed (
@@ -4208,7 +3126,7 @@ apex_approval.is_allowed (
     p_operation => apex_approval.c_task_op_request_info )
 ```
 
-**A50. buttons > OPEN_SUBMIT_INFORMATION_DIALOG > server-side-condition > pl/sql-expression** — `export/f101/readable/application/pages/p00007.yaml` lines 2945-2949
+#### f101-L44
 
 ```sql
 apex_approval.is_allowed (
@@ -4216,7 +3134,7 @@ apex_approval.is_allowed (
     p_operation => apex_approval.c_task_op_submit_info )
 ```
 
-**A51. buttons > OPEN_INVITE_PARTICIPANT_DIALOG > server-side-condition > pl/sql-expression** — `export/f101/readable/application/pages/p00007.yaml` lines 2984-2988
+#### f101-L45
 
 ```sql
 apex_approval.is_allowed (
@@ -4224,7 +3142,7 @@ apex_approval.is_allowed (
     p_operation => apex_approval.c_task_op_add_owner )
 ```
 
-**A52. buttons > OPEN_REMOVE_PARTICIPANT_DIALOG > server-side-condition > pl/sql-expression** — `export/f101/readable/application/pages/p00007.yaml` lines 3023-3027
+#### f101-L46
 
 ```sql
 apex_approval.is_allowed (
@@ -4232,7 +3150,7 @@ apex_approval.is_allowed (
     p_operation => apex_approval.c_task_op_remove_owner )
 ```
 
-**A53. buttons > OPEN_CANCEL_TASK_DIALOG > server-side-condition > pl/sql-expression** — `export/f101/readable/application/pages/p00007.yaml` lines 3062-3066
+#### f101-L47
 
 ```sql
 apex_approval.is_allowed (
@@ -4240,7 +3158,7 @@ apex_approval.is_allowed (
     p_operation => apex_approval.c_task_op_cancel )
 ```
 
-**A54. buttons > RENEW > server-side-condition > pl/sql-expression** — `export/f101/readable/application/pages/p00007.yaml` lines 3103-3107
+#### f101-L48
 
 ```sql
 apex_approval.is_allowed (
@@ -4248,7 +3166,7 @@ apex_approval.is_allowed (
     p_operation => apex_approval.c_task_op_renew )
 ```
 
-**A55. buttons > OPEN_EDIT_PARAMETERS_DIALOG > server-side-condition > pl/sql-expression** — `export/f101/readable/application/pages/p00007.yaml` lines 3143-3147
+#### f101-L49
 
 ```sql
 apex_approval.is_allowed (
@@ -4256,7 +3174,7 @@ apex_approval.is_allowed (
     p_operation => apex_approval.c_task_op_set_params )
 ```
 
-**A56. buttons > CLAIM > server-side-condition > pl/sql-expression** — `export/f101/readable/application/pages/p00007.yaml` lines 3486-3490
+#### f101-L50
 
 ```sql
 apex_approval.is_allowed (
@@ -4264,7 +3182,7 @@ apex_approval.is_allowed (
     p_operation => apex_approval.c_task_op_claim )
 ```
 
-**A57. buttons > REJECT > server-side-condition > pl/sql-expression** — `export/f101/readable/application/pages/p00007.yaml` lines 3526-3530
+#### f101-L51
 
 ```sql
 apex_approval.is_allowed (
@@ -4272,7 +3190,7 @@ apex_approval.is_allowed (
     p_operation => apex_approval.c_task_op_reject )
 ```
 
-**A58. buttons > APPROVE > server-side-condition > pl/sql-expression** — `export/f101/readable/application/pages/p00007.yaml` lines 3565-3569
+#### f101-L52
 
 ```sql
 apex_approval.is_allowed (
@@ -4280,7 +3198,13 @@ apex_approval.is_allowed (
     p_operation => apex_approval.c_task_op_approve )
 ```
 
-**A59. dynamic-actions > Add Comment > actions > Execute Server-side Code > settings > pl/sql-code** — `export/f101/readable/application/pages/p00007.yaml` lines 3941-3944
+#### f101-L53
+
+```sql
+:P7_SUCCESS_MESSAGE := apex_application.g_print_success_message;
+```
+
+#### f101-L54
 
 ```sql
 apex_approval.add_task_comment(
@@ -4288,16 +3212,7 @@ apex_approval.add_task_comment(
     p_text    => :P7_COMMENT_TEXT);
 ```
 
-**A60. processes > Set Success Message > source > pl/sql-code** — `export/f101/readable/application/pages/p00007.yaml` lines 4471-4471
-
-```sql
-:P7_SUCCESS_MESSAGE := apex_application.g_print_success_message;
-```
-
-
-### A · `export/f101/readable/application/pages/p00008.yaml`
-
-**A61. regions > Current Employees > source > sql-query** — `export/f101/readable/application/pages/p00008.yaml` lines 90-101
+#### f101-L55
 
 ```sql
 SELECT
@@ -4312,7 +3227,7 @@ FROM
     employees e
 ```
 
-**A62. regions > Past Employees > source > sql-query** — `export/f101/readable/application/pages/p00008.yaml` lines 1118-1130
+#### f101-L56
 
 ```sql
 SELECT
@@ -4328,83 +3243,68 @@ FROM
     JOIN employees e ON e.employee_id = h.employee_id
 ```
 
-
-### A · `export/f101/readable/application/pages/p00009.yaml`
-
-**A63. regions > Percentage of Employees by Job Title > attributes > series > Employees by Job Title > source > sql-query** — `export/f101/readable/application/pages/p00009.yaml` lines 172-182
+#### f101-L57
 
 ```sql
-SELECT 
+SELECT
     J.JOB_TITLE AS "Job Title",
     COUNT(E.EMPLOYEE_ID) AS "Employee Count"
-FROM 
+FROM
     EMPLOYEES E
-JOIN 
+JOIN
     JOBS J ON E.JOB_ID = J.JOB_ID
-GROUP BY 
+GROUP BY
     J.JOB_TITLE
 ```
 
-**A64. regions > Average Salary by Job Title > attributes > series > Average Salary by Job Title > source > sql-query** — `export/f101/readable/application/pages/p00009.yaml` lines 285-296
+#### f101-L58
 
 ```sql
-SELECT 
+SELECT
     J.JOB_TITLE AS "Job Title",
     AVG(E.SALARY) AS "Average Salary"
-FROM 
+FROM
     EMPLOYEES E
-JOIN 
+JOIN
     JOBS J ON E.JOB_ID = J.JOB_ID
-GROUP BY 
+GROUP BY
     J.JOB_TITLE
 ```
 
-**A65. regions > Salary Range for Each Job > attributes > series > Min > source > sql-query** — `export/f101/readable/application/pages/p00009.yaml` lines 449-457
+#### f101-L59
 
 ```sql
-SELECT 
+SELECT
     J.JOB_TITLE AS "Job Title",
     J.MIN_SALARY AS "Min Salary",
     J.MAX_SALARY AS "Max Salary"
-FROM 
+FROM
     JOBS J
 ```
 
-**A66. regions > Salary Range for Each Job > attributes > series > Max > source > sql-query** — `export/f101/readable/application/pages/p00009.yaml` lines 490-498
+#### f101-L60
 
 ```sql
-SELECT 
+SELECT
     J.JOB_TITLE AS "Job Title",
     J.MIN_SALARY AS "Min Salary",
     J.MAX_SALARY AS "Max Salary"
-FROM 
+FROM
     JOBS J
 ```
 
-**A67. regions > Minimum and Maximum Salary for Each Job Title > attributes > series > Minimum and Maximum Salary for Each Job Title > source > sql-query** — `export/f101/readable/application/pages/p00009.yaml` lines 650-658
+#### f101-L61
 
 ```sql
-SELECT 
+SELECT
     J.JOB_TITLE AS "Job Title",
     J.MIN_SALARY AS "Min Salary",
     J.MAX_SALARY AS "Max Salary"
-FROM 
+FROM
     JOBS J
 ```
 
-
-### A · `export/f101/readable/application/pages/p00010.yaml`
-
-**A68. regions > Employee Drill Down > source > where-clause** — `export/f101/readable/application/pages/p00010.yaml` lines 56-56
-
-```sql
-DEPARTMENT_ID = NVL(:P10_DEPARTMENT_ID, DEPARTMENT_ID) AND JOB_ID = NVL(:P10_JOB_ID, JOB_ID) 
-```
-
-
-### A · `export/f101/readable/application/pages/p00011.yaml`
-
-**A69. regions > Locations > source > sql-query** — `export/f101/readable/application/pages/p00011.yaml` lines 93-112
+#### f101-L62
 
 ```sql
 SELECT
@@ -4427,46 +3327,37 @@ FROM
     JOIN departments d ON d.location_id = l.location_id
 ```
 
-**A70. regions > Button Bar > source > html-code** — `export/f101/readable/application/pages/p00011.yaml` lines 662-662
-
-```html
-<div id="active_facets"></div>
-```
-
-
-### A · `export/f101/readable/application/pages/p00016.yaml`
-
-**A71. buttons > UPDATE-BEFORE-SUBMIT > server-side-condition > pl/sql-expression** — `export/f101/readable/application/pages/p00016.yaml` lines 631-631
+#### f101-L63
 
 ```sql
 :P16_REQUEST_ID IS NOT NULL AND :P16_STATUS = 'Draft'
 ```
 
-**A72. buttons > INSERT-BEFORE-SUBMIT > server-side-condition > pl/sql-expression** — `export/f101/readable/application/pages/p00016.yaml` lines 668-668
+#### f101-L64
 
 ```sql
 :P16_REQUEST_ID IS NULL
 ```
 
-**A73. buttons > UPDATE > server-side-condition > pl/sql-expression** — `export/f101/readable/application/pages/p00016.yaml` lines 773-773
+#### f101-L65
 
 ```sql
 :P16_REQUEST_ID IS NOT NULL AND :P16_STATUS = 'Draft'
 ```
 
-**A74. buttons > INSERT > server-side-condition > pl/sql-expression** — `export/f101/readable/application/pages/p00016.yaml` lines 810-810
+#### f101-L66
 
 ```sql
 :P16_REQUEST_ID IS NULL
 ```
 
-**A75. processes > Request Workflow > server-side-condition > pl/sql-expression** — `export/f101/readable/application/pages/p00016.yaml` lines 919-919
+#### f101-L67
 
 ```sql
 :REQUEST IN ('INSERT-BEFORE-SUBMIT','UPDATE-BEFORE-SUBMIT')
 ```
 
-**A76. processes > Request Workflow > parameters > Request Subject > value > sql-query** — `export/f101/readable/application/pages/p00016.yaml` lines 932-947
+#### f101-L68
 
 ```sql
 SELECT
@@ -4485,10 +3376,7 @@ WHERE
     r.request_id = :P16_REQUEST_ID
 ```
 
-
-### A · `export/f101/readable/application/pages/p00017.yaml`
-
-**A77. regions > Calendar > source > sql-query** — `export/f101/readable/application/pages/p00017.yaml` lines 93-116
+#### f101-L69
 
 ```sql
 SELECT
@@ -4515,19 +3403,7 @@ WHERE
     status IN ( 'Approved', 'Submitted', 'Under Review' )
 ```
 
-**A78. regions > Calendar > attributes > settings > supplemental-information** — `export/f101/readable/application/pages/p00017.yaml` lines 157-161
-
-```html
-ID = &REQUEST_ID. <br> 
-REASON = &REASON. <br>
-STATUS = &STATUS. <br> 
-DAYS = &DAYS. <br> 
-```
-
-
-### A · `export/f101/readable/application/pages/p00018.yaml`
-
-**A79. regions > My Workflows  - Report > source > sql-query** — `export/f101/readable/application/pages/p00018.yaml` lines 595-610
+#### f101-L70
 
 ```sql
 SELECT
@@ -4547,28 +3423,7 @@ FROM
     TABLE ( apex_workflow.get_workflows( p_context => 'ADMIN_WORKFLOWS') )
 ```
 
-**A80. regions > My Workflows  - Report > source > order-by-item > order-bys > #1 > clause** — `export/f101/readable/application/pages/p00018.yaml` lines 616-616
-
-```sql
-created_on desc
-```
-
-**A81. regions > My Workflows  - Report > source > order-by-item > order-bys > #2 > clause** — `export/f101/readable/application/pages/p00018.yaml` lines 619-619
-
-```sql
-last_updated_on desc
-```
-
-**A82. regions > My Workflows  - Report > attributes > settings > description** — `export/f101/readable/application/pages/p00018.yaml` lines 654-656
-
-```html
-<strong>&WORKFLOW_DEF_NAME!HTML.</strong>
-```
-
-
-### A · `export/f101/readable/application/pages/p00019.yaml`
-
-**A83. regions > Subject > source > sql-query** — `export/f101/readable/application/pages/p00019.yaml` lines 52-62
+#### f101-L71
 
 ```sql
 select title,
@@ -4582,17 +3437,7 @@ select title,
                    p_workflow_id => :P19_WORKFLOW_ID ) );
 ```
 
-**A84. regions > Subject > attributes > settings > description** — `export/f101/readable/application/pages/p00019.yaml` lines 100-105
-
-```html
-<strong>&WORKFLOW_DEF_NAME!HTML.</strong>
-{if INITIATOR/}
-    <span role="separator" aria-label="&middot;"> &middot; </span>
-    Initiated by &INITIATOR!HTML. &CREATED_AGO.
-{endif/}
-```
-
-**A85. regions > Activities > source > sql-query** — `export/f101/readable/application/pages/p00019.yaml` lines 218-237
+#### f101-L72
 
 ```sql
 select activity_id,
@@ -4616,31 +3461,7 @@ select activity_id,
  order by start_time
 ```
 
-**A86. regions > Activities > attributes > settings > miscellaneous** — `export/f101/readable/application/pages/p00019.yaml` lines 277-296
-
-```html
-{case STATE/}
-    {when COMPLETED/}
-        Completed &END_TIME.
-    {otherwise/}
-        Started &START_TIME.
-{endcase/}
-{if DUE_ON/}
-    <span role="separator" aria-label="&middot;"> &middot; </span>
-    Due &DUE_ON.
-{endif/}
-{case RETRY_COUNT/}
-    {when 0/}
-    {when 1/}
-        <span role="separator" aria-label="&middot;"> &middot; </span>
-        &RETRY_COUNT. retry
-    {otherwise/}
-        <span role="separator" aria-label="&middot;"> &middot; </span>
-        &RETRY_COUNT. retries
-{endcase/}
-```
-
-**A87. regions > Activity Audit > source > sql-query** — `export/f101/readable/application/pages/p00019.yaml` lines 549-557
+#### f101-L73
 
 ```sql
 select created_by,
@@ -4653,7 +3474,7 @@ select created_by,
  order by audit_id
 ```
 
-**A88. regions > Variables > source > sql-query** — `export/f101/readable/application/pages/p00019.yaml` lines 695-702
+#### f101-L74
 
 ```sql
 select static_id,
@@ -4665,7 +3486,7 @@ select static_id,
  order by label
 ```
 
-**A89. regions > Variables > actions > #1 > server-side-condition > pl/sql-expression** — `export/f101/readable/application/pages/p00019.yaml` lines 841-844
+#### f101-L75
 
 ```sql
 apex_workflow.is_allowed (
@@ -4673,7 +3494,7 @@ apex_workflow.is_allowed (
     p_operation   => apex_workflow.c_workflow$_op_update_var )
 ```
 
-**A90. regions > Parameters > source > sql-query** — `export/f101/readable/application/pages/p00019.yaml` lines 896-902
+#### f101-L76
 
 ```sql
 select label,
@@ -4684,7 +3505,7 @@ select label,
  order by label
 ```
 
-**A91. regions > History > source > sql-query** — `export/f101/readable/application/pages/p00019.yaml` lines 1008-1016
+#### f101-L77
 
 ```sql
 select created_on,
@@ -4697,7 +3518,7 @@ select created_on,
  order by audit_id
 ```
 
-**A92. buttons > SUSPEND > server-side-condition > pl/sql-expression** — `export/f101/readable/application/pages/p00019.yaml` lines 1596-1600
+#### f101-L78
 
 ```sql
 apex_workflow.is_allowed (
@@ -4705,7 +3526,7 @@ apex_workflow.is_allowed (
     p_operation   => apex_workflow.c_workflow$_op_suspend )
 ```
 
-**A93. buttons > RESUME > server-side-condition > pl/sql-expression** — `export/f101/readable/application/pages/p00019.yaml` lines 1634-1638
+#### f101-L79
 
 ```sql
 apex_workflow.is_allowed (
@@ -4713,7 +3534,7 @@ apex_workflow.is_allowed (
     p_operation   => apex_workflow.c_workflow$_op_resume )
 ```
 
-**A94. buttons > TERMINATE > server-side-condition > pl/sql-expression** — `export/f101/readable/application/pages/p00019.yaml` lines 1672-1676
+#### f101-L80
 
 ```sql
 apex_workflow.is_allowed (
@@ -4721,7 +3542,7 @@ apex_workflow.is_allowed (
     p_operation   => apex_workflow.c_workflow$_op_terminate )
 ```
 
-**A95. buttons > RETRY > server-side-condition > pl/sql-expression** — `export/f101/readable/application/pages/p00019.yaml` lines 1710-1714
+#### f101-L81
 
 ```sql
 apex_workflow.is_allowed (
@@ -4729,49 +3550,7 @@ apex_workflow.is_allowed (
     p_operation   => apex_workflow.c_workflow$_op_retry )
 ```
 
-**A96. dynamic-actions > Activity Audit > when > jquery-selector** — `export/f101/readable/application/pages/p00019.yaml` lines 1729-1729
-
-```text
-a.audit
-```
-
-**A97. dynamic-actions > Activity Audit > actions > Set Value > settings > javascript-expression** — `export/f101/readable/application/pages/p00019.yaml` lines 1754-1754
-
-```javascript
-apex.jQuery(this.triggeringElement).attr("data-id")
-```
-
-**A98. dynamic-actions > Edit Variable > when > jquery-selector** — `export/f101/readable/application/pages/p00019.yaml` lines 1830-1830
-
-```text
-a.variable
-```
-
-**A99. dynamic-actions > Edit Variable > actions > Set Value > settings > javascript-expression** — `export/f101/readable/application/pages/p00019.yaml` lines 1870-1870
-
-```javascript
-apex.jQuery(this.triggeringElement).attr("data-id")
-```
-
-**A100. dynamic-actions > Edit Variable > actions > Set Value > settings > javascript-expression** — `export/f101/readable/application/pages/p00019.yaml` lines 1893-1893
-
-```javascript
-apex.jQuery(this.triggeringElement).attr("data-label")
-```
-
-**A101. dynamic-actions > Edit Variable > actions > Set Value > settings > javascript-expression** — `export/f101/readable/application/pages/p00019.yaml` lines 1916-1916
-
-```javascript
-apex.jQuery(this.triggeringElement).attr("data-value")
-```
-
-**A102. dynamic-actions > Disable/Enable Update Button > client-side-condition > javascript-expression** — `export/f101/readable/application/pages/p00019.yaml` lines 2047-2047
-
-```javascript
-apex.items.P19_NEW_VALUE.value != apex.items.P19_CURRENT_VALUE.value
-```
-
-**A103. processes > Update Variable > source > pl/sql-code** — `export/f101/readable/application/pages/p00019.yaml` lines 2091-2098
+#### f101-L82
 
 ```sql
 apex_workflow.update_variables (
@@ -4782,10 +3561,37 @@ apex_workflow.update_variables (
                 string_value => :P19_NEW_VALUE ) ) );
 ```
 
+#### f101-L83
 
-### A · `export/f101/readable/application/pages/p00021.yaml`
+```javascript
+apex.jQuery(this.triggeringElement).attr("data-id")
+```
 
-**A104. regions > My Tasks - Report > source > sql-query** — `export/f101/readable/application/pages/p00021.yaml` lines 932-936
+#### f101-L84
+
+```javascript
+apex.jQuery(this.triggeringElement).attr("data-id")
+```
+
+#### f101-L85
+
+```javascript
+apex.jQuery(this.triggeringElement).attr("data-label")
+```
+
+#### f101-L86
+
+```javascript
+apex.jQuery(this.triggeringElement).attr("data-value")
+```
+
+#### f101-L87
+
+```javascript
+apex.items.P19_NEW_VALUE.value != apex.items.P19_CURRENT_VALUE.value
+```
+
+#### f101-L88
 
 ```sql
 SELECT
@@ -4794,74 +3600,25 @@ FROM
     TABLE ( apex_approval.get_tasks(p_context => 'MY_TASKS') )
 ```
 
-**A105. regions > My Tasks - Report > source > order-by-item > order-bys > #1 > clause** — `export/f101/readable/application/pages/p00021.yaml` lines 944-944
-
-```sql
-created_on desc
-```
-
-**A106. regions > My Tasks - Report > source > order-by-item > order-bys > #2 > clause** — `export/f101/readable/application/pages/p00021.yaml` lines 947-947
-
-```sql
-priority asc, due_on asc nulls last
-```
-
-**A107. regions > My Tasks - Report > attributes > subtitle > html-expression** — `export/f101/readable/application/pages/p00021.yaml` lines 990-1017
-
-```html
-<small role="group" aria-label="Task Details">
-    <strong>&TASK_DEF_NAME!HTML.</strong>
-{if INITIATOR/}
-    <span role="separator" aria-label="&middot;"> &middot; </span> Initiated by &INITIATOR!HTML. 
-{endif/}
-{if !IS_COMPLETED/}
-    {case DUE_CODE/}
-        {when OVERDUE/}
-            <span role="separator" aria-label="&middot;"> &middot; </span><strong class="u-danger-text">Due &DUE_IN.</strong>
-        {when NEXT_HOUR/}
-            <span role="separator" aria-label="&middot;"> &middot; </span> <strong class="u-danger-text">Due &DUE_IN.</strong>
-        {when NEXT_24_HOURS/}
-            <span role="separator" aria-label="&middot;"> &middot; </span> <span class="u-danger-text">Due &DUE_IN.</span>
-        {otherwise/}
-            {if DUE_IN/}<span role="separator" aria-label="&middot;"> &middot; </span> <span>Due &DUE_IN.</span>{endif/}
-    {endcase/}
-{endif/}
-{if !IS_COMPLETED/}
-    {case PRIORITY/}
-        {when 1/}
-            <span role="separator" aria-label="&middot;"> &middot; </span> <strong class="u-danger-text">Urgent</strong>
-        {when 2/}
-            <span role="separator" aria-label="&middot;"> &middot; </span> <span class="u-danger-text">High priority</span>
-    {endcase/}
-{endif/}
-</small>
-```
-
-**A108. regions > My Tasks - Report > attributes > actions > Button > server-side-condition > pl/sql-expression** — `export/f101/readable/application/pages/p00021.yaml` lines 1083-1083
+#### f101-L89
 
 ```sql
 :STATE_CODE = 'UNASSIGNED'
 ```
 
-**A109. regions > My Tasks - Report > attributes > actions > Button > server-side-condition > pl/sql-expression** — `export/f101/readable/application/pages/p00021.yaml` lines 1111-1111
+#### f101-L90
 
 ```sql
 :TASK_TYPE = 'APPROVAL'
 ```
 
-**A110. regions > My Tasks - Report > attributes > actions > Button > server-side-condition > pl/sql-expression** — `export/f101/readable/application/pages/p00021.yaml` lines 1139-1139
+#### f101-L91
 
 ```sql
 :TASK_TYPE = 'APPROVAL'
 ```
 
-**A111. dynamic-actions > Show Success Message > when > jquery-selector** — `export/f101/readable/application/pages/p00021.yaml` lines 1306-1306
-
-```text
-body
-```
-
-**A112. dynamic-actions > Show Success Message > actions > Execute JavaScript Code > settings > code** — `export/f101/readable/application/pages/p00021.yaml` lines 1315-1319
+#### f101-L92
 
 ```javascript
 if ( this.data.successMessage ) {
@@ -4869,44 +3626,32 @@ if ( this.data.successMessage ) {
 }
 ```
 
-**A113. dynamic-actions > Claim > when > jquery-selector** — `export/f101/readable/application/pages/p00021.yaml` lines 1340-1340
-
-```text
-a.claim
-```
-
-**A114. dynamic-actions > Claim > actions > Set Value > settings > javascript-expression** — `export/f101/readable/application/pages/p00021.yaml` lines 1350-1350
+#### f101-L93
 
 ```javascript
 this.triggeringElement.dataset.id
 ```
 
-**A115. dynamic-actions > Claim > actions > Execute Server-side Code > settings > pl/sql-code** — `export/f101/readable/application/pages/p00021.yaml` lines 1373-1376
+#### f101-L94
 
 ```sql
 apex_approval.claim_task (
     p_task_id   => :P21_TASK_ID );
 ```
 
-**A116. dynamic-actions > Claim > actions > Execute JavaScript Code > settings > code** — `export/f101/readable/application/pages/p00021.yaml` lines 1394-1394
+#### f101-L95
 
 ```javascript
 apex.message.showPageSuccess('Task claimed' );
 ```
 
-**A117. dynamic-actions > Approve > when > jquery-selector** — `export/f101/readable/application/pages/p00021.yaml` lines 1449-1449
-
-```text
-a.approve
-```
-
-**A118. dynamic-actions > Approve > actions > Set Value > settings > javascript-expression** — `export/f101/readable/application/pages/p00021.yaml` lines 1459-1459
+#### f101-L96
 
 ```javascript
 this.triggeringElement.dataset.id
 ```
 
-**A119. dynamic-actions > Approve > actions > Execute Server-side Code > settings > pl/sql-code** — `export/f101/readable/application/pages/p00021.yaml` lines 1482-1485
+#### f101-L97
 
 ```sql
 apex_approval.approve_task (
@@ -4914,25 +3659,19 @@ apex_approval.approve_task (
     p_autoclaim => true );
 ```
 
-**A120. dynamic-actions > Approve > actions > Execute JavaScript Code > settings > code** — `export/f101/readable/application/pages/p00021.yaml` lines 1503-1503
+#### f101-L98
 
 ```javascript
 apex.message.showPageSuccess('Task approved' );
 ```
 
-**A121. dynamic-actions > Reject > when > jquery-selector** — `export/f101/readable/application/pages/p00021.yaml` lines 1558-1558
-
-```text
-a.reject
-```
-
-**A122. dynamic-actions > Reject > actions > Set Value > settings > javascript-expression** — `export/f101/readable/application/pages/p00021.yaml` lines 1568-1568
+#### f101-L99
 
 ```javascript
 this.triggeringElement.dataset.id
 ```
 
-**A123. dynamic-actions > Reject > actions > Execute Server-side Code > settings > pl/sql-code** — `export/f101/readable/application/pages/p00021.yaml` lines 1591-1594
+#### f101-L100
 
 ```sql
 apex_approval.reject_task (
@@ -4940,165 +3679,32 @@ apex_approval.reject_task (
     p_autoclaim => true );
 ```
 
-**A124. dynamic-actions > Reject > actions > Execute JavaScript Code > settings > code** — `export/f101/readable/application/pages/p00021.yaml` lines 1612-1612
+#### f101-L101
 
 ```javascript
 apex.message.showPageSuccess('Task rejected' );
 ```
 
-
-### A · `export/f101/readable/application/pages/p09999.yaml`
-
-**A125. page-items > P9999_REMEMBER > server-side-condition > pl/sql-expression** — `export/f101/readable/application/pages/p09999.yaml` lines 244-244
+#### f101-L102
 
 ```sql
 apex_authentication.persistent_cookies_enabled
 ```
 
-**A126. processes > Set Username Cookie > parameters > p_username > value > pl/sql-expression** — `export/f101/readable/application/pages/p09999.yaml` lines 388-388
+#### f101-L103
 
 ```sql
 lower( :P9999_USERNAME )
 ```
 
-**A127. processes > Get Username Cookie > source > pl/sql-code** — `export/f101/readable/application/pages/p09999.yaml` lines 420-423
+#### f101-L104
 
 ```sql
 :P9999_USERNAME := apex_authentication.get_login_username_cookie;
 :P9999_REMEMBER := case when :P9999_USERNAME is not null then 'Y' end;
 ```
 
-
-### A · `export/f101/readable/application/shared_components/workflows.yaml`
-
-**A128. Request Workflow > versions > Version 1.4 > activities > Request Submitted > source > pl/sql-code** — `export/f101/readable/application/shared_components/workflows.yaml` lines 85-89
-
-```sql
-UPDATE requests
-   SET status = 'Submitted'
-WHERE request_id = :REQUEST_ID;
-```
-
-**A129. Request Workflow > versions > Version 1.4 > activities > More than 1 day ? > condition > sql-query** — `export/f101/readable/application/shared_components/workflows.yaml` lines 121-130
-
-```sql
-SELECT
-    NULL
-FROM
-    requests
-WHERE
-    request_id = :request_id
-HAVING
-    SUM(trunc(end_date) - trunc(start_date) + 1) > 1
-```
-
-**A130. Request Workflow > versions > Version 1.4 > activities > Request Under Review > source > pl/sql-code** — `export/f101/readable/application/shared_components/workflows.yaml` lines 172-176
-
-```sql
-UPDATE requests
-   SET status = 'Under Review'
-WHERE request_id = :REQUEST_ID;
-```
-
-**A131. Request Workflow > versions > Version 1.4 > activities > Manual Approval > additional-data > sql-query** — `export/f101/readable/application/shared_components/workflows.yaml` lines 211-224
-
-```sql
-SELECT
-    e.first_name
-    || ' '
-    || e.last_name AS employee,
-    r.reason,
-    r.start_date,
-    r.end_date
-FROM
-         requests r
-    JOIN employees e ON r.employee_id = e.employee_id
-WHERE
-    request_id = :REQUEST_ID;
-```
-
-**A132. Request Workflow > versions > Version 1.4 > activities > Request Approved > source > pl/sql-code** — `export/f101/readable/application/shared_components/workflows.yaml` lines 337-341
-
-```sql
-UPDATE requests
-   SET status = 'Approved'
-WHERE request_id = :REQUEST_ID;
-```
-
-**A133. Request Workflow > versions > Version 1.4 > activities > Request Rejected > source > pl/sql-code** — `export/f101/readable/application/shared_components/workflows.yaml` lines 371-375
-
-```sql
-UPDATE requests
-   SET status = 'Rejected'
-WHERE request_id = :REQUEST_ID;
-```
-
-**A134. Request Workflow > versions > Version 1.3 > activities > Request Submitted > source > pl/sql-code** — `export/f101/readable/application/shared_components/workflows.yaml` lines 494-498
-
-```sql
-UPDATE requests
-   SET status = 'Submitted'
-WHERE request_id = :REQUEST_ID;
-```
-
-**A135. Request Workflow > versions > Version 1.3 > activities > More than 1 day ? > condition > sql-query** — `export/f101/readable/application/shared_components/workflows.yaml` lines 530-539
-
-```sql
-SELECT
-    NULL
-FROM
-    requests
-WHERE
-    request_id = :request_id
-HAVING
-    SUM(trunc(end_date) - trunc(start_date) + 1) > 1
-```
-
-**A136. Request Workflow > versions > Version 1.3 > activities > Request Under Review > source > pl/sql-code** — `export/f101/readable/application/shared_components/workflows.yaml` lines 581-585
-
-```sql
-UPDATE requests
-   SET status = 'Under Review'
-WHERE request_id = :REQUEST_ID;
-```
-
-**A137. Request Workflow > versions > Version 1.3 > activities > Manual Approval > additional-data > sql-query** — `export/f101/readable/application/shared_components/workflows.yaml` lines 620-633
-
-```sql
-SELECT
-    e.first_name
-    || ' '
-    || e.last_name AS employee,
-    r.reason,
-    r.start_date,
-    r.end_date
-FROM
-         requests r
-    JOIN employees e ON r.employee_id = e.employee_id
-WHERE
-    request_id = :REQUEST_ID;
-```
-
-**A138. Request Workflow > versions > Version 1.3 > activities > Request Approved > source > pl/sql-code** — `export/f101/readable/application/shared_components/workflows.yaml` lines 746-750
-
-```sql
-UPDATE requests
-   SET status = 'Approved'
-WHERE request_id = :REQUEST_ID;
-```
-
-**A139. Request Workflow > versions > Version 1.3 > activities > Request Rejected > source > pl/sql-code** — `export/f101/readable/application/shared_components/workflows.yaml` lines 780-784
-
-```sql
-UPDATE requests
-   SET status = 'Rejected'
-WHERE request_id = :REQUEST_ID;
-```
-
-
-### A · `export/f101/readable/application/shared_components/lovs.yaml`
-
-**A140. MANAGERS > source > sql-query** — `export/f101/readable/application/shared_components/lovs.yaml` lines 13-20
+#### f101-L105
 
 ```sql
 SELECT
@@ -5109,10 +3715,10 @@ FROM
 ;
 ```
 
-**A141. LOCATIONS > source > sql-query** — `export/f101/readable/application/shared_components/lovs.yaml` lines 38-48
+#### f101-L106
 
 ```sql
-select 
+select
        l.street_address
        || nvl2(l.postal_code, ', ' || l.postal_code, null)
        || ', ' || l.city
@@ -5123,7 +3729,7 @@ select
 from locations l;
 ```
 
-**A142. EMPLOYEES > source > sql-query** — `export/f101/readable/application/shared_components/lovs.yaml` lines 86-93
+#### f101-L107
 
 ```sql
 SELECT
@@ -5133,7 +3739,7 @@ FROM
     employees
 ```
 
-**A143. UNIFIED_TASK_LIST.LOV.PRIORITY > source > sql-query** — `export/f101/readable/application/shared_components/lovs.yaml` lines 151-156
+#### f101-L108
 
 ```sql
 select disp,
@@ -5142,7 +3748,7 @@ select disp,
  order by insert_order
 ```
 
-**A144. WORKFLOW_CONSOLE.LOV.WORKFLOW_STATE > source > sql-query** — `export/f101/readable/application/shared_components/lovs.yaml` lines 173-178
+#### f101-L109
 
 ```sql
 select disp,
@@ -5151,7 +3757,7 @@ select disp,
  order by insert_order
 ```
 
-**A145. UNIFIED_TASK_LIST.LOV.TYPE > source > sql-query** — `export/f101/readable/application/shared_components/lovs.yaml` lines 296-301
+#### f101-L110
 
 ```sql
 select disp,
@@ -5160,7 +3766,7 @@ select disp,
  order by insert_order
 ```
 
-**A146. UNIFIED_TASK_LIST.LOV.STATE > source > sql-query** — `export/f101/readable/application/shared_components/lovs.yaml` lines 318-323
+#### f101-L111
 
 ```sql
 select disp,
@@ -5169,13 +3775,131 @@ select disp,
  order by insert_order
 ```
 
-## Appendix B. Snippets of f102 that have no identical counterpart in f101 (verbatim)
+#### f101-L112
 
-5 snippets; all other embedded code of f102 is identical to f101 (compared after whitespace normalisation).
+```sql
+UPDATE requests
+   SET status = 'Submitted'
+WHERE request_id = :REQUEST_ID;
+```
 
-### B · `export/f102/readable/application/pages/p00001.yaml`
+#### f101-L113
 
-**B1. regions > Employees Distribution by Department > attributes > series > Employee Distribution > source > sql-query** — `export/f102/readable/application/pages/p00001.yaml` lines 128-137
+```sql
+SELECT
+    NULL
+FROM
+    requests
+WHERE
+    request_id = :request_id
+HAVING
+    SUM(trunc(end_date) - trunc(start_date) + 1) > 1
+```
+
+#### f101-L114
+
+```sql
+UPDATE requests
+   SET status = 'Under Review'
+WHERE request_id = :REQUEST_ID;
+```
+
+#### f101-L115
+
+```sql
+SELECT
+    e.first_name
+    || ' '
+    || e.last_name AS employee,
+    r.reason,
+    r.start_date,
+    r.end_date
+FROM
+         requests r
+    JOIN employees e ON r.employee_id = e.employee_id
+WHERE
+    request_id = :REQUEST_ID;
+```
+
+#### f101-L116
+
+```sql
+UPDATE requests
+   SET status = 'Approved'
+WHERE request_id = :REQUEST_ID;
+```
+
+#### f101-L117
+
+```sql
+UPDATE requests
+   SET status = 'Rejected'
+WHERE request_id = :REQUEST_ID;
+```
+
+#### f101-L118
+
+```sql
+UPDATE requests
+   SET status = 'Submitted'
+WHERE request_id = :REQUEST_ID;
+```
+
+#### f101-L119
+
+```sql
+SELECT
+    NULL
+FROM
+    requests
+WHERE
+    request_id = :request_id
+HAVING
+    SUM(trunc(end_date) - trunc(start_date) + 1) > 1
+```
+
+#### f101-L120
+
+```sql
+UPDATE requests
+   SET status = 'Under Review'
+WHERE request_id = :REQUEST_ID;
+```
+
+#### f101-L121
+
+```sql
+SELECT
+    e.first_name
+    || ' '
+    || e.last_name AS employee,
+    r.reason,
+    r.start_date,
+    r.end_date
+FROM
+         requests r
+    JOIN employees e ON r.employee_id = e.employee_id
+WHERE
+    request_id = :REQUEST_ID;
+```
+
+#### f101-L122
+
+```sql
+UPDATE requests
+   SET status = 'Approved'
+WHERE request_id = :REQUEST_ID;
+```
+
+#### f101-L123
+
+```sql
+UPDATE requests
+   SET status = 'Rejected'
+WHERE request_id = :REQUEST_ID;
+```
+
+#### f102-L124
 
 ```sql
 SELECT
@@ -5188,7 +3912,7 @@ GROUP BY
     d.department_name
 ```
 
-**B2. regions > Employees Distribution by Job Title > attributes > series > Employee Distribution > source > sql-query** — `export/f102/readable/application/pages/p00001.yaml` lines 755-766
+#### f102-L130
 
 ```sql
 SELECT
@@ -5203,10 +3927,7 @@ ORDER BY
     2 ASC
 ```
 
-
-### B · `export/f102/readable/application/pages/p00015.yaml`
-
-**B3. regions > Requests > source > sql-query** — `export/f102/readable/application/pages/p00015.yaml` lines 49-60
+#### f102-L181
 
 ```sql
 SELECT
@@ -5221,10 +3942,88 @@ FROM
     JOIN employees e ON r.employee_id = e.employee_id
 ```
 
+#### f102-L226
 
-### B · `export/f102/readable/application/shared_components/workflows.yaml`
+```sql
+SELECT
+    employee_id as id,
+    employee_id || ' - ' || first_name || ' ' || last_name as name
+FROM
+    employees
+;
+```
 
-**B4. Request Workflow > versions > Version 1.1 > activities > More than 1 day ? > condition > sql-query** — `export/f102/readable/application/shared_components/workflows.yaml` lines 530-538
+#### f102-L231
+
+```sql
+UPDATE requests
+   SET status = 'Submitted'
+WHERE request_id = :REQUEST_ID;
+```
+
+#### f102-L232
+
+```sql
+SELECT
+    NULL
+FROM
+    requests
+WHERE
+    request_id = :request_id
+HAVING
+    SUM(trunc(end_date) - trunc(start_date) + 1) > 1
+```
+
+#### f102-L233
+
+```sql
+UPDATE requests
+   SET status = 'Under Review'
+WHERE request_id = :REQUEST_ID;
+```
+
+#### f102-L234
+
+```sql
+SELECT
+    e.first_name
+    || ' '
+    || e.last_name AS employee,
+    r.reason,
+    r.start_date,
+    r.end_date
+FROM
+         requests r
+    JOIN employees e ON r.employee_id = e.employee_id
+WHERE
+    request_id = :REQUEST_ID;
+```
+
+#### f102-L235
+
+```sql
+UPDATE requests
+   SET status = 'Approved'
+WHERE request_id = :REQUEST_ID;
+```
+
+#### f102-L236
+
+```sql
+UPDATE requests
+   SET status = 'Rejected'
+WHERE request_id = :REQUEST_ID;
+```
+
+#### f102-L237
+
+```sql
+UPDATE requests
+   SET status = 'Submitted'
+WHERE request_id = :REQUEST_ID;
+```
+
+#### f102-L238
 
 ```sql
 SELECT
@@ -5236,16 +4035,352 @@ WHERE
     AND trunc(end_date) - trunc(start_date) > 1;
 ```
 
+#### f102-L239
 
-### B · `export/f102/readable/application/shared_components/lovs.yaml`
+```sql
+UPDATE requests
+   SET status = 'Under Review'
+WHERE request_id = :REQUEST_ID;
+```
 
-**B5. EMPLOYEES > source > sql-query** — `export/f102/readable/application/shared_components/lovs.yaml` lines 86-93
+#### f102-L240
 
 ```sql
 SELECT
-    employee_id as id,
-    employee_id || ' - ' || first_name || ' ' || last_name as name
+    e.first_name
+    || ' '
+    || e.last_name AS employee,
+    r.reason,
+    r.start_date,
+    r.end_date
 FROM
-    employees
-;
+         requests r
+    JOIN employees e ON r.employee_id = e.employee_id
+WHERE
+    request_id = :REQUEST_ID;
 ```
+
+#### f102-L241
+
+```sql
+UPDATE requests
+   SET status = 'Approved'
+WHERE request_id = :REQUEST_ID;
+```
+
+#### f102-L242
+
+```sql
+UPDATE requests
+   SET status = 'Rejected'
+WHERE request_id = :REQUEST_ID;
+```
+<!-- /GEN:code -->
+
+## 9. Cross dependencies
+
+### 9.1 Page → component → table (generated)
+
+<!-- GEN:page-tables -->
+| page | component | tables / views | access |
+|---|---|---|---|
+| 1 | region.series Employee Distribution | EMPLOYEES, DEPARTMENTS | read |
+| 1 | region.series Shipping | EMPLOYEES, DEPARTMENTS | read |
+| 1 | region.series Sales | EMPLOYEES, DEPARTMENTS | read |
+| 1 | region.series IT | EMPLOYEES, DEPARTMENTS | read |
+| 1 | region.series Purchasing | EMPLOYEES, DEPARTMENTS | read |
+| 1 | region.series Finance | EMPLOYEES, DEPARTMENTS | read |
+| 1 | region.series Employee Distribution | EMPLOYEES, JOBS | read |
+| 1 | region KPI Cards | EMPLOYEES | read |
+| 1 | region.series Salary Distribution | EMPLOYEES, DEPARTMENTS | read |
+| 1 | region.series Employee | EMPLOYEES | read |
+| 2 | region Employees | EMPLOYEES | read |
+| 3 | region Employee Form | EMPLOYEES | read/write via form/grid |
+| 4 | region Hierarchy | EMP_HIERARCHY_VIEW | read |
+| 5 | region Details | EMPLOYEES | read |
+| 5 | region Job History | DEPARTMENTS, JOBS, JOB_HISTORY | read |
+| 5 | region Department | EMPLOYEES, DEPARTMENTS, LOCATIONS, COUNTRIES, REGIONS | read |
+| 5 | region Hierarchy | EMPLOYEES, JOBS | read |
+| 5 | process Select First and Last Name | EMPLOYEES | read |
+| 6 | region Search Results | DEPARTMENTS, LOCATIONS, COUNTRIES, REGIONS | read |
+| 7 | region Details | APEX_TASK_PARAMETERS | read |
+| 7 | region Comments | APEX_TASKS, APEX_TASK_COMMENTS | read |
+| 7 | item P7_NEW_PRIORITY | APEX_TASKS | read |
+| 7 | item P7_NEW_DUE_DATE | APEX_TASKS | read |
+| 7 | item P7_PARAMETER | APEX_TASK_PARAMETERS | read |
+| 7 | item P7_ALL_COMMENTS | APEX_TASKS | read |
+| 7 | item P7_ALL_HISTORY | APEX_TASKS | read |
+| 8 | region Current Employees | EMPLOYEES | read |
+| 8 | region Job Titles | JOB_DETAILS_VIEW | read |
+| 8 | region Past Employees | EMPLOYEES, JOB_HISTORY | read |
+| 9 | region.series Employees by Job Title | EMPLOYEES, JOBS | read |
+| 9 | region.series Average Salary by Job Title | EMPLOYEES, JOBS | read |
+| 9 | region.series Min | JOBS | read |
+| 9 | region.series Max | JOBS | read |
+| 9 | region.series Minimum and Maximum Salary for Each Job Title | JOBS | read |
+| 10 | region Employee Drill Down | EMPLOYEES | read |
+| 11 | region Locations | DEPARTMENTS, LOCATIONS | read |
+| 13 | region Department Form | DEPARTMENTS | read/write via form/grid |
+| 14 | region Location Form | LOCATIONS | read/write via form/grid |
+| 15 | region Requests | REQUESTS | read |
+| 16 | region Request Form | REQUESTS | read/write via form/grid |
+| 16 | process.parameter Request Subject | EMPLOYEES, REQUESTS | read |
+| 17 | region Calendar | EMPLOYEES, REQUESTS | read |
+| 19 | region Activities | APEX_WORKFLOW_ACTIVITIES | read |
+| 19 | region Activity Audit | APEX_WORKFLOW_AUDIT | read |
+| 19 | region Variables | APEX_WORKFLOW_VARIABLES | read |
+| 19 | region Parameters | APEX_WORKFLOW_VARIABLES | read |
+| 19 | region History | APEX_WORKFLOW_AUDIT | read |
+| 22 | region Quick Edit | EMPLOYEES | read/write via form/grid |
+| 7 | lov (inline) P7_PARAMETER | APEX_TASK_PARAMETERS | read |
+<!-- /GEN:page-tables -->
+
+### 9.2 Process → package, workflow → page/process, f101 → f102
+
+| from | to | kind | source |
+|---|---|---|---|
+| p16 process `Request Workflow` (Workflow - Start) | workflow `Request Workflow` | starts instance, passes `REQUEST_SUBJECT` | `f101/.../pages/p00016.yaml` |
+| workflow activity `Manual Approval` | task definition `Request Approval` | creates task | workflows.yaml |
+| task definition `Request Approval` | page 7 | details page | task_definitions.yaml |
+| workflow activities | table `REQUESTS` | UPDATE status | workflows.yaml |
+| p7 / p21 processes | `apex_approval` | approve, reject, claim, delegate, comment, priority, due date | p00007.yaml, p00021.yaml |
+| p18 / p19 processes | `apex_workflow` | terminate, suspend, resume, retry, update variable | p00019.yaml |
+| p9999 processes | `APEX_AUTHENTICATION` | login, username cookie | p09999.yaml |
+| `sql/purge_tasks.sql` | `apex_workflow`, `REQUESTS` | removes dev instances, deletes rows | sql/purge_tasks.sql |
+| f101 | f102 | none: no link, no shared object; same `HR` schema | f101.yaml, f102.yaml |
+
+```mermaid
+flowchart LR
+  P15[p15 Requests] --> P16[p16 Request Form]
+  P17[p17 Calendar] -- SELECT --> REQ
+  P16 -- Process Form DML --> REQ[(REQUESTS)]
+  P16 -- Workflow Start --> WF{{Request Workflow}}
+  WF -- UPDATE status --> REQ
+  WF -- Manual Approval --> TASK[[Request Approval task]]
+  TASK -- details page --> P7[p7 Task Details]
+  P21[p21 Tasks] --> P7
+  P7 -- apex_approval --> TASK
+  P18[p18 Workflows] --> P19[p19 Workflow Details]
+  P19 -- apex_workflow --> WF
+  PURGE[sql/purge_tasks.sql] -- remove_development_instances --> WF
+  PURGE -- delete --> REQ
+  P2[p2 Employees] --> P3[p3 Employee Form] -- DML --> EMP[(EMPLOYEES)]
+  P22[p22 Quick Edit grid] -- DML --> EMP
+  P6[p6 Departments] --> P13[p13 Department Form] -- DML --> DEP[(DEPARTMENTS)]
+  P11[p11 Locations map] --> P14[p14 Location Form] -- DML --> LOC[(LOCATIONS)]
+```
+
+## 10. `sql/purge_tasks.sql`
+
+1. `apex_workflow.remove_development_instances(p_application_id => 101)` — removes the workflow
+   instances (and their tasks) that were started from workflow versions in development mode of
+   application 101.
+2. `delete from requests;` — deletes **every** row of `REQUESTS`, unconditionally.
+3. `commit;`
+
+Tables touched: `REQUESTS`, plus the APEX workflow/task engine tables. Schedule: none in the
+repository (no `dbms_scheduler` job, no automation in the export); it is a manual reset script
+for f101 only. See A11.
+
+## 11. Assumptions and open questions
+
+Each item names its source and the decision needed. Units that depend on one carry it in
+`openQuestions` in `docs/migration-manifest.json`; later code must cite it as `// ASSUMPTION: A<n>`.
+
+- **A1** Which application is the migration baseline? f101 (24.1.7, 22 pages, workflow 1.3, 16 public pages) or f102 (24.1.0, 19 pages, workflow 1.1, login everywhere). Source `f101/readable/application/f101.yaml:1`, `f102/readable/application/f102.yaml:1`. Decision: baseline app; proposed default f101 with f102 differences documented.
+- **A2** Roles ADMIN, MANAGER, EMPLOYEE are not in the export; it has only `Admin Role`/`User Role` (`f101/readable/application/shared_components/acl_roles.yaml:1`) and named task users. Decision: mapping of target roles to these (e.g. ADMIN = Admin Role, EMPLOYEE = User Role, MANAGER = task potential owner) and what each may do. Phase 2 must not invent this.
+- **A3** ASSUMPTION. Phase 1 reconstructs `EMPLOYEES`, `DEPARTMENTS`, `JOBS`, `JOB_HISTORY`, `LOCATIONS`, `COUNTRIES` and `REGIONS` from the evidenced columns (§6.2). The forms and joins inform types, required values and proposed keys (`f101/readable/application/pages/p00003.yaml:54,170–778` and `f101/readable/application/pages/p00005.yaml:616–629,885–901`). See A20 for the P3/P22 employee requiredness conflict. Decision requested on the keys, inferred relationships, requiredness and precision in the schema decisions.
+- **A4** ASSUMPTION. Phase 1 reconstructs the eight request fields exposed by `f101/readable/application/pages/p00016.yaml:54,170–585`. It proposes a bigint identity, required input fields, date-only leave periods, the form's Draft default, second-resolution timestamps, a creation default and nullable `UPDATED`. Decision requested on lengths, nullability, key generation and audit ownership.
+- **A5** The owner authorized rebuilding `JOB_DETAILS_VIEW` from `jobs`, `employees` and `job_history`. Both Job Titles grids use this view, not an inline query (`f101/readable/application/pages/p00008.yaml:629–631`, `f102/readable/application/pages/p00008.yaml:628–630`; install scripts `f101/f101.sql:24210`, `f102/f102.sql:24130`). The export does not define the view's counting or salary expressions. The five PROPOSED rules in `ddl/schema.sql` draw on P8's current employee and job history detail queries (f101 lines 90–101,1118–1129), P9's average salary report (`f101/readable/application/pages/p00009.yaml:287–294`) and configured salary range (lines 451–453). Decision: approve each expression in the Phase 1 PR; the grid is not deferred.
+- **A6** `validate_token` (JWT sentry function, `f101/readable/application/shared_components/authentications.yaml:50`) has no source; the JWT scheme is not current. Decision: confirm it is not needed.
+- **A7** f101 marks 16 pages `Page Is Public` (including salary display; e.g. `f101/readable/application/pages/p00002.yaml:23`), while f102 requires login except on the login page (e.g. `f102/readable/application/pages/p00002.yaml:23`; §7). Decision: keep anonymous read access or require login.
+- **A8** Workflow version: f101 active 1.3 vs development 1.4; f102 active 1.1 with a different duration rule (§7). Source: `f101/readable/application/shared_components/workflows.yaml:41` and `:450`, `f102/readable/application/shared_components/workflows.yaml:41` and `:450`. Decision: which version's rule to port.
+- **A9** Task outcome values compared by switch "Approved ?" come from the APEX engine (`APPROVED`/`REJECTED`), not from the export (`f101/readable/application/shared_components/workflows.yaml:282`). Decision: confirm these two outcomes only.
+- **A10** Approvers are the user names `HR_DEV`, `HR_ADMIN`, `ALICE` (`f101/readable/application/shared_components/task_definitions.yaml:105`, `:123`, `:141`); no user records are defined. Decision: how approvers are identified in the target (role vs named users) and seed users.
+- **A11** `sql/purge_tasks.sql:1` deletes all requests and has no schedule. Decision: port as an admin/dev reset, schedule it, or drop it.
+- **A12** Engine behaviour is not in the export: task claim/delegate/cancel, including the effect of cancellation on request status (`f101/readable/application/pages/p00007.yaml:4093`, `:4194`, `:4383`); workflow suspend/resume/terminate/retry (`f101/readable/application/pages/p00019.yaml:2117`, `:2143`, `:2169`, `:2195`). Decision: which actions to port and how to obtain authoritative behavior.
+  Phase 2 participant-scope assumption: P21's `MY_TASKS` (`export/f101/readable/application/pages/p00021.yaml:924–936`) includes actual owners, potential owners (including per-task invite/remove overrides), and initiators when information is requested. P7's `SINGLE_TASK` (`export/f101/readable/application/pages/p00007.yaml:37–72`) uses that same participant scope for detail and related resources, with 403 for an authenticated nonparticipant and the separate P7 operation policy for participants. No role alone grants visibility. Confirm the opaque APEX context's exact visibility rules, especially for assigned/completed tasks and business administrators.
+  - Phase 2: P7 delegates Request/Submit Information, Invite/Remove Participant, Renew and Update Parameter to APEX (`f101/readable/application/pages/p00007.yaml:2909,2948,2987,3026,3106,3146,4047–4087,4272–4459`). Following the Oracle APEX_APPROVAL API contracts, the owner requests information and the initiator submits it; ADMIN (A2) manages potential owners, and the owner or ADMIN may edit updatable parameters. The port retains the actual owner while awaiting a reply; initiators can read their pending task and comments to answer, and workflow suspension still blocks operations. Named potential owners are from `f101/readable/application/shared_components/task_definitions.yaml:97–150` (A10); invites require an enabled target approver account, and the Remove Participant LOV excludes the actual owner. All exported parameters are read-only (`task_definitions.yaml:54–95`); the port does not make them editable.
+  - Renew Task remains pending: Oracle renews an expired or errored task into a new task with a due date. The active task definition has no deadline, and the target does not produce expired/errored tasks or define how a renewed approval would reconnect to the workflow. Reopening a completed/cancelled task would not port Oracle's rule.
+- **A13** APEX dictionary views and engine LOVs have no direct PostgreSQL equivalent; e.g. task/priority lookup `f101/readable/application/pages/p00007.yaml:2090–2095`, workflow activity lookup `f101/readable/application/pages/p00019.yaml:218`. Decision: target tables for tasks/history (Phase 1/2 design).
+- **A14** p1 charts use `SYSDATE` and hard-coded year windows (`f101/readable/application/pages/p00001.yaml:270`, `:845`); results depend on seed data dates. Decision: seed data source and date shifting.
+- **A15** No end-before-start or overlap validation is defined by the export for the request form's date items (`f101/readable/application/pages/p00016.yaml:294`, `:356`). Decision: keep the absence of those validation rules or approve new ones.
+- **A16** P16 `DELETE` is guarded by `Must Not Be Public User` and a non-null request ID, not a status check; the exported delete processing does not remove workflow instances (`f101/readable/application/pages/p00016.yaml:702–742`, `:858–878`, `:897–919`). Decision: keep or restrict.
+- **A17** ASSUMPTION: use `N` for the port pending owner approval; a request initiator cannot complete their own approval task. The Request Approval task definition specifies `N` in both apps (`f101/readable/application/shared_components/task_definitions.yaml:10`, `f102/readable/application/shared_components/task_definitions.yaml:10`), also exported as `p_initiator_can_complete=>false` in `f101/f101.sql:171` and `f102/f102.sql:171`. Manual Approval sets `Yes` in both workflows (`f101/readable/application/shared_components/workflows.yaml:206,615`, `f102/readable/application/shared_components/workflows.yaml:206,614`). Decision: confirm the effective Oracle behavior and approve the assumption; Phase 1 does not implement it.
+- **A18** ASSUMPTION. Phase 1 rebuilds `EMP_HIERARCHY_VIEW` from `employees` and `jobs` with PROPOSED rules for employee and manager IDs, the name expression and job title from `f101/readable/application/pages/p00005.yaml:1291–1302`. P4 supplies the traversal and sibling ordering (`f101/readable/application/pages/p00004.yaml:93–107`; f102 also references the view at `f102/readable/application/pages/p00004.yaml:103`). Decision: approve the proposed view rules.
+- **A19** P22 is public, has authenticated grid row-operation guards, and has no separate authorization scheme on the salary-writing save process (`f101/readable/application/pages/p00022.yaml:23`, `:135–138`, `:592–624`, `:839–864`). Decision: confirm the intended Quick Edit write policy and require independently verified enforcement before porting it; the export alone does not prove how the APEX runtime enforces these guards.
+- **A20** ASSUMPTION. The f101 P3 Employee Form requires `FIRST_NAME`, `SALARY` and `DEPARTMENT_ID` (`f101/readable/application/pages/p00003.yaml:220,584,764`). P22 Quick Edit makes all three optional, displays a null department option, and allows add/update on `EMPLOYEES` via automatic row DML (`f101/readable/application/pages/p00022.yaml:90–95,126–138,284,618,763–769,839–851`). Decision: keep these columns nullable in PostgreSQL and enforce requiredness in the P3 application port only, pending owner approval.
+
+- **A20** Resolved by the owner (Phase 2 workflow decision, distinct from the Phase 1 employee-requiredness A20 above). The built-in Approve and Reject processes surface `#SQLERRM_TEXT#` (`export/f101/readable/application/pages/p00007.yaml:4113–4163`; same in f102). An illegal request-status transition returns HTTP 409 with the actual error text raised by the workflow guard or database constraint, not a fixed response message. Tests must compare the response message with the underlying raised error. Tag the pass-through `// ASSUMPTION: A20 (owner decision: pass-through like #SQLERRM_TEXT#)` when implemented.
+- **A21** ASSUMPTION (owner approved proceeding): no `APEX.PAGE_ITEM_IS_REQUIRED` override or translated required-item text is exported in f101 or f102. Use the documented APEX built-in default `#LABEL# must have some value.` with the exported item label or grid heading. Sources under `export/f101/readable/application/pages/`: P16 Employee, Start Date, End Date and Reason (`p00016.yaml:191,219,255,286,317,348,379,407`; Submit Request validates at 658–671); P3 First Name, Last Name, Email, Hire Date, Job, Salary, Department (`p00003.yaml:191,220,251,280,311,340,431,462,493,521,557,584,736,764`); P13 Department Name (`p00013.yaml:191,220`); P14 City (`p00014.yaml:311,340`); P22 Last Name, Email, Hire Date, Job (`p00022.yaml:339,394,511,555`). The f102 Request Form has the same required flags (`export/f102/readable/application/pages/p00016.yaml:218,285,347,406`). Confirm the runtime default if the deployment uses a translation that the export doesn't contain.
+
+Phase 1 records the inherited working assumptions, their export sources and their
+approval questions in [schema decisions](docs/schema-decisions.md).
+
+Phase 2 Round 2: the following are proposed target messages, not Oracle runtime text unless noted. The export identifies the failed operation or condition but does not supply the literal.
+
+- **A22** ASSUMPTION. P7 delegates to the APEX task engine and displays `#SQLERRM_TEXT#` (`export/f101/readable/application/pages/p00007.yaml:4191–4212,4326–4374`; operation conditions at 2909–3146). Keep the existing target diagnostics for an ineligible approver, duplicate or non-removable potential owner, invalid delegate, and disallowed task operation. Decision: approve them or supply the corresponding APEX runtime errors.
+- **A23** ASSUMPTION. P7 Update Parameter displays `#SQLERRM_TEXT#` (`export/f101/readable/application/pages/p00007.yaml:4433–4455`); the exported task parameters are read-only (`export/f101/readable/application/shared_components/task_definitions.yaml:54–95`). Keep `Parameter is not updatable: <parameter>` for a missing or non-updatable parameter. Decision: approve that diagnostic or supply the runtime error.
+- **A24** ASSUMPTION. P19 workflow actions display `#SQLERRM_TEXT#` (`export/f101/readable/application/pages/p00019.yaml:2081–2212`). Keep `Operation <operation> is not allowed for workflow <id> in state <state>` when the port rejects an action. Decision: approve that diagnostic or supply the runtime error.
+- **A25** ASSUMPTION. P16 Request Subject joins to EMPLOYEES (`export/f101/readable/application/pages/p00016.yaml:921–946`) without an exported error for a missing row. If the workflow cannot resolve the employee, keep `Employee <id> of the request does not exist`. Decision: approve that diagnostic or supply the runtime error.
+- **A26** ASSUMPTION. P16 exports the status item and Draft default (`export/f101/readable/application/pages/p00016.yaml:436–481`) but no invalid stored status message. Keep `Request <id> has the unknown status '<status>'`. Decision: approve that diagnostic or supply the runtime error.
+- **A27** ASSUMPTION. The exported lost-update options are enabled without message overrides: f101 `export/f101/readable/application/pages/p00003.yaml:985`, `p00013.yaml:564`, `p00014.yaml:794`, `p00016.yaml:867`, and `p00022.yaml:849` in the same directory. Keep the assumed APEX runtime default, `Current version of data in database has changed since user initiated update process.`, for both checksum and optimistic-lock conflicts. Decision: confirm the deployed message, including translations.
+- **A28** ASSUMPTION. P16 Save Only/Submit Request use conditions (`export/f101/readable/application/pages/p00016.yaml:658–683,753–778`); Request Workflow v1.3 uses duration and outcome switches (`export/f101/readable/application/shared_components/workflows.yaml:519–570,691–735`). None defines text for a missing transition or a refused branch. Pending approval, the transition-table guard raises `No request transition from <from> to <to> on <trigger>.` (use `a new request` if there is no prior status). The duration guard raises `The request must span at most one day.` or `The request must span more than one day.`; the outcome guard raises `The task outcome must be approved.` or `The task outcome must be present and must not be approved.`; an unrecognized configured guard raises `The transition references an unknown workflow guard.`. HTTP 409 passes that error through unchanged (A20). Decision: approve these exact formats or provide the deployed runtime equivalents.
+- **A29** ASSUMPTION. HTTP transport diagnostics have no APEX counterpart: keep the existing API wording for pagination/sort, invalid JSON and type/constraint failures, unknown resource identifiers, a missing grid batch update ID, reversed calendar query bounds, and generic server errors. Related export constructs are the P2 report (`export/f101/readable/application/pages/p00002.yaml:41`), P17 Calendar (`export/f101/readable/application/pages/p00017.yaml:84`), and P22 grid save (`export/f101/readable/application/pages/p00022.yaml:839`), not their REST inputs. Decision: confirm these API-only diagnostics; the calendar query check is not a request-form date validation.
+- **A30** ASSUMPTION. The f101 Login process (`export/f101/readable/application/pages/p09999.yaml:281–306`) defers to Oracle APEX Accounts without an exported credentials error literal. Keep the assumed default `Invalid Login Credentials`. Decision: confirm the deployed login text.
+- **A31** ASSUMPTION. The authentication and authorization schemes (`export/f101/readable/application/shared_components/authentications.yaml:20–37`, `export/f101/readable/application/shared_components/authorizations.yaml:2–36`) do not define the target's HTTP security response text. Keep `Authentication required` for 401 and `Access denied` for 403, with generic internal authentication diagnostics. Decision: approve the API wording.
+
+## 12. Risk tiers (generated)
+
+Tier 1 = static or read-only; Tier 2 = CRUD with validation; Tier 3 = workflow across
+transactions, authorization, authentication, file or mail, dynamic SQL, money or schema changes,
+and data deletion jobs. The flows below require human sign-off before Phase 2.
+
+<!-- GEN:risk -->
+| unit | kind | name | tier | why | source | open questions |
+|---|---|---|---|---|---|---|
+| P0.page | page | Global Page | Tier 1 | static or read-only | f101/readable/application/pages/p00000.yaml:3, f102/readable/application/pages/p00000.yaml:3 |  |
+| P1.page | page | Home | Tier 1 | static or read-only | f101/readable/application/pages/p00001.yaml:3, f102/readable/application/pages/p00001.yaml:3 | A14 |
+| P2.page | page | Employees | Tier 1 | static or read-only | f101/readable/application/pages/p00002.yaml:3, f102/readable/application/pages/p00002.yaml:3 |  |
+| P3.page | page | Employee Form | Tier 3 | writes salary or commission data | f101/readable/application/pages/p00003.yaml:3, f102/readable/application/pages/p00003.yaml:3 | A20 |
+| P3.initialize-form-employee-form | process | Initialize form Employee Form | Tier 1 | static or read-only | f101/readable/application/pages/p00003.yaml:962, f102/readable/application/pages/p00003.yaml:952 |  |
+| P3.process-form-employee-form | process | Process form Employee Form | Tier 3 | writes salary or commission data | f101/readable/application/pages/p00003.yaml:975, f102/readable/application/pages/p00003.yaml:965 | A20 |
+| P3.close-dialog | process | Close Dialog | Tier 1 | static or read-only | f101/readable/application/pages/p00003.yaml:997, f102/readable/application/pages/p00003.yaml:987 |  |
+| P4.page | page | Employee Hierarchy | Tier 1 | static or read-only | f101/readable/application/pages/p00004.yaml:3, f102/readable/application/pages/p00004.yaml:3 | A18 |
+| P5.page | page | Employee Details | Tier 1 | static or read-only | f101/readable/application/pages/p00005.yaml:3, f102/readable/application/pages/p00005.yaml:3 |  |
+| P5.select-first-and-last-name | process | Select First and Last Name | Tier 1 | static or read-only | f101/readable/application/pages/p00005.yaml:1520, f102/readable/application/pages/p00005.yaml:1519 |  |
+| P6.page | page | Departments | Tier 1 | static or read-only | f101/readable/application/pages/p00006.yaml:3, f102/readable/application/pages/p00006.yaml:3 |  |
+| P7.page | page | Task Details | Tier 3 | workflow, authorization or authentication | f101/readable/application/pages/p00007.yaml:3, f102/readable/application/pages/p00007.yaml:3 | A2, A10, A12, A13, A17 |
+| P7.claim | process | Claim | Tier 3 | workflow, authorization or authentication | f101/readable/application/pages/p00007.yaml:4090, f102/readable/application/pages/p00007.yaml:4090 |  |
+| P7.approve | process | Approve | Tier 3 | workflow, authorization or authentication | f101/readable/application/pages/p00007.yaml:4113, f102/readable/application/pages/p00007.yaml:4113 |  |
+| P7.reject | process | Reject | Tier 3 | workflow, authorization or authentication | f101/readable/application/pages/p00007.yaml:4139, f102/readable/application/pages/p00007.yaml:4139 |  |
+| P7.release | process | Release | Tier 3 | workflow, authorization or authentication | f101/readable/application/pages/p00007.yaml:4165, f102/readable/application/pages/p00007.yaml:4165 |  |
+| P7.delegate | process | Delegate | Tier 3 | workflow, authorization or authentication | f101/readable/application/pages/p00007.yaml:4191, f102/readable/application/pages/p00007.yaml:4191 |  |
+| P7.change-priority | process | Change Priority | Tier 3 | workflow, authorization or authentication | f101/readable/application/pages/p00007.yaml:4218, f102/readable/application/pages/p00007.yaml:4218 |  |
+| P7.change-due-date | process | Change Due Date | Tier 3 | workflow, authorization or authentication | f101/readable/application/pages/p00007.yaml:4245, f102/readable/application/pages/p00007.yaml:4245 |  |
+| P7.request-information | process | Request Information | Tier 3 | workflow, authorization or authentication | f101/readable/application/pages/p00007.yaml:4272, f102/readable/application/pages/p00007.yaml:4272 |  |
+| P7.submit-information | process | Submit Information | Tier 3 | workflow, authorization or authentication | f101/readable/application/pages/p00007.yaml:4299, f102/readable/application/pages/p00007.yaml:4299 |  |
+| P7.invite-participant | process | Invite Participant | Tier 3 | workflow, authorization or authentication | f101/readable/application/pages/p00007.yaml:4326, f102/readable/application/pages/p00007.yaml:4326 |  |
+| P7.remove-participant | process | Remove Participant | Tier 3 | workflow, authorization or authentication | f101/readable/application/pages/p00007.yaml:4353, f102/readable/application/pages/p00007.yaml:4353 |  |
+| P7.cancel-task | process | Cancel Task | Tier 3 | workflow, authorization or authentication | f101/readable/application/pages/p00007.yaml:4380, f102/readable/application/pages/p00007.yaml:4380 |  |
+| P7.renew-task | process | Renew Task | Tier 3 | workflow, authorization or authentication | f101/readable/application/pages/p00007.yaml:4406, f102/readable/application/pages/p00007.yaml:4406 |  |
+| P7.update-parameter | process | Update Parameter | Tier 3 | workflow, authorization or authentication | f101/readable/application/pages/p00007.yaml:4433, f102/readable/application/pages/p00007.yaml:4433 |  |
+| P7.set-success-message | process | Set Success Message | Tier 3 | workflow, authorization or authentication | f101/readable/application/pages/p00007.yaml:4461, f102/readable/application/pages/p00007.yaml:4461 |  |
+| P7.close-dialog | process | Close Dialog | Tier 1 | static or read-only | f101/readable/application/pages/p00007.yaml:4482, f102/readable/application/pages/p00007.yaml:4482 |  |
+| P8.page | page | Job Titles | Tier 1 | static or read-only | f101/readable/application/pages/p00008.yaml:3, f102/readable/application/pages/p00008.yaml:3 |  |
+| P8.job-titles-grid | region | Job Titles grid | Tier 1 | static or read-only | f101/readable/application/pages/p00008.yaml:621, f102/readable/application/pages/p00008.yaml:620 | A5 |
+| P9.page | page | Charts | Tier 1 | static or read-only | f101/readable/application/pages/p00009.yaml:3 |  |
+| P10.page | page | Employee Drill Down | Tier 1 | static or read-only | f101/readable/application/pages/p00010.yaml:3 |  |
+| P11.page | page | Locations | Tier 1 | static or read-only | f101/readable/application/pages/p00011.yaml:3, f102/readable/application/pages/p00011.yaml:3 |  |
+| P13.page | page | Department Form | Tier 2 | CRUD with validation | f101/readable/application/pages/p00013.yaml:3, f102/readable/application/pages/p00013.yaml:3 |  |
+| P13.initialize-form-department-form | process | Initialize form Department Form | Tier 1 | static or read-only | f101/readable/application/pages/p00013.yaml:541, f102/readable/application/pages/p00013.yaml:530 |  |
+| P13.process-form-department-form | process | Process form Department Form | Tier 2 | CRUD with validation | f101/readable/application/pages/p00013.yaml:554, f102/readable/application/pages/p00013.yaml:543 |  |
+| P13.close-dialog | process | Close Dialog | Tier 1 | static or read-only | f101/readable/application/pages/p00013.yaml:576, f102/readable/application/pages/p00013.yaml:565 |  |
+| P14.page | page | Location Form | Tier 2 | CRUD with validation | f101/readable/application/pages/p00014.yaml:3, f102/readable/application/pages/p00014.yaml:3 |  |
+| P14.initialize-form-location-form | process | Initialize form Location Form | Tier 1 | static or read-only | f101/readable/application/pages/p00014.yaml:771, f102/readable/application/pages/p00014.yaml:760 |  |
+| P14.process-form-location-form | process | Process form Location Form | Tier 2 | CRUD with validation | f101/readable/application/pages/p00014.yaml:784, f102/readable/application/pages/p00014.yaml:773 |  |
+| P14.close-dialog | process | Close Dialog | Tier 1 | static or read-only | f101/readable/application/pages/p00014.yaml:806, f102/readable/application/pages/p00014.yaml:795 |  |
+| P15.page | page | Requests | Tier 1 | static or read-only | f101/readable/application/pages/p00015.yaml:3, f102/readable/application/pages/p00015.yaml:3 | A4 |
+| P16.page | page | Request Form | Tier 3 | workflow, authorization or authentication | f101/readable/application/pages/p00016.yaml:3, f102/readable/application/pages/p00016.yaml:3 | A4, A15, A16 |
+| P16.initialize-form | process | Initialize Form | Tier 1 | static or read-only | f101/readable/application/pages/p00016.yaml:844, f102/readable/application/pages/p00016.yaml:826 |  |
+| P16.process-form | process | Process Form | Tier 2 | CRUD with validation | f101/readable/application/pages/p00016.yaml:857, f102/readable/application/pages/p00016.yaml:839 |  |
+| P16.close-dialog | process | Close Dialog | Tier 1 | static or read-only | f101/readable/application/pages/p00016.yaml:879, f102/readable/application/pages/p00016.yaml:861 |  |
+| P16.request-workflow | process | Request Workflow | Tier 3 | workflow, authorization or authentication | f101/readable/application/pages/p00016.yaml:897, f102/readable/application/pages/p00016.yaml:879 | A8 |
+| P17.page | page | Calendar | Tier 1 | static or read-only | f101/readable/application/pages/p00017.yaml:3, f102/readable/application/pages/p00017.yaml:3 |  |
+| P18.page | page | Workflows | Tier 3 | workflow, authorization or authentication | f101/readable/application/pages/p00018.yaml:3, f102/readable/application/pages/p00018.yaml:3 | A2, A12, A13 |
+| P19.page | page | Workflow Form | Tier 3 | workflow, authorization or authentication | f101/readable/application/pages/p00019.yaml:3, f102/readable/application/pages/p00019.yaml:3 | A12, A13 |
+| P19.update-variable | process | Update Variable | Tier 3 | workflow, authorization or authentication | f101/readable/application/pages/p00019.yaml:2081, f102/readable/application/pages/p00019.yaml:2081 |  |
+| P19.suspend | process | Suspend | Tier 3 | workflow, authorization or authentication | f101/readable/application/pages/p00019.yaml:2114, f102/readable/application/pages/p00019.yaml:2114 |  |
+| P19.resume | process | Resume | Tier 3 | workflow, authorization or authentication | f101/readable/application/pages/p00019.yaml:2140, f102/readable/application/pages/p00019.yaml:2140 |  |
+| P19.terminate | process | Terminate | Tier 3 | workflow, authorization or authentication | f101/readable/application/pages/p00019.yaml:2166, f102/readable/application/pages/p00019.yaml:2166 |  |
+| P19.retry | process | Retry | Tier 3 | workflow, authorization or authentication | f101/readable/application/pages/p00019.yaml:2192, f102/readable/application/pages/p00019.yaml:2192 |  |
+| P19.close-dialog | process | Close Dialog | Tier 1 | static or read-only | f101/readable/application/pages/p00019.yaml:2218, f102/readable/application/pages/p00019.yaml:2218 |  |
+| P21.page | page | Tasks | Tier 3 | workflow, authorization or authentication | f101/readable/application/pages/p00021.yaml:3, f102/readable/application/pages/p00021.yaml:3 | A2, A10, A13 |
+| P22.page | page | Quick Edit | Tier 3 | writes salary or commission data | f101/readable/application/pages/p00022.yaml:3 | A7, A19, A20 |
+| P22.quick-edit-save-interactive-grid-data | process | Quick Edit - Save Interactive Grid Data | Tier 3 | writes salary or commission data | f101/readable/application/pages/p00022.yaml:839 | A19, A20 |
+| P9999.page | page | Login Page | Tier 3 | workflow, authorization or authentication | f101/readable/application/pages/p09999.yaml:3, f102/readable/application/pages/p09999.yaml:3 | A2, A7 |
+| P9999.login | process | Login | Tier 3 | workflow, authorization or authentication | f101/readable/application/pages/p09999.yaml:281, f102/readable/application/pages/p09999.yaml:281 |  |
+| P9999.set-username-cookie | process | Set Username Cookie | Tier 3 | workflow, authorization or authentication | f101/readable/application/pages/p09999.yaml:353, f102/readable/application/pages/p09999.yaml:353 |  |
+| P9999.get-username-cookie | process | Get Username Cookie | Tier 3 | workflow, authorization or authentication | f101/readable/application/pages/p09999.yaml:410, f102/readable/application/pages/p09999.yaml:410 |  |
+| P9999.clear-page-s-cache | process | Clear Page(s) Cache | Tier 3 | workflow, authorization or authentication | f101/readable/application/pages/p09999.yaml:429, f102/readable/application/pages/p09999.yaml:429 |  |
+| WF.request-workflow | workflow | Request Workflow | Tier 3 | workflow or security | f101/readable/application/shared_components/workflows.yaml:2, f102/readable/application/shared_components/workflows.yaml:2 | A8, A9, A12, A17 |
+| WF.request-workflow.f101.version-1-4 | workflow-version | f101 Version 1.4 | Tier 3 | workflow or security | f101/readable/application/shared_components/workflows.yaml:41 | A8, A17 |
+| WF.request-workflow.f101.version-1-3 | workflow-version | f101 Version 1.3 | Tier 3 | workflow or security | f101/readable/application/shared_components/workflows.yaml:450 | A8, A17 |
+| WF.request-workflow.f102.version-1-2 | workflow-version | f102 Version 1.2 | Tier 3 | workflow or security | f102/readable/application/shared_components/workflows.yaml:41 | A8, A17 |
+| WF.request-workflow.f102.version-1-1 | workflow-version | f102 Version 1.1 | Tier 3 | workflow or security | f102/readable/application/shared_components/workflows.yaml:450 | A8, A17 |
+| TASK.request-approval | task-definition | Request Approval | Tier 3 | workflow or security | f101/readable/application/shared_components/task_definitions.yaml:2, f102/readable/application/shared_components/task_definitions.yaml:2 | A9, A10, A17 |
+| JOB.purge-tasks | scheduled-job | sql/purge_tasks.sql | Tier 3 | deletes data, runs outside a request | sql/purge_tasks.sql:1 | A11 |
+| AUTHZ.admin-auth-scheme | authorization-scheme | Admin Auth Scheme | Tier 3 | workflow or security | f101/readable/application/shared_components/authorizations.yaml:2 | A2 |
+| AUTHZ.user-auth-scheme | authorization-scheme | User Auth Scheme | Tier 3 | workflow or security | f101/readable/application/shared_components/authorizations.yaml:20 | A2 |
+| AUTHN.no-authentication | authentication-scheme | No Authentication | Tier 3 | workflow or security | f101/readable/application/shared_components/authentications.yaml:2 |  |
+| AUTHN.oracle-apex-accounts | authentication-scheme | Oracle APEX Accounts | Tier 3 | workflow or security | f101/readable/application/shared_components/authentications.yaml:20 | A2, A7 |
+| AUTHN.jwt | authentication-scheme | JWT | Tier 3 | workflow or security | f101/readable/application/shared_components/authentications.yaml:40 | A6 |
+| LOV.managers | lov | MANAGERS | Tier 1 | static or read-only | f101/readable/application/shared_components/lovs.yaml:2 |  |
+| LOV.locations | lov | LOCATIONS | Tier 1 | static or read-only | f101/readable/application/shared_components/lovs.yaml:27 |  |
+| LOV.countries | lov | COUNTRIES | Tier 1 | static or read-only | f101/readable/application/shared_components/lovs.yaml:55 |  |
+| LOV.employees | lov | EMPLOYEES | Tier 1 | static or read-only | f101/readable/application/shared_components/lovs.yaml:75 |  |
+| LOV.jobs | lov | JOBS | Tier 1 | static or read-only | f101/readable/application/shared_components/lovs.yaml:100 |  |
+| LOV.departments | lov | DEPARTMENTS | Tier 1 | static or read-only | f101/readable/application/shared_components/lovs.yaml:120 |  |
+| LOV.unified-task-list-lov-priority | lov | UNIFIED_TASK_LIST.LOV.PRIORITY | Tier 1 | static or read-only | f101/readable/application/shared_components/lovs.yaml:140 |  |
+| LOV.workflow-console-lov-workflow-state | lov | WORKFLOW_CONSOLE.LOV.WORKFLOW_STATE | Tier 1 | static or read-only | f101/readable/application/shared_components/lovs.yaml:162 |  |
+| LOV.workflow-console-lov-initiated | lov | WORKFLOW_CONSOLE.LOV.INITIATED | Tier 1 | static or read-only | f101/readable/application/shared_components/lovs.yaml:184 |  |
+| LOV.unified-task-list-lov-due | lov | UNIFIED_TASK_LIST.LOV.DUE | Tier 1 | static or read-only | f101/readable/application/shared_components/lovs.yaml:231 |  |
+| LOV.unified-task-list-lov-type | lov | UNIFIED_TASK_LIST.LOV.TYPE | Tier 1 | static or read-only | f101/readable/application/shared_components/lovs.yaml:285 |  |
+| LOV.unified-task-list-lov-state | lov | UNIFIED_TASK_LIST.LOV.STATE | Tier 1 | static or read-only | f101/readable/application/shared_components/lovs.yaml:307 |  |
+| LOV.unified-task-list-lov-initiated | lov | UNIFIED_TASK_LIST.LOV.INITIATED | Tier 1 | static or read-only | f101/readable/application/shared_components/lovs.yaml:329 |  |
+| LIST.navigation-menu | list | Navigation Menu | Tier 1 | static or read-only | f101/readable/application/shared_components/lists.yaml:2 |  |
+| LIST.navigation-bar | list | Navigation Bar | Tier 1 | static or read-only | f101/readable/application/shared_components/lists.yaml:351 |  |
+| THEME.universal-theme-42 | theme | Universal Theme 42 | Tier 1 | static or read-only | f101/readable/application/shared_components/theme_42/universal_theme.yaml:1 |  |
+
+### 12.1 Tier 3 flows and sign-off
+
+| unit | export flow | human sign-off |
+|---|---|---|
+| P3.page | Open the employee form → initialize the selected employee or a new row → create, update (including salary and commission), or delete through form DML → close on the configured request. | Required — pending |
+| P3.process-form-employee-form | Receive changes from Employee Form → execute Form - Automatic Row Processing (DML) against EMPLOYEES, including salary/commission on create or update → return to the form/grid or report a persistence error. | Required — pending |
+| P7.page | Open task details by task ID → evaluate operation-specific APEX permissions → apply the requested task action → close or reload the dialog with the process message. | Required — pending |
+| P7.claim | Submit CLAIM → run APEX Human Task Manage (Claim) for the selected task → report the configured success message or engine error. | Required — pending |
+| P7.approve | Submit APPROVE → run APEX Human Task Manage (Approve) for the selected task → report the configured success message or engine error. | Required — pending |
+| P7.reject | Submit REJECT → run APEX Human Task Manage (Reject) for the selected task → report the configured success message or engine error. | Required — pending |
+| P7.release | Submit RELEASE → run APEX Human Task Manage (Release) for the selected task → report the configured success message or engine error. | Required — pending |
+| P7.delegate | Submit DELEGATE → run APEX Human Task Manage (Delegate) for the selected task → report the configured success message or engine error. | Required — pending |
+| P7.change-priority | Submit SET_PRIORITY → run APEX Human Task Manage (Change Priority) for the selected task → report the configured success message or engine error. | Required — pending |
+| P7.change-due-date | Submit SET_DUE → run APEX Human Task Manage (Change Due Date) for the selected task → report the configured success message or engine error. | Required — pending |
+| P7.request-information | Submit REQUEST_INFORMATION → run APEX Human Task Manage (Request Information) for the selected task → report the configured success message or engine error. | Required — pending |
+| P7.submit-information | Submit SUBMIT_INFORMATION → run APEX Human Task Manage (Submit Information) for the selected task → report the configured success message or engine error. | Required — pending |
+| P7.invite-participant | Submit INVITE_PARTICIPANT → run APEX Human Task Manage (Invite Participant) for the selected task → report the configured success message or engine error. | Required — pending |
+| P7.remove-participant | Submit REMOVE_PARTICIPANT → run APEX Human Task Manage (Remove Participant) for the selected task → report the configured success message or engine error. | Required — pending |
+| P7.cancel-task | Submit CANCEL_TASK → run APEX Human Task Manage (Cancel Task) for the selected task → report the configured success message or engine error. | Required — pending |
+| P7.renew-task | Submit RENEW → run APEX Human Task Manage (Renew Task) for the selected task → report the configured success message or engine error. | Required — pending |
+| P7.update-parameter | Submit UPDATE_PARAMETER → run APEX Human Task Manage (Update Parameter) for the selected task → report the configured success message or engine error. | Required — pending |
+| P7.set-success-message | Processing → Copies the APEX success message into P7_SUCCESS_MESSAGE for the dialog. | Required — pending |
+| P16.page | Open or initialize a request → save/delete through form DML → only Submit Request saves and starts Request Workflow → close the dialog. | Required — pending |
+| P16.request-workflow | On Submit Request, invoke Workflow Start with the saved request ID and subject → report the engine result. | Required — pending |
+| P18.page | Select the Admin-gated Workflows menu entry → query instances via apex_workflow.get_workflows with ADMIN_WORKFLOWS context → follow an instance link to P19. | Required — pending |
+| P19.page | Open a workflow instance → display state and logs → evaluate available workflow operations → run suspend, resume, terminate, retry, or variable-update processing. | Required — pending |
+| P19.update-variable | Processing → Updates the selected workflow variable via apex_workflow.update_variables. | Required — pending |
+| P19.suspend | On SUSPEND, invoke Workflow Suspend against the selected workflow instance → report the engine result. | Required — pending |
+| P19.resume | On RESUME, invoke Workflow Resume against the selected workflow instance → report the engine result. | Required — pending |
+| P19.terminate | On TERMINATE, invoke Workflow Terminate against the selected workflow instance → report the engine result. | Required — pending |
+| P19.retry | On RETRY, invoke Workflow Retry against the selected workflow instance → report the engine result. | Required — pending |
+| P21.page | Select the Admin-gated Tasks menu entry → load the task list → open task details or invoke Claim, Approve, or Reject; reflect the result in the list. | Required — pending |
+| P22.page | Open the public grid → gate add/update/delete by Must Not Be Public User → submit edited rows, including salary and commission → run the grid save process. | Required — pending |
+| P22.quick-edit-save-interactive-grid-data | Receive changes from Quick Edit → execute Interactive Grid - Automatic Row Processing (DML) against EMPLOYEES, including salary/commission on create or update → return to the form/grid or report a persistence error. | Required — pending |
+| P9999.page | Restore remembered username on load → submit credentials to the configured login process → update the username cookie and clear page session state as configured. | Required — pending |
+| P9999.login | Submit username and password → invoke APEX_AUTHENTICATION.LOGIN for the configured scheme. | Required — pending |
+| P9999.set-username-cookie | Submit the remember-me preference → pass the lowercased username to APEX_AUTHENTICATION.SEND_LOGIN_USERNAME_COOKIE. | Required — pending |
+| P9999.get-username-cookie | Before page header → restore the remembered username and set the remember-me item if present. | Required — pending |
+| P9999.clear-page-s-cache | On login form processing → clear session state for all items on the current page. | Required — pending |
+| WF.request-workflow | Start the selected workflow version with the saved request ID → set Submitted → evaluate the duration rule → auto-approve or start manual approval → store the final outcome. | Required — pending |
+| WF.request-workflow.f101.version-1-4 | Start Version 1.4 (In Development) → mark Submitted → run this version’s “More than 1 day ?” query (§5) → either auto-approve or set Under Review and await Request Approval → write the result. | Required — pending |
+| WF.request-workflow.f101.version-1-3 | Start Version 1.3 (Active) → mark Submitted → run this version’s “More than 1 day ?” query (§5) → either auto-approve or set Under Review and await Request Approval → write the result. | Required — pending |
+| WF.request-workflow.f102.version-1-2 | Start Version 1.2 (In Development) → mark Submitted → run this version’s “More than 1 day ?” query (§5) → either auto-approve or set Under Review and await Request Approval → write the result. | Required — pending |
+| WF.request-workflow.f102.version-1-1 | Start Version 1.1 (Active) → mark Submitted → run this version’s “More than 1 day ?” query (§5) → either auto-approve or set Under Review and await Request Approval → write the result. | Required — pending |
+| TASK.request-approval | Workflow creates Request Approval → APEX resolves the named potential owners and business administrators → display P7 task details → return the outcome to the workflow; ASSUMPTION A17 for the port: the initiator cannot complete their own task, pending approval. | Required — pending |
+| JOB.purge-tasks | Remove development workflow instances via apex_workflow → delete all REQUESTS rows → commit; no schedule is evidenced (A11). | Required — pending |
+| AUTHZ.admin-auth-scheme | On scheme use, evaluate membership in Admin Role → cache the result once per session → control the associated page or menu component. | Required — pending |
+| AUTHZ.user-auth-scheme | On scheme use, evaluate membership in Admin Role,User Role → cache the result once per session → control the associated page or menu component. | Required — pending |
+| AUTHN.no-authentication | If switched to the f101 No Authentication scheme → permit sessions without an authentication challenge; this scheme is present but not current. | Required — pending |
+| AUTHN.oracle-apex-accounts | Require authentication on protected pages → display P9999 → validate login using the configured APEX Accounts scheme → establish the authenticated session. | Required — pending |
+| AUTHN.jwt | If switched to the custom JWT scheme → invoke validate_token as sentry → route invalid sessions to Login Page; the sentry implementation is missing and the scheme is not current (A6). | Required — pending |
+<!-- /GEN:risk -->

@@ -1,0 +1,11 @@
+stateDiagram-v2
+  [*] --> Draft: p16 Save Only (authenticated)
+  Draft --> Draft: p16 Save Only
+  Draft --> Submitted: p16 Submit Request / Workflow - Start
+  Submitted --> Approved: duration <= 1 day (switch FALSE)
+  Submitted --> UnderReview: duration > 1 day (switch TRUE) / create task
+  UnderReview --> Approved: task outcome APPROVED (potential owner)
+  UnderReview --> Rejected: task outcome REJECTED (potential owner)
+  Approved --> [*]
+  Rejected --> [*]
+  state "Under Review" as UnderReview

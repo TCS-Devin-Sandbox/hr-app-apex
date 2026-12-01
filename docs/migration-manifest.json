@@ -1,0 +1,3576 @@
+{
+  "generatedBy": "tools/build-discovery.mjs",
+  "statuses": [
+    "pending",
+    "analysed",
+    "approved",
+    "generated",
+    "verified",
+    "done",
+    "blocked",
+    "needs-human"
+  ],
+  "units": [
+    {
+      "id": "P0.page",
+      "kind": "page",
+      "name": "Global Page",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00000.yaml",
+        "line": 3
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00000.yaml",
+          "line": 3
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00000.yaml",
+          "line": 3
+        }
+      ],
+      "tier": 1,
+      "status": "pending",
+      "deps": [],
+      "javaTargets": [],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": []
+    },
+    {
+      "id": "P1.page",
+      "kind": "page",
+      "name": "Home",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00001.yaml",
+        "line": 3
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00001.yaml",
+          "line": 3
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00001.yaml",
+          "line": 3
+        }
+      ],
+      "tier": 1,
+      "status": "generated",
+      "deps": [
+        "P10.page"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/DashboardController.java",
+        "backend/src/main/java/com/tcs/hr/service/DashboardService.java",
+        "backend/src/main/java/com/tcs/hr/dto/DashboardDtos.java",
+        "backend/src/main/java/com/tcs/hr/support/DbClock.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A14"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/DashboardIT.java"
+      ]
+    },
+    {
+      "id": "P2.page",
+      "kind": "page",
+      "name": "Employees",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00002.yaml",
+        "line": 3
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00002.yaml",
+          "line": 3
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00002.yaml",
+          "line": 3
+        }
+      ],
+      "tier": 1,
+      "status": "generated",
+      "deps": [
+        "P5.page",
+        "P3.page",
+        "LOV.managers",
+        "LOV.departments",
+        "LOV.jobs"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/EmployeeController.java",
+        "backend/src/main/java/com/tcs/hr/service/EmployeeService.java",
+        "backend/src/main/java/com/tcs/hr/domain/Employee.java",
+        "backend/src/main/java/com/tcs/hr/repository/EmployeeRepository.java",
+        "backend/src/main/java/com/tcs/hr/dto/EmployeeDto.java",
+        "backend/src/main/java/com/tcs/hr/dto/EmployeeFilter.java",
+        "backend/src/main/java/com/tcs/hr/service/EmployeeLabels.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A29"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/EmployeeIT.java"
+      ]
+    },
+    {
+      "id": "P3.page",
+      "kind": "page",
+      "name": "Employee Form",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00003.yaml",
+        "line": 3
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00003.yaml",
+          "line": 3
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00003.yaml",
+          "line": 3
+        }
+      ],
+      "tier": 3,
+      "riskReason": "writes salary or commission data",
+      "status": "generated",
+      "deps": [
+        "LOV.jobs",
+        "LOV.managers",
+        "LOV.departments"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/EmployeeController.java",
+        "backend/src/main/java/com/tcs/hr/dto/EmployeeRequest.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A20"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/EmployeeIT.java",
+        "backend/src/test/java/com/tcs/hr/dto/EmployeeRequestTest.java"
+      ]
+    },
+    {
+      "id": "P3.initialize-form-employee-form",
+      "kind": "process",
+      "name": "Initialize form Employee Form",
+      "processType": "Form - Initialization",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00003.yaml",
+        "line": 962
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00003.yaml",
+          "line": 962
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00003.yaml",
+          "line": 952
+        }
+      ],
+      "tier": 1,
+      "status": "generated",
+      "deps": [
+        "P3.page"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/EmployeeController.java",
+        "backend/src/main/java/com/tcs/hr/dto/EmployeeRequest.java",
+        "backend/src/main/java/com/tcs/hr/service/EmployeeService.java",
+        "backend/src/main/java/com/tcs/hr/domain/Employee.java",
+        "backend/src/main/java/com/tcs/hr/dto/EmployeeDto.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/EmployeeIT.java",
+        "backend/src/test/java/com/tcs/hr/dto/EmployeeRequestTest.java"
+      ]
+    },
+    {
+      "id": "P3.process-form-employee-form",
+      "kind": "process",
+      "name": "Process form Employee Form",
+      "processType": "Form - Automatic Row Processing (DML)",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00003.yaml",
+        "line": 975
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00003.yaml",
+          "line": 975
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00003.yaml",
+          "line": 965
+        }
+      ],
+      "tier": 3,
+      "riskReason": "writes salary or commission data",
+      "status": "generated",
+      "deps": [
+        "P3.page"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/EmployeeController.java",
+        "backend/src/main/java/com/tcs/hr/dto/EmployeeRequest.java",
+        "backend/src/main/java/com/tcs/hr/service/EmployeeService.java",
+        "backend/src/main/java/com/tcs/hr/dto/EmployeeValues.java",
+        "backend/src/main/java/com/tcs/hr/support/RowVersion.java",
+        "backend/src/main/java/com/tcs/hr/exception/ApexMessages.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A20",
+        "A27"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/EmployeeIT.java",
+        "backend/src/test/java/com/tcs/hr/dto/EmployeeRequestTest.java"
+      ]
+    },
+    {
+      "id": "P3.close-dialog",
+      "kind": "process",
+      "name": "Close Dialog",
+      "processType": "Close Dialog",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00003.yaml",
+        "line": 997
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00003.yaml",
+          "line": 997
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00003.yaml",
+          "line": 987
+        }
+      ],
+      "tier": 1,
+      "status": "pending",
+      "deps": [
+        "P3.page"
+      ],
+      "javaTargets": [],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": []
+    },
+    {
+      "id": "P4.page",
+      "kind": "page",
+      "name": "Employee Hierarchy",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00004.yaml",
+        "line": 3
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00004.yaml",
+          "line": 3
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00004.yaml",
+          "line": 3
+        }
+      ],
+      "tier": 1,
+      "status": "generated",
+      "deps": [
+        "P5.page"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/EmployeeController.java",
+        "backend/src/main/java/com/tcs/hr/service/EmployeeDetailsService.java",
+        "backend/src/main/java/com/tcs/hr/domain/EmpHierarchyView.java",
+        "backend/src/main/java/com/tcs/hr/repository/EmpHierarchyViewRepository.java",
+        "backend/src/main/java/com/tcs/hr/dto/EmployeeDetailsDtos.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [
+        "A18: EMP_HIERARCHY_VIEW rebuilt from employees and jobs; proposed hierarchy view rules await owner approval"
+      ],
+      "openQuestions": [
+        "A18"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/EmployeeDetailsIT.java"
+      ]
+    },
+    {
+      "id": "P5.page",
+      "kind": "page",
+      "name": "Employee Details",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00005.yaml",
+        "line": 3
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00005.yaml",
+          "line": 3
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00005.yaml",
+          "line": 3
+        }
+      ],
+      "tier": 1,
+      "status": "generated",
+      "deps": [
+        "P2.page",
+        "LOV.jobs",
+        "LOV.managers",
+        "LOV.departments"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/EmployeeController.java",
+        "backend/src/main/java/com/tcs/hr/service/EmployeeDetailsService.java",
+        "backend/src/main/java/com/tcs/hr/domain/EmpHierarchyView.java",
+        "backend/src/main/java/com/tcs/hr/dto/EmployeeDetailsDtos.java",
+        "backend/src/main/java/com/tcs/hr/domain/JobHistory.java",
+        "backend/src/main/java/com/tcs/hr/repository/JobHistoryRepository.java",
+        "backend/src/main/java/com/tcs/hr/service/OracleDates.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/EmployeeDetailsIT.java"
+      ]
+    },
+    {
+      "id": "P5.select-first-and-last-name",
+      "kind": "process",
+      "name": "Select First and Last Name",
+      "processType": "Execute Code",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00005.yaml",
+        "line": 1520
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00005.yaml",
+          "line": 1520
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00005.yaml",
+          "line": 1519
+        }
+      ],
+      "tier": 1,
+      "status": "generated",
+      "deps": [
+        "P5.page"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/EmployeeController.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/EmployeeDetailsIT.java"
+      ]
+    },
+    {
+      "id": "P6.page",
+      "kind": "page",
+      "name": "Departments",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00006.yaml",
+        "line": 3
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00006.yaml",
+          "line": 3
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00006.yaml",
+          "line": 3
+        }
+      ],
+      "tier": 1,
+      "status": "generated",
+      "deps": [
+        "P13.page"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/DepartmentController.java",
+        "backend/src/main/java/com/tcs/hr/service/DepartmentService.java",
+        "backend/src/main/java/com/tcs/hr/domain/Department.java",
+        "backend/src/main/java/com/tcs/hr/repository/DepartmentRepository.java",
+        "backend/src/main/java/com/tcs/hr/dto/DepartmentDtos.java",
+        "backend/src/main/java/com/tcs/hr/domain/Region.java",
+        "backend/src/main/java/com/tcs/hr/repository/RegionRepository.java",
+        "backend/src/main/java/com/tcs/hr/service/LovService.java",
+        "backend/src/main/java/com/tcs/hr/controller/LookupController.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/DepartmentIT.java"
+      ]
+    },
+    {
+      "id": "P7.page",
+      "kind": "page",
+      "name": "Task Details",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00007.yaml",
+        "line": 3
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00007.yaml",
+          "line": 3
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00007.yaml",
+          "line": 3
+        }
+      ],
+      "tier": 3,
+      "status": "generated",
+      "deps": [
+        "LOV.unified-task-list-lov-priority",
+        "TASK.request-approval"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/TaskController.java",
+        "backend/src/main/java/com/tcs/hr/service/TaskService.java",
+        "backend/src/main/java/com/tcs/hr/domain/Task.java",
+        "backend/src/main/java/com/tcs/hr/repository/TaskRepository.java",
+        "backend/src/main/java/com/tcs/hr/dto/TaskDtos.java",
+        "backend/src/main/java/com/tcs/hr/domain/TaskParameter.java",
+        "backend/src/main/java/com/tcs/hr/repository/TaskParameterRepository.java",
+        "backend/src/main/java/com/tcs/hr/domain/TaskComment.java",
+        "backend/src/main/java/com/tcs/hr/repository/TaskCommentRepository.java",
+        "backend/src/main/java/com/tcs/hr/domain/TaskHistory.java",
+        "backend/src/main/java/com/tcs/hr/repository/TaskHistoryRepository.java",
+        "backend/src/main/java/com/tcs/hr/workflow/TaskPolicy.java",
+        "backend/src/main/java/com/tcs/hr/workflow/TaskOperation.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A2",
+        "A10",
+        "A12",
+        "A13",
+        "A17",
+        "A20"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/TaskIT.java",
+        "backend/src/test/java/com/tcs/hr/workflow/TaskPolicyTest.java"
+      ]
+    },
+    {
+      "id": "P7.claim",
+      "kind": "process",
+      "name": "Claim",
+      "processType": "Human Task - Manage",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00007.yaml",
+        "line": 4090
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00007.yaml",
+          "line": 4090
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00007.yaml",
+          "line": 4090
+        }
+      ],
+      "tier": 3,
+      "status": "generated",
+      "deps": [
+        "P7.page"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/TaskController.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A2",
+        "A10",
+        "A12",
+        "A13",
+        "A17",
+        "A20"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/TaskIT.java",
+        "backend/src/test/java/com/tcs/hr/workflow/TaskPolicyTest.java"
+      ]
+    },
+    {
+      "id": "P7.approve",
+      "kind": "process",
+      "name": "Approve",
+      "processType": "Human Task - Manage",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00007.yaml",
+        "line": 4113
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00007.yaml",
+          "line": 4113
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00007.yaml",
+          "line": 4113
+        }
+      ],
+      "tier": 3,
+      "status": "generated",
+      "deps": [
+        "P7.page"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/TaskController.java",
+        "backend/src/main/java/com/tcs/hr/exception/GlobalExceptionHandler.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A2",
+        "A10",
+        "A12",
+        "A13",
+        "A17",
+        "A20",
+        "A22"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/TaskIT.java",
+        "backend/src/test/java/com/tcs/hr/workflow/TaskPolicyTest.java"
+      ]
+    },
+    {
+      "id": "P7.reject",
+      "kind": "process",
+      "name": "Reject",
+      "processType": "Human Task - Manage",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00007.yaml",
+        "line": 4139
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00007.yaml",
+          "line": 4139
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00007.yaml",
+          "line": 4139
+        }
+      ],
+      "tier": 3,
+      "status": "generated",
+      "deps": [
+        "P7.page"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/TaskController.java",
+        "backend/src/main/java/com/tcs/hr/exception/GlobalExceptionHandler.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A2",
+        "A10",
+        "A12",
+        "A13",
+        "A17",
+        "A20",
+        "A22"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/TaskIT.java",
+        "backend/src/test/java/com/tcs/hr/workflow/TaskPolicyTest.java"
+      ]
+    },
+    {
+      "id": "P7.release",
+      "kind": "process",
+      "name": "Release",
+      "processType": "Human Task - Manage",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00007.yaml",
+        "line": 4165
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00007.yaml",
+          "line": 4165
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00007.yaml",
+          "line": 4165
+        }
+      ],
+      "tier": 3,
+      "status": "generated",
+      "deps": [
+        "P7.page"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/TaskController.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A2",
+        "A10",
+        "A12",
+        "A13",
+        "A17",
+        "A20"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/TaskIT.java",
+        "backend/src/test/java/com/tcs/hr/workflow/TaskPolicyTest.java"
+      ]
+    },
+    {
+      "id": "P7.delegate",
+      "kind": "process",
+      "name": "Delegate",
+      "processType": "Human Task - Manage",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00007.yaml",
+        "line": 4191
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00007.yaml",
+          "line": 4191
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00007.yaml",
+          "line": 4191
+        }
+      ],
+      "tier": 3,
+      "status": "generated",
+      "deps": [
+        "P7.page"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/TaskController.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A2",
+        "A10",
+        "A12",
+        "A13",
+        "A17",
+        "A20",
+        "A22"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/TaskIT.java",
+        "backend/src/test/java/com/tcs/hr/workflow/TaskPolicyTest.java"
+      ]
+    },
+    {
+      "id": "P7.change-priority",
+      "kind": "process",
+      "name": "Change Priority",
+      "processType": "Human Task - Manage",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00007.yaml",
+        "line": 4218
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00007.yaml",
+          "line": 4218
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00007.yaml",
+          "line": 4218
+        }
+      ],
+      "tier": 3,
+      "status": "generated",
+      "deps": [
+        "P7.page"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/TaskController.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A2",
+        "A10",
+        "A12",
+        "A13",
+        "A17",
+        "A20"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/TaskIT.java",
+        "backend/src/test/java/com/tcs/hr/workflow/TaskPolicyTest.java"
+      ]
+    },
+    {
+      "id": "P7.change-due-date",
+      "kind": "process",
+      "name": "Change Due Date",
+      "processType": "Human Task - Manage",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00007.yaml",
+        "line": 4245
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00007.yaml",
+          "line": 4245
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00007.yaml",
+          "line": 4245
+        }
+      ],
+      "tier": 3,
+      "status": "generated",
+      "deps": [
+        "P7.page"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/TaskController.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A2",
+        "A10",
+        "A12",
+        "A13",
+        "A17",
+        "A20"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/TaskIT.java",
+        "backend/src/test/java/com/tcs/hr/workflow/TaskPolicyTest.java"
+      ]
+    },
+    {
+      "id": "P7.request-information",
+      "kind": "process",
+      "name": "Request Information",
+      "processType": "Human Task - Manage",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00007.yaml",
+        "line": 4272
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00007.yaml",
+          "line": 4272
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00007.yaml",
+          "line": 4272
+        }
+      ],
+      "tier": 3,
+      "status": "generated",
+      "deps": [
+        "P7.page"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/TaskController.java",
+        "backend/src/main/java/com/tcs/hr/service/TaskService.java",
+        "backend/src/main/java/com/tcs/hr/workflow/TaskPolicy.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A2",
+        "A10",
+        "A12",
+        "A20"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/TaskIT.java"
+      ]
+    },
+    {
+      "id": "P7.submit-information",
+      "kind": "process",
+      "name": "Submit Information",
+      "processType": "Human Task - Manage",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00007.yaml",
+        "line": 4299
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00007.yaml",
+          "line": 4299
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00007.yaml",
+          "line": 4299
+        }
+      ],
+      "tier": 3,
+      "status": "generated",
+      "deps": [
+        "P7.page"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/TaskController.java",
+        "backend/src/main/java/com/tcs/hr/service/TaskService.java",
+        "backend/src/main/java/com/tcs/hr/workflow/TaskPolicy.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A2",
+        "A10",
+        "A12",
+        "A20"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/TaskIT.java"
+      ]
+    },
+    {
+      "id": "P7.invite-participant",
+      "kind": "process",
+      "name": "Invite Participant",
+      "processType": "Human Task - Manage",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00007.yaml",
+        "line": 4326
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00007.yaml",
+          "line": 4326
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00007.yaml",
+          "line": 4326
+        }
+      ],
+      "tier": 3,
+      "status": "generated",
+      "deps": [
+        "P7.page"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/TaskController.java",
+        "backend/src/main/java/com/tcs/hr/dto/TaskDtos.java",
+        "backend/src/main/java/com/tcs/hr/service/TaskService.java",
+        "backend/src/main/java/com/tcs/hr/workflow/TaskPolicy.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A2",
+        "A10",
+        "A12",
+        "A20",
+        "A22"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/TaskIT.java"
+      ]
+    },
+    {
+      "id": "P7.remove-participant",
+      "kind": "process",
+      "name": "Remove Participant",
+      "processType": "Human Task - Manage",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00007.yaml",
+        "line": 4353
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00007.yaml",
+          "line": 4353
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00007.yaml",
+          "line": 4353
+        }
+      ],
+      "tier": 3,
+      "status": "generated",
+      "deps": [
+        "P7.page"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/TaskController.java",
+        "backend/src/main/java/com/tcs/hr/service/TaskService.java",
+        "backend/src/main/java/com/tcs/hr/workflow/TaskPolicy.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A2",
+        "A10",
+        "A12",
+        "A20",
+        "A22"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/TaskIT.java"
+      ]
+    },
+    {
+      "id": "P7.cancel-task",
+      "kind": "process",
+      "name": "Cancel Task",
+      "processType": "Human Task - Manage",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00007.yaml",
+        "line": 4380
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00007.yaml",
+          "line": 4380
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00007.yaml",
+          "line": 4380
+        }
+      ],
+      "tier": 3,
+      "status": "generated",
+      "deps": [
+        "P7.page"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/TaskController.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A2",
+        "A10",
+        "A12",
+        "A13",
+        "A17",
+        "A20"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/TaskIT.java",
+        "backend/src/test/java/com/tcs/hr/workflow/TaskPolicyTest.java"
+      ]
+    },
+    {
+      "id": "P7.renew-task",
+      "kind": "process",
+      "name": "Renew Task",
+      "processType": "Human Task - Manage",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00007.yaml",
+        "line": 4406
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00007.yaml",
+          "line": 4406
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00007.yaml",
+          "line": 4406
+        }
+      ],
+      "tier": 3,
+      "status": "pending",
+      "deps": [
+        "P7.page"
+      ],
+      "javaTargets": [],
+      "angularTargets": [],
+      "unresolved": [
+        "A12: The port does not produce expired or errored tasks; confirm how Renew Task would reconnect to the workflow."
+      ],
+      "openQuestions": [
+        "A12"
+      ]
+    },
+    {
+      "id": "P7.update-parameter",
+      "kind": "process",
+      "name": "Update Parameter",
+      "processType": "Human Task - Manage",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00007.yaml",
+        "line": 4433
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00007.yaml",
+          "line": 4433
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00007.yaml",
+          "line": 4433
+        }
+      ],
+      "tier": 3,
+      "status": "generated",
+      "deps": [
+        "P7.page"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/TaskController.java",
+        "backend/src/main/java/com/tcs/hr/dto/TaskDtos.java",
+        "backend/src/main/java/com/tcs/hr/service/TaskService.java",
+        "backend/src/main/java/com/tcs/hr/workflow/TaskPolicy.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A2",
+        "A10",
+        "A12",
+        "A20",
+        "A23"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/TaskIT.java"
+      ]
+    },
+    {
+      "id": "P7.set-success-message",
+      "kind": "process",
+      "name": "Set Success Message",
+      "processType": "Execute Code",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00007.yaml",
+        "line": 4461
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00007.yaml",
+          "line": 4461
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00007.yaml",
+          "line": 4461
+        }
+      ],
+      "tier": 3,
+      "status": "pending",
+      "deps": [
+        "P7.page"
+      ],
+      "javaTargets": [],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": []
+    },
+    {
+      "id": "P7.close-dialog",
+      "kind": "process",
+      "name": "Close Dialog",
+      "processType": "Close Dialog",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00007.yaml",
+        "line": 4482
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00007.yaml",
+          "line": 4482
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00007.yaml",
+          "line": 4482
+        }
+      ],
+      "tier": 1,
+      "status": "pending",
+      "deps": [
+        "P7.page"
+      ],
+      "javaTargets": [],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": []
+    },
+    {
+      "id": "P8.page",
+      "kind": "page",
+      "name": "Job Titles",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00008.yaml",
+        "line": 3
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00008.yaml",
+          "line": 3
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00008.yaml",
+          "line": 3
+        }
+      ],
+      "tier": 1,
+      "status": "generated",
+      "deps": [],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/JobController.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A5"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/JobIT.java"
+      ]
+    },
+    {
+      "id": "P8.job-titles-grid",
+      "kind": "region",
+      "name": "Job Titles grid",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00008.yaml",
+        "line": 621
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00008.yaml",
+          "line": 621
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00008.yaml",
+          "line": 620
+        }
+      ],
+      "tier": 1,
+      "status": "generated",
+      "deps": [
+        "P8.page"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/JobController.java",
+        "backend/src/main/java/com/tcs/hr/service/JobService.java",
+        "backend/src/main/java/com/tcs/hr/domain/Job.java",
+        "backend/src/main/java/com/tcs/hr/repository/JobRepository.java",
+        "backend/src/main/java/com/tcs/hr/domain/JobDetailsView.java",
+        "backend/src/main/java/com/tcs/hr/repository/JobDetailsViewRepository.java",
+        "backend/src/main/java/com/tcs/hr/dto/JobDtos.java",
+        "backend/src/main/java/com/tcs/hr/domain/JobHistory.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [
+        "A5: JOB_DETAILS_VIEW rebuilt from jobs, employees and job_history; proposed CURRENT_EMPLOYEES, PAST_EMPLOYEES, MIN_SALARY, AVG_SALARY and MAX_SALARY rules await owner approval"
+      ],
+      "openQuestions": [
+        "A5"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/JobIT.java"
+      ]
+    },
+    {
+      "id": "P9.page",
+      "kind": "page",
+      "name": "Charts",
+      "app": [
+        "f101"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00009.yaml",
+        "line": 3
+      },
+      "tier": 1,
+      "status": "generated",
+      "deps": [],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/ChartsController.java",
+        "backend/src/main/java/com/tcs/hr/service/DashboardService.java",
+        "backend/src/main/java/com/tcs/hr/dto/DashboardDtos.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/DashboardIT.java"
+      ]
+    },
+    {
+      "id": "P10.page",
+      "kind": "page",
+      "name": "Employee Drill Down",
+      "app": [
+        "f101"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00010.yaml",
+        "line": 3
+      },
+      "tier": 1,
+      "status": "generated",
+      "deps": [
+        "LOV.jobs",
+        "LOV.departments"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/DashboardController.java",
+        "backend/src/main/java/com/tcs/hr/service/DrillDownService.java",
+        "backend/src/main/java/com/tcs/hr/dto/DrillDownEmployee.java",
+        "backend/src/main/java/com/tcs/hr/domain/Employee.java",
+        "backend/src/main/java/com/tcs/hr/service/EmployeeService.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/DrillDownIT.java"
+      ]
+    },
+    {
+      "id": "P11.page",
+      "kind": "page",
+      "name": "Locations",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00011.yaml",
+        "line": 3
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00011.yaml",
+          "line": 3
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00011.yaml",
+          "line": 3
+        }
+      ],
+      "tier": 1,
+      "status": "generated",
+      "deps": [
+        "P14.page"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/LocationController.java",
+        "backend/src/main/java/com/tcs/hr/service/LocationService.java",
+        "backend/src/main/java/com/tcs/hr/domain/Location.java",
+        "backend/src/main/java/com/tcs/hr/repository/LocationRepository.java",
+        "backend/src/main/java/com/tcs/hr/dto/LocationDtos.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/LocationIT.java"
+      ]
+    },
+    {
+      "id": "P13.page",
+      "kind": "page",
+      "name": "Department Form",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00013.yaml",
+        "line": 3
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00013.yaml",
+          "line": 3
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00013.yaml",
+          "line": 3
+        }
+      ],
+      "tier": 2,
+      "status": "generated",
+      "deps": [
+        "LOV.managers",
+        "LOV.locations"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/DepartmentController.java",
+        "backend/src/main/java/com/tcs/hr/dto/DepartmentDtos.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A21"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/DepartmentIT.java"
+      ]
+    },
+    {
+      "id": "P13.initialize-form-department-form",
+      "kind": "process",
+      "name": "Initialize form Department Form",
+      "processType": "Form - Initialization",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00013.yaml",
+        "line": 541
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00013.yaml",
+          "line": 541
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00013.yaml",
+          "line": 530
+        }
+      ],
+      "tier": 1,
+      "status": "generated",
+      "deps": [
+        "P13.page"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/DepartmentController.java",
+        "backend/src/main/java/com/tcs/hr/dto/DepartmentDtos.java",
+        "backend/src/main/java/com/tcs/hr/service/DepartmentService.java",
+        "backend/src/main/java/com/tcs/hr/domain/Department.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A21"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/DepartmentIT.java"
+      ]
+    },
+    {
+      "id": "P13.process-form-department-form",
+      "kind": "process",
+      "name": "Process form Department Form",
+      "processType": "Form - Automatic Row Processing (DML)",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00013.yaml",
+        "line": 554
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00013.yaml",
+          "line": 554
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00013.yaml",
+          "line": 543
+        }
+      ],
+      "tier": 2,
+      "status": "generated",
+      "deps": [
+        "P13.page"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/DepartmentController.java",
+        "backend/src/main/java/com/tcs/hr/dto/DepartmentDtos.java",
+        "backend/src/main/java/com/tcs/hr/service/DepartmentService.java",
+        "backend/src/main/java/com/tcs/hr/support/RowVersion.java",
+        "backend/src/main/java/com/tcs/hr/exception/ApexMessages.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A21",
+        "A27"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/DepartmentIT.java"
+      ]
+    },
+    {
+      "id": "P13.close-dialog",
+      "kind": "process",
+      "name": "Close Dialog",
+      "processType": "Close Dialog",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00013.yaml",
+        "line": 576
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00013.yaml",
+          "line": 576
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00013.yaml",
+          "line": 565
+        }
+      ],
+      "tier": 1,
+      "status": "pending",
+      "deps": [
+        "P13.page"
+      ],
+      "javaTargets": [],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": []
+    },
+    {
+      "id": "P14.page",
+      "kind": "page",
+      "name": "Location Form",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00014.yaml",
+        "line": 3
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00014.yaml",
+          "line": 3
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00014.yaml",
+          "line": 3
+        }
+      ],
+      "tier": 2,
+      "status": "generated",
+      "deps": [
+        "LOV.countries"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/LocationController.java",
+        "backend/src/main/java/com/tcs/hr/dto/LocationDtos.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A21"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/LocationIT.java"
+      ]
+    },
+    {
+      "id": "P14.initialize-form-location-form",
+      "kind": "process",
+      "name": "Initialize form Location Form",
+      "processType": "Form - Initialization",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00014.yaml",
+        "line": 771
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00014.yaml",
+          "line": 771
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00014.yaml",
+          "line": 760
+        }
+      ],
+      "tier": 1,
+      "status": "generated",
+      "deps": [
+        "P14.page"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/LocationController.java",
+        "backend/src/main/java/com/tcs/hr/dto/LocationDtos.java",
+        "backend/src/main/java/com/tcs/hr/service/LocationService.java",
+        "backend/src/main/java/com/tcs/hr/domain/Location.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A21"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/LocationIT.java"
+      ]
+    },
+    {
+      "id": "P14.process-form-location-form",
+      "kind": "process",
+      "name": "Process form Location Form",
+      "processType": "Form - Automatic Row Processing (DML)",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00014.yaml",
+        "line": 784
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00014.yaml",
+          "line": 784
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00014.yaml",
+          "line": 773
+        }
+      ],
+      "tier": 2,
+      "status": "generated",
+      "deps": [
+        "P14.page"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/LocationController.java",
+        "backend/src/main/java/com/tcs/hr/dto/LocationDtos.java",
+        "backend/src/main/java/com/tcs/hr/service/LocationService.java",
+        "backend/src/main/java/com/tcs/hr/support/RowVersion.java",
+        "backend/src/main/java/com/tcs/hr/exception/ApexMessages.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A21",
+        "A27"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/LocationIT.java"
+      ]
+    },
+    {
+      "id": "P14.close-dialog",
+      "kind": "process",
+      "name": "Close Dialog",
+      "processType": "Close Dialog",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00014.yaml",
+        "line": 806
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00014.yaml",
+          "line": 806
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00014.yaml",
+          "line": 795
+        }
+      ],
+      "tier": 1,
+      "status": "pending",
+      "deps": [
+        "P14.page"
+      ],
+      "javaTargets": [],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": []
+    },
+    {
+      "id": "P15.page",
+      "kind": "page",
+      "name": "Requests",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00015.yaml",
+        "line": 3
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00015.yaml",
+          "line": 3
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00015.yaml",
+          "line": 3
+        }
+      ],
+      "tier": 1,
+      "status": "generated",
+      "deps": [
+        "P16.page",
+        "LOV.employees"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/RequestController.java",
+        "backend/src/main/java/com/tcs/hr/service/RequestService.java",
+        "backend/src/main/java/com/tcs/hr/domain/Request.java",
+        "backend/src/main/java/com/tcs/hr/repository/RequestRepository.java",
+        "backend/src/main/java/com/tcs/hr/dto/RequestDto.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A4"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/RequestIT.java"
+      ]
+    },
+    {
+      "id": "P16.page",
+      "kind": "page",
+      "name": "Request Form",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00016.yaml",
+        "line": 3
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00016.yaml",
+          "line": 3
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00016.yaml",
+          "line": 3
+        }
+      ],
+      "tier": 3,
+      "status": "generated",
+      "deps": [
+        "LOV.employees"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/RequestController.java",
+        "backend/src/main/java/com/tcs/hr/dto/RequestInput.java",
+        "backend/src/main/java/com/tcs/hr/workflow/WorkflowService.java",
+        "backend/src/main/java/com/tcs/hr/domain/RequestStatus.java",
+        "backend/src/main/java/com/tcs/hr/service/LovService.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A4",
+        "A15",
+        "A16",
+        "A8",
+        "A20",
+        "A21",
+        "A26"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/RequestIT.java"
+      ]
+    },
+    {
+      "id": "P16.initialize-form",
+      "kind": "process",
+      "name": "Initialize Form",
+      "processType": "Form - Initialization",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00016.yaml",
+        "line": 844
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00016.yaml",
+          "line": 844
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00016.yaml",
+          "line": 826
+        }
+      ],
+      "tier": 1,
+      "status": "generated",
+      "deps": [
+        "P16.page"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/RequestController.java",
+        "backend/src/main/java/com/tcs/hr/dto/RequestInput.java",
+        "backend/src/main/java/com/tcs/hr/workflow/WorkflowService.java",
+        "backend/src/main/java/com/tcs/hr/service/RequestService.java",
+        "backend/src/main/java/com/tcs/hr/domain/Request.java",
+        "backend/src/main/java/com/tcs/hr/dto/RequestDto.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A4",
+        "A8",
+        "A20",
+        "A21"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/RequestIT.java"
+      ]
+    },
+    {
+      "id": "P16.process-form",
+      "kind": "process",
+      "name": "Process Form",
+      "processType": "Form - Automatic Row Processing (DML)",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00016.yaml",
+        "line": 857
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00016.yaml",
+          "line": 857
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00016.yaml",
+          "line": 839
+        }
+      ],
+      "tier": 2,
+      "status": "generated",
+      "deps": [
+        "P16.page"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/RequestController.java",
+        "backend/src/main/java/com/tcs/hr/dto/RequestInput.java",
+        "backend/src/main/java/com/tcs/hr/workflow/WorkflowService.java",
+        "backend/src/main/java/com/tcs/hr/service/RequestService.java",
+        "backend/src/main/java/com/tcs/hr/workflow/TransitionTable.java",
+        "backend/src/main/java/com/tcs/hr/support/RowVersion.java",
+        "backend/src/main/java/com/tcs/hr/exception/ApexMessages.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A4",
+        "A8",
+        "A20",
+        "A21",
+        "A27",
+        "A28"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/RequestIT.java"
+      ]
+    },
+    {
+      "id": "P16.close-dialog",
+      "kind": "process",
+      "name": "Close Dialog",
+      "processType": "Close Dialog",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00016.yaml",
+        "line": 879
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00016.yaml",
+          "line": 879
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00016.yaml",
+          "line": 861
+        }
+      ],
+      "tier": 1,
+      "status": "pending",
+      "deps": [
+        "P16.page"
+      ],
+      "javaTargets": [],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": []
+    },
+    {
+      "id": "P16.request-workflow",
+      "kind": "process",
+      "name": "Request Workflow",
+      "processType": "Workflow",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00016.yaml",
+        "line": 897
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00016.yaml",
+          "line": 897
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00016.yaml",
+          "line": 879
+        }
+      ],
+      "tier": 3,
+      "status": "generated",
+      "deps": [
+        "P16.page",
+        "WF.request-workflow"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/RequestController.java",
+        "backend/src/main/java/com/tcs/hr/dto/RequestInput.java",
+        "backend/src/main/java/com/tcs/hr/workflow/WorkflowService.java",
+        "backend/src/main/java/com/tcs/hr/service/RequestService.java",
+        "backend/src/main/java/com/tcs/hr/workflow/RequestWorkflowEngine.java",
+        "backend/src/main/java/com/tcs/hr/workflow/WorkflowRules.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A8",
+        "A4",
+        "A20",
+        "A21",
+        "A25",
+        "A28"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/RequestIT.java"
+      ]
+    },
+    {
+      "id": "P17.page",
+      "kind": "page",
+      "name": "Calendar",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00017.yaml",
+        "line": 3
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00017.yaml",
+          "line": 3
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00017.yaml",
+          "line": 3
+        }
+      ],
+      "tier": 1,
+      "status": "generated",
+      "deps": [],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/CalendarController.java",
+        "backend/src/main/java/com/tcs/hr/service/CalendarService.java",
+        "backend/src/main/java/com/tcs/hr/dto/CalendarEvent.java",
+        "backend/src/main/java/com/tcs/hr/domain/Request.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A29"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/CalendarIT.java"
+      ]
+    },
+    {
+      "id": "P18.page",
+      "kind": "page",
+      "name": "Workflows",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00018.yaml",
+        "line": 3
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00018.yaml",
+          "line": 3
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00018.yaml",
+          "line": 3
+        }
+      ],
+      "tier": 3,
+      "status": "generated",
+      "deps": [
+        "P19.page",
+        "LOV.workflow-console-lov-workflow-state",
+        "LOV.workflow-console-lov-initiated",
+        "WF.request-workflow",
+        "AUTHZ.admin-auth-scheme"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/WorkflowController.java",
+        "backend/src/main/java/com/tcs/hr/workflow/WorkflowConsoleService.java",
+        "backend/src/main/java/com/tcs/hr/domain/WorkflowInstance.java",
+        "backend/src/main/java/com/tcs/hr/repository/WorkflowInstanceRepository.java",
+        "backend/src/main/java/com/tcs/hr/dto/WorkflowDtos.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A2",
+        "A12",
+        "A13"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/WorkflowIT.java"
+      ]
+    },
+    {
+      "id": "P19.page",
+      "kind": "page",
+      "name": "Workflow Form",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00019.yaml",
+        "line": 3
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00019.yaml",
+          "line": 3
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00019.yaml",
+          "line": 3
+        }
+      ],
+      "tier": 3,
+      "status": "generated",
+      "deps": [
+        "WF.request-workflow"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/WorkflowController.java",
+        "backend/src/main/java/com/tcs/hr/workflow/WorkflowConsoleService.java",
+        "backend/src/main/java/com/tcs/hr/dto/WorkflowDtos.java",
+        "backend/src/main/java/com/tcs/hr/domain/WorkflowInstance.java",
+        "backend/src/main/java/com/tcs/hr/domain/WorkflowActivity.java",
+        "backend/src/main/java/com/tcs/hr/repository/WorkflowActivityRepository.java",
+        "backend/src/main/java/com/tcs/hr/domain/WorkflowAudit.java",
+        "backend/src/main/java/com/tcs/hr/repository/WorkflowAuditRepository.java",
+        "backend/src/main/java/com/tcs/hr/workflow/RequestWorkflowEngine.java",
+        "backend/src/main/java/com/tcs/hr/domain/WorkflowVariable.java",
+        "backend/src/main/java/com/tcs/hr/repository/WorkflowVariableRepository.java",
+        "backend/src/main/java/com/tcs/hr/workflow/WorkflowService.java",
+        "backend/src/main/java/com/tcs/hr/service/RequestService.java",
+        "backend/src/main/java/com/tcs/hr/controller/RequestController.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A12",
+        "A13",
+        "A2"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/WorkflowIT.java"
+      ]
+    },
+    {
+      "id": "P19.update-variable",
+      "kind": "process",
+      "name": "Update Variable",
+      "processType": "Execute Code",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00019.yaml",
+        "line": 2081
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00019.yaml",
+          "line": 2081
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00019.yaml",
+          "line": 2081
+        }
+      ],
+      "tier": 3,
+      "status": "generated",
+      "deps": [
+        "P19.page"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/WorkflowController.java",
+        "backend/src/main/java/com/tcs/hr/workflow/WorkflowConsoleService.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A2",
+        "A12",
+        "A13",
+        "A24"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/WorkflowIT.java"
+      ]
+    },
+    {
+      "id": "P19.suspend",
+      "kind": "process",
+      "name": "Suspend",
+      "processType": "Workflow",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00019.yaml",
+        "line": 2114
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00019.yaml",
+          "line": 2114
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00019.yaml",
+          "line": 2114
+        }
+      ],
+      "tier": 3,
+      "status": "generated",
+      "deps": [
+        "P19.page"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/WorkflowController.java",
+        "backend/src/main/java/com/tcs/hr/workflow/WorkflowConsoleService.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A2",
+        "A12",
+        "A13",
+        "A24"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/WorkflowIT.java"
+      ]
+    },
+    {
+      "id": "P19.resume",
+      "kind": "process",
+      "name": "Resume",
+      "processType": "Workflow",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00019.yaml",
+        "line": 2140
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00019.yaml",
+          "line": 2140
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00019.yaml",
+          "line": 2140
+        }
+      ],
+      "tier": 3,
+      "status": "generated",
+      "deps": [
+        "P19.page"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/WorkflowController.java",
+        "backend/src/main/java/com/tcs/hr/workflow/WorkflowConsoleService.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A2",
+        "A12",
+        "A13",
+        "A24"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/WorkflowIT.java"
+      ]
+    },
+    {
+      "id": "P19.terminate",
+      "kind": "process",
+      "name": "Terminate",
+      "processType": "Workflow",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00019.yaml",
+        "line": 2166
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00019.yaml",
+          "line": 2166
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00019.yaml",
+          "line": 2166
+        }
+      ],
+      "tier": 3,
+      "status": "generated",
+      "deps": [
+        "P19.page"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/WorkflowController.java",
+        "backend/src/main/java/com/tcs/hr/workflow/WorkflowConsoleService.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A2",
+        "A12",
+        "A13",
+        "A24"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/WorkflowIT.java"
+      ]
+    },
+    {
+      "id": "P19.retry",
+      "kind": "process",
+      "name": "Retry",
+      "processType": "Workflow",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00019.yaml",
+        "line": 2192
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00019.yaml",
+          "line": 2192
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00019.yaml",
+          "line": 2192
+        }
+      ],
+      "tier": 3,
+      "status": "generated",
+      "deps": [
+        "P19.page"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/WorkflowController.java",
+        "backend/src/main/java/com/tcs/hr/workflow/WorkflowConsoleService.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A2",
+        "A12",
+        "A13",
+        "A24"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/WorkflowIT.java"
+      ]
+    },
+    {
+      "id": "P19.close-dialog",
+      "kind": "process",
+      "name": "Close Dialog",
+      "processType": "Close Dialog",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00019.yaml",
+        "line": 2218
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00019.yaml",
+          "line": 2218
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00019.yaml",
+          "line": 2218
+        }
+      ],
+      "tier": 1,
+      "status": "pending",
+      "deps": [
+        "P19.page"
+      ],
+      "javaTargets": [],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": []
+    },
+    {
+      "id": "P21.page",
+      "kind": "page",
+      "name": "Tasks",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00021.yaml",
+        "line": 3
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00021.yaml",
+          "line": 3
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00021.yaml",
+          "line": 3
+        }
+      ],
+      "tier": 3,
+      "status": "generated",
+      "deps": [
+        "LOV.unified-task-list-lov-due",
+        "LOV.unified-task-list-lov-type",
+        "LOV.unified-task-list-lov-priority",
+        "LOV.unified-task-list-lov-state",
+        "LOV.unified-task-list-lov-initiated",
+        "TASK.request-approval",
+        "AUTHZ.admin-auth-scheme"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/TaskController.java",
+        "backend/src/main/java/com/tcs/hr/service/TaskService.java",
+        "backend/src/main/java/com/tcs/hr/domain/Task.java",
+        "backend/src/main/java/com/tcs/hr/dto/TaskDtos.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A2",
+        "A10",
+        "A12",
+        "A13"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/TaskIT.java"
+      ]
+    },
+    {
+      "id": "P22.page",
+      "kind": "page",
+      "name": "Quick Edit",
+      "app": [
+        "f101"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00022.yaml",
+        "line": 3
+      },
+      "tier": 3,
+      "riskReason": "writes salary or commission data",
+      "status": "generated",
+      "deps": [
+        "LOV.jobs",
+        "LOV.managers",
+        "LOV.departments"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/EmployeeController.java",
+        "backend/src/main/java/com/tcs/hr/dto/EmployeeGridRow.java",
+        "backend/src/main/java/com/tcs/hr/service/EmployeeService.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A7",
+        "A19",
+        "A20",
+        "A21"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/EmployeeBatchIT.java",
+        "backend/src/test/java/com/tcs/hr/controller/EmployeeIT.java"
+      ]
+    },
+    {
+      "id": "P22.quick-edit-save-interactive-grid-data",
+      "kind": "process",
+      "name": "Quick Edit - Save Interactive Grid Data",
+      "processType": "Interactive Grid - Automatic Row Processing (DML)",
+      "app": [
+        "f101"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00022.yaml",
+        "line": 839
+      },
+      "tier": 3,
+      "riskReason": "writes salary or commission data",
+      "status": "generated",
+      "deps": [
+        "P22.page"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/EmployeeController.java",
+        "backend/src/main/java/com/tcs/hr/dto/EmployeeGridRow.java",
+        "backend/src/main/java/com/tcs/hr/service/EmployeeService.java",
+        "backend/src/main/java/com/tcs/hr/dto/EmployeeBatchRequest.java",
+        "backend/src/main/java/com/tcs/hr/dto/EmployeeBatchResponse.java",
+        "backend/src/main/java/com/tcs/hr/dto/EmployeeDto.java",
+        "backend/src/main/java/com/tcs/hr/domain/Employee.java",
+        "backend/src/main/java/com/tcs/hr/support/RowVersion.java",
+        "backend/src/main/java/com/tcs/hr/exception/ApexMessages.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A19",
+        "A20",
+        "A21",
+        "A27",
+        "A29"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/EmployeeBatchIT.java",
+        "backend/src/test/java/com/tcs/hr/controller/EmployeeIT.java"
+      ]
+    },
+    {
+      "id": "P9999.page",
+      "kind": "page",
+      "name": "Login Page",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p09999.yaml",
+        "line": 3
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p09999.yaml",
+          "line": 3
+        },
+        {
+          "file": "export/f102/readable/application/pages/p09999.yaml",
+          "line": 3
+        }
+      ],
+      "tier": 3,
+      "status": "generated",
+      "deps": [
+        "AUTHN.oracle-apex-accounts"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/AuthController.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A2",
+        "A7"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/AuthIT.java"
+      ]
+    },
+    {
+      "id": "P9999.login",
+      "kind": "process",
+      "name": "Login",
+      "processType": "Invoke API",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p09999.yaml",
+        "line": 281
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p09999.yaml",
+          "line": 281
+        },
+        {
+          "file": "export/f102/readable/application/pages/p09999.yaml",
+          "line": 281
+        }
+      ],
+      "tier": 3,
+      "status": "generated",
+      "deps": [
+        "P9999.page"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/AuthController.java",
+        "backend/src/main/java/com/tcs/hr/service/AuthService.java",
+        "backend/src/main/java/com/tcs/hr/dto/LoginRequest.java",
+        "backend/src/main/java/com/tcs/hr/dto/LoginResponse.java",
+        "backend/src/main/java/com/tcs/hr/dto/UserInfo.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A2",
+        "A30"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/AuthIT.java"
+      ]
+    },
+    {
+      "id": "P9999.set-username-cookie",
+      "kind": "process",
+      "name": "Set Username Cookie",
+      "processType": "Invoke API",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p09999.yaml",
+        "line": 353
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p09999.yaml",
+          "line": 353
+        },
+        {
+          "file": "export/f102/readable/application/pages/p09999.yaml",
+          "line": 353
+        }
+      ],
+      "tier": 3,
+      "status": "pending",
+      "deps": [
+        "P9999.page"
+      ],
+      "javaTargets": [],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": []
+    },
+    {
+      "id": "P9999.get-username-cookie",
+      "kind": "process",
+      "name": "Get Username Cookie",
+      "processType": "Execute Code",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p09999.yaml",
+        "line": 410
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p09999.yaml",
+          "line": 410
+        },
+        {
+          "file": "export/f102/readable/application/pages/p09999.yaml",
+          "line": 410
+        }
+      ],
+      "tier": 3,
+      "status": "pending",
+      "deps": [
+        "P9999.page"
+      ],
+      "javaTargets": [],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": []
+    },
+    {
+      "id": "P9999.clear-page-s-cache",
+      "kind": "process",
+      "name": "Clear Page(s) Cache",
+      "processType": "Clear Session State",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p09999.yaml",
+        "line": 429
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p09999.yaml",
+          "line": 429
+        },
+        {
+          "file": "export/f102/readable/application/pages/p09999.yaml",
+          "line": 429
+        }
+      ],
+      "tier": 3,
+      "status": "pending",
+      "deps": [
+        "P9999.page"
+      ],
+      "javaTargets": [],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": []
+    },
+    {
+      "id": "WF.request-workflow",
+      "kind": "workflow",
+      "name": "Request Workflow",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/shared_components/workflows.yaml",
+        "line": 2
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/shared_components/workflows.yaml",
+          "line": 2
+        },
+        {
+          "file": "export/f102/readable/application/shared_components/workflows.yaml",
+          "line": 2
+        }
+      ],
+      "tier": 3,
+      "status": "generated",
+      "deps": [
+        "WF.request-workflow.f101.version-1-4",
+        "WF.request-workflow.f101.version-1-3",
+        "WF.request-workflow.f102.version-1-2",
+        "WF.request-workflow.f102.version-1-1"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/workflow/WorkflowService.java",
+        "backend/src/main/java/com/tcs/hr/workflow/TransitionTable.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A8",
+        "A9",
+        "A12",
+        "A17",
+        "A1",
+        "A20"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/RequestIT.java",
+        "backend/src/test/java/com/tcs/hr/controller/TaskIT.java",
+        "backend/src/test/java/com/tcs/hr/workflow/WorkflowRulesTest.java",
+        "backend/src/test/java/com/tcs/hr/workflow/TransitionTableTest.java"
+      ]
+    },
+    {
+      "id": "WF.request-workflow.f101.version-1-4",
+      "kind": "workflow-version",
+      "name": "f101 Version 1.4",
+      "app": [
+        "f101"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/shared_components/workflows.yaml",
+        "line": 41
+      },
+      "tier": 3,
+      "status": "pending",
+      "deps": [
+        "TASK.request-approval"
+      ],
+      "javaTargets": [],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A8",
+        "A17"
+      ]
+    },
+    {
+      "id": "WF.request-workflow.f101.version-1-3",
+      "kind": "workflow-version",
+      "name": "f101 Version 1.3",
+      "app": [
+        "f101"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/shared_components/workflows.yaml",
+        "line": 450
+      },
+      "tier": 3,
+      "status": "generated",
+      "deps": [
+        "TASK.request-approval"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/workflow/WorkflowService.java",
+        "backend/src/main/java/com/tcs/hr/workflow/TransitionTable.java",
+        "backend/src/main/java/com/tcs/hr/workflow/RequestWorkflowEngine.java",
+        "backend/src/main/java/com/tcs/hr/domain/RequestStatus.java",
+        "backend/src/main/java/com/tcs/hr/domain/RequestStatusTransition.java",
+        "backend/src/main/java/com/tcs/hr/repository/RequestStatusTransitionRepository.java",
+        "backend/src/main/java/com/tcs/hr/domain/WorkflowInstance.java",
+        "backend/src/main/java/com/tcs/hr/workflow/WorkflowRules.java",
+        "backend/src/main/java/com/tcs/hr/domain/WorkflowActivity.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A8",
+        "A17",
+        "A1",
+        "A20",
+        "A28"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/RequestIT.java",
+        "backend/src/test/java/com/tcs/hr/controller/TaskIT.java",
+        "backend/src/test/java/com/tcs/hr/workflow/WorkflowRulesTest.java",
+        "backend/src/test/java/com/tcs/hr/workflow/TransitionTableTest.java"
+      ]
+    },
+    {
+      "id": "WF.request-workflow.f102.version-1-2",
+      "kind": "workflow-version",
+      "name": "f102 Version 1.2",
+      "app": [
+        "f102"
+      ],
+      "source": {
+        "file": "export/f102/readable/application/shared_components/workflows.yaml",
+        "line": 41
+      },
+      "tier": 3,
+      "status": "pending",
+      "deps": [
+        "TASK.request-approval"
+      ],
+      "javaTargets": [],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A8",
+        "A17"
+      ]
+    },
+    {
+      "id": "WF.request-workflow.f102.version-1-1",
+      "kind": "workflow-version",
+      "name": "f102 Version 1.1",
+      "app": [
+        "f102"
+      ],
+      "source": {
+        "file": "export/f102/readable/application/shared_components/workflows.yaml",
+        "line": 450
+      },
+      "tier": 3,
+      "status": "pending",
+      "deps": [
+        "TASK.request-approval"
+      ],
+      "javaTargets": [],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A8",
+        "A17"
+      ]
+    },
+    {
+      "id": "TASK.request-approval",
+      "kind": "task-definition",
+      "name": "Request Approval",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/shared_components/task_definitions.yaml",
+        "line": 2
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/shared_components/task_definitions.yaml",
+          "line": 2
+        },
+        {
+          "file": "export/f102/readable/application/shared_components/task_definitions.yaml",
+          "line": 2
+        }
+      ],
+      "tier": 3,
+      "status": "generated",
+      "deps": [
+        "P7.page"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/workflow/WorkflowService.java",
+        "backend/src/main/java/com/tcs/hr/workflow/TransitionTable.java",
+        "backend/src/main/java/com/tcs/hr/workflow/RequestWorkflowEngine.java",
+        "backend/src/main/java/com/tcs/hr/domain/TaskParameter.java",
+        "backend/src/main/java/com/tcs/hr/domain/Task.java",
+        "backend/src/main/java/com/tcs/hr/workflow/TaskPolicy.java",
+        "backend/src/main/java/com/tcs/hr/service/TaskService.java",
+        "backend/src/main/java/com/tcs/hr/security/Role.java",
+        "backend/src/main/java/com/tcs/hr/security/SeedPasswordOverride.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A9",
+        "A10",
+        "A17",
+        "A1",
+        "A8",
+        "A20"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/RequestIT.java",
+        "backend/src/test/java/com/tcs/hr/controller/TaskIT.java",
+        "backend/src/test/java/com/tcs/hr/workflow/WorkflowRulesTest.java",
+        "backend/src/test/java/com/tcs/hr/workflow/TransitionTableTest.java"
+      ]
+    },
+    {
+      "id": "JOB.purge-tasks",
+      "kind": "scheduled-job",
+      "name": "sql/purge_tasks.sql",
+      "app": [
+        "f101"
+      ],
+      "source": {
+        "file": "sql/purge_tasks.sql",
+        "line": 1
+      },
+      "tier": 3,
+      "status": "generated",
+      "deps": [
+        "WF.request-workflow"
+      ],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/job/PurgeJob.java",
+        "backend/src/main/java/com/tcs/hr/job/PurgeService.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A11",
+        "A13"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/job/PurgeIT.java"
+      ]
+    },
+    {
+      "id": "AUTHZ.admin-auth-scheme",
+      "kind": "authorization-scheme",
+      "name": "Admin Auth Scheme",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/shared_components/authorizations.yaml",
+        "line": 2
+      },
+      "tier": 3,
+      "status": "generated",
+      "deps": [],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/security/SecurityConfig.java",
+        "backend/src/main/java/com/tcs/hr/service/NavigationService.java",
+        "backend/src/main/java/com/tcs/hr/security/Role.java",
+        "backend/src/main/java/com/tcs/hr/security/SeedPasswordOverride.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A2",
+        "A31"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/security/SecurityWiringIT.java"
+      ]
+    },
+    {
+      "id": "AUTHZ.user-auth-scheme",
+      "kind": "authorization-scheme",
+      "name": "User Auth Scheme",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/shared_components/authorizations.yaml",
+        "line": 20
+      },
+      "tier": 3,
+      "status": "generated",
+      "deps": [],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/security/SecurityConfig.java",
+        "backend/src/main/java/com/tcs/hr/security/Role.java",
+        "backend/src/main/java/com/tcs/hr/security/SeedPasswordOverride.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A2",
+        "A31"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/security/SecurityWiringIT.java"
+      ]
+    },
+    {
+      "id": "AUTHN.no-authentication",
+      "kind": "authentication-scheme",
+      "name": "No Authentication",
+      "app": [
+        "f101"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/shared_components/authentications.yaml",
+        "line": 2
+      },
+      "tier": 3,
+      "status": "generated",
+      "deps": [],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/security/SecurityConfig.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A7"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/security/SecurityWiringIT.java"
+      ]
+    },
+    {
+      "id": "AUTHN.oracle-apex-accounts",
+      "kind": "authentication-scheme",
+      "name": "Oracle APEX Accounts",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/shared_components/authentications.yaml",
+        "line": 20
+      },
+      "tier": 3,
+      "status": "generated",
+      "deps": [],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/AuthController.java",
+        "backend/src/main/java/com/tcs/hr/security/SecurityConfig.java",
+        "backend/src/main/java/com/tcs/hr/domain/AppUser.java",
+        "backend/src/main/java/com/tcs/hr/repository/AppUserRepository.java",
+        "backend/src/main/java/com/tcs/hr/security/AppUserDetailsService.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A2",
+        "A7",
+        "A6",
+        "A31"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/AuthIT.java",
+        "backend/src/test/java/com/tcs/hr/security/SecurityWiringIT.java"
+      ]
+    },
+    {
+      "id": "AUTHN.jwt",
+      "kind": "authentication-scheme",
+      "name": "JWT",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/shared_components/authentications.yaml",
+        "line": 40
+      },
+      "tier": 3,
+      "status": "generated",
+      "deps": [],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/AuthController.java",
+        "backend/src/main/java/com/tcs/hr/security/SecurityConfig.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A6",
+        "A2"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/AuthIT.java",
+        "backend/src/test/java/com/tcs/hr/security/SecurityWiringIT.java"
+      ]
+    },
+    {
+      "id": "LOV.managers",
+      "kind": "lov",
+      "name": "MANAGERS",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/shared_components/lovs.yaml",
+        "line": 2
+      },
+      "tier": 1,
+      "status": "generated",
+      "deps": [],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/LookupController.java",
+        "backend/src/main/java/com/tcs/hr/service/LovService.java",
+        "backend/src/main/java/com/tcs/hr/dto/LovItem.java",
+        "backend/src/main/java/com/tcs/hr/service/EmployeeLabels.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A13"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/LookupIT.java"
+      ]
+    },
+    {
+      "id": "LOV.locations",
+      "kind": "lov",
+      "name": "LOCATIONS",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/shared_components/lovs.yaml",
+        "line": 27
+      },
+      "tier": 1,
+      "status": "generated",
+      "deps": [],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/LookupController.java",
+        "backend/src/main/java/com/tcs/hr/service/LovService.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A13"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/LookupIT.java"
+      ]
+    },
+    {
+      "id": "LOV.countries",
+      "kind": "lov",
+      "name": "COUNTRIES",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/shared_components/lovs.yaml",
+        "line": 55
+      },
+      "tier": 1,
+      "status": "generated",
+      "deps": [],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/LookupController.java",
+        "backend/src/main/java/com/tcs/hr/domain/Country.java",
+        "backend/src/main/java/com/tcs/hr/repository/CountryRepository.java",
+        "backend/src/main/java/com/tcs/hr/service/LovService.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A13"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/LookupIT.java"
+      ]
+    },
+    {
+      "id": "LOV.employees",
+      "kind": "lov",
+      "name": "EMPLOYEES",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/shared_components/lovs.yaml",
+        "line": 75
+      },
+      "tier": 1,
+      "status": "generated",
+      "deps": [],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/LookupController.java",
+        "backend/src/main/java/com/tcs/hr/service/LovService.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A13"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/LookupIT.java"
+      ]
+    },
+    {
+      "id": "LOV.jobs",
+      "kind": "lov",
+      "name": "JOBS",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/shared_components/lovs.yaml",
+        "line": 100
+      },
+      "tier": 1,
+      "status": "generated",
+      "deps": [],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/LookupController.java",
+        "backend/src/main/java/com/tcs/hr/service/LovService.java",
+        "backend/src/main/java/com/tcs/hr/service/EmployeeLabels.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A13"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/LookupIT.java"
+      ]
+    },
+    {
+      "id": "LOV.departments",
+      "kind": "lov",
+      "name": "DEPARTMENTS",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/shared_components/lovs.yaml",
+        "line": 120
+      },
+      "tier": 1,
+      "status": "generated",
+      "deps": [],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/LookupController.java",
+        "backend/src/main/java/com/tcs/hr/service/LovService.java",
+        "backend/src/main/java/com/tcs/hr/service/EmployeeLabels.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A13"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/LookupIT.java"
+      ]
+    },
+    {
+      "id": "LOV.unified-task-list-lov-priority",
+      "kind": "lov",
+      "name": "UNIFIED_TASK_LIST.LOV.PRIORITY",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/shared_components/lovs.yaml",
+        "line": 140
+      },
+      "tier": 1,
+      "status": "generated",
+      "deps": [],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/TaskController.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A13"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/TaskIT.java"
+      ]
+    },
+    {
+      "id": "LOV.workflow-console-lov-workflow-state",
+      "kind": "lov",
+      "name": "WORKFLOW_CONSOLE.LOV.WORKFLOW_STATE",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/shared_components/lovs.yaml",
+        "line": 162
+      },
+      "tier": 1,
+      "status": "generated",
+      "deps": [],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/WorkflowController.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A13"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/WorkflowIT.java"
+      ]
+    },
+    {
+      "id": "LOV.workflow-console-lov-initiated",
+      "kind": "lov",
+      "name": "WORKFLOW_CONSOLE.LOV.INITIATED",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/shared_components/lovs.yaml",
+        "line": 184
+      },
+      "tier": 1,
+      "status": "generated",
+      "deps": [],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/WorkflowController.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A13"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/WorkflowIT.java"
+      ]
+    },
+    {
+      "id": "LOV.unified-task-list-lov-due",
+      "kind": "lov",
+      "name": "UNIFIED_TASK_LIST.LOV.DUE",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/shared_components/lovs.yaml",
+        "line": 231
+      },
+      "tier": 1,
+      "status": "generated",
+      "deps": [],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/TaskController.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A13"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/TaskIT.java"
+      ]
+    },
+    {
+      "id": "LOV.unified-task-list-lov-type",
+      "kind": "lov",
+      "name": "UNIFIED_TASK_LIST.LOV.TYPE",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/shared_components/lovs.yaml",
+        "line": 285
+      },
+      "tier": 1,
+      "status": "generated",
+      "deps": [],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/TaskController.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A13"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/TaskIT.java"
+      ]
+    },
+    {
+      "id": "LOV.unified-task-list-lov-state",
+      "kind": "lov",
+      "name": "UNIFIED_TASK_LIST.LOV.STATE",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/shared_components/lovs.yaml",
+        "line": 307
+      },
+      "tier": 1,
+      "status": "generated",
+      "deps": [],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/TaskController.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A13"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/TaskIT.java"
+      ]
+    },
+    {
+      "id": "LOV.unified-task-list-lov-initiated",
+      "kind": "lov",
+      "name": "UNIFIED_TASK_LIST.LOV.INITIATED",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/shared_components/lovs.yaml",
+        "line": 329
+      },
+      "tier": 1,
+      "status": "generated",
+      "deps": [],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/TaskController.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [
+        "A13"
+      ],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/TaskIT.java"
+      ]
+    },
+    {
+      "id": "LIST.navigation-menu",
+      "kind": "list",
+      "name": "Navigation Menu",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/shared_components/lists.yaml",
+        "line": 2
+      },
+      "tier": 1,
+      "status": "generated",
+      "deps": [],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/MeController.java",
+        "backend/src/main/java/com/tcs/hr/service/NavigationService.java",
+        "backend/src/main/java/com/tcs/hr/dto/MeDtos.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/MeIT.java"
+      ]
+    },
+    {
+      "id": "LIST.navigation-bar",
+      "kind": "list",
+      "name": "Navigation Bar",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/shared_components/lists.yaml",
+        "line": 351
+      },
+      "tier": 1,
+      "status": "generated",
+      "deps": [],
+      "javaTargets": [
+        "backend/src/main/java/com/tcs/hr/controller/MeController.java",
+        "backend/src/main/java/com/tcs/hr/service/NavigationService.java",
+        "backend/src/main/java/com/tcs/hr/dto/MeDtos.java",
+        "backend/src/main/java/com/tcs/hr/controller/AuthController.java"
+      ],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": [],
+      "tests": [
+        "backend/src/test/java/com/tcs/hr/controller/MeIT.java"
+      ]
+    },
+    {
+      "id": "THEME.universal-theme-42",
+      "kind": "theme",
+      "name": "Universal Theme 42",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/shared_components/theme_42/universal_theme.yaml",
+        "line": 1
+      },
+      "tier": 1,
+      "status": "pending",
+      "deps": [],
+      "javaTargets": [],
+      "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": []
+    }
+  ]
+}
