@@ -1,0 +1,369 @@
+{
+  "baseCommit": "442314c",
+  "runDate": "2026-12-01",
+  "prs": [
+    {
+      "phase": "Phase 0: Discovery",
+      "branch": "phase-0-discovery",
+      "number": 7,
+      "url": "https://github.com/TCS-Devin-Sandbox/hr-app-apex/pull/7",
+      "state": "OPEN",
+      "merged": false,
+      "note": "Replaces PR #2, which was merged into main externally on 2026-12-01T15:26:33Z (not by this workflow)."
+    },
+    {
+      "phase": "Phase 1: Database",
+      "branch": "phase-1-database",
+      "number": 3,
+      "url": "https://github.com/TCS-Devin-Sandbox/hr-app-apex/pull/3",
+      "state": "OPEN",
+      "merged": false
+    },
+    {
+      "phase": "Phase 2: Backend",
+      "branch": "phase-2-backend",
+      "number": 4,
+      "url": "https://github.com/TCS-Devin-Sandbox/hr-app-apex/pull/4",
+      "state": "OPEN",
+      "merged": false
+    },
+    {
+      "phase": "Phase 3: Frontend",
+      "branch": "phase-3-frontend",
+      "number": 5,
+      "url": "https://github.com/TCS-Devin-Sandbox/hr-app-apex/pull/5",
+      "state": "OPEN",
+      "merged": false
+    },
+    {
+      "phase": "Phase 4: Docs and cutover prep",
+      "branch": "phase-4-docs",
+      "number": 6,
+      "url": "https://github.com/TCS-Devin-Sandbox/hr-app-apex/pull/6",
+      "state": "OPEN",
+      "merged": false
+    },
+    {
+      "phase": "Phase 5: Documentation summary",
+      "branch": "phase-5-summary",
+      "number": null,
+      "url": "",
+      "state": "OPEN",
+      "merged": false
+    }
+  ],
+  "otherPrs": [
+    {
+      "number": 2,
+      "branch": "phase-0-discovery",
+      "url": "https://github.com/TCS-Devin-Sandbox/hr-app-apex/pull/2",
+      "state": "MERGED",
+      "note": "Original Phase 0 PR, merged into main at 2026-12-01T15:26:33Z by someone outside this workflow."
+    },
+    {
+      "number": 1,
+      "branch": "unzip-apex-exports",
+      "url": "https://github.com/TCS-Devin-Sandbox/hr-app-apex/pull/1",
+      "state": "MERGED",
+      "note": "Pre-existing export extraction, merged 2026-11-30; not one of the six phase PRs."
+    }
+  ],
+  "checks": [
+    {
+      "command": "mvn -B -f backend/pom.xml verify",
+      "exit": 0,
+      "result": "BUILD SUCCESS. Surefire: Tests run: 57, Failures: 0, Errors: 0, Skipped: 0. Failsafe (Testcontainers PostgreSQL): Tests run: 188, Failures: 0, Errors: 0, Skipped: 0."
+    },
+    {
+      "command": "node tools/check-migration.mjs",
+      "exit": 0,
+      "result": "units: 92; tiers 1/2/3: 40/5/47; status: {\"pending\":16,\"generated\":76}; targets checked: 283 / 0 FAIL, 0 WARN"
+    },
+    {
+      "command": "node tools/check-fe.mjs",
+      "exit": 0,
+      "result": "FE traceability: 92 units, 92 rows, 29 cited targets, 72 contract endpoints / 0 FAIL"
+    },
+    {
+      "command": "node tools/build-migration-map.mjs --check",
+      "exit": 0,
+      "result": "Phase 4 mapping: f101 1873, f102 1789; 1 purge script; 92/92 manifest units indexed. Verified 148 target files and declarations; 3814 source/target links."
+    },
+    {
+      "command": "cd frontend && npm ci",
+      "exit": 0,
+      "result": "added 542 packages, and audited 543 packages; 10 moderate severity vulnerabilities reported by npm audit (not fixed)."
+    },
+    {
+      "command": "cd frontend && npm run build",
+      "exit": 0,
+      "result": "Application bundle generation complete. Initial total 295.77 kB (81.49 kB transfer)."
+    },
+    {
+      "command": "cd frontend && npm test -- --watch=false --browsers=ChromeHeadless",
+      "exit": 0,
+      "result": "Chrome Headless 156: Executed 34 of 34 SUCCESS. TOTAL: 34 SUCCESS."
+    },
+    {
+      "command": "docker compose up -d --wait (with .env copied from .env.example)",
+      "exit": 0,
+      "result": "Container hr-app-apex-db-1 Healthy (postgres:16-alpine)."
+    },
+    {
+      "command": "psql \\dt and row counts",
+      "exit": 0,
+      "result": "8 tables. Rows: regions 1, countries 1, locations 1, departments 1, jobs 3, employees 2, job_history 1, requests 2; job_details_view 3, emp_hierarchy_view 2."
+    },
+    {
+      "command": "mvn -f backend/pom.xml spring-boot:run (dev profile, baseline on migrate, generated secrets)",
+      "exit": 0,
+      "result": "Started; flyway_schema_history: 1 Baseline, 2 runtime and transitions, 3 task operations (all success)."
+    },
+    {
+      "command": "curl POST /api/auth/login + GET per role",
+      "exit": 0,
+      "result": "HR_ADMIN 200 role=ADMIN (/api/workflows 200); ALICE 200 role=MANAGER (/api/workflows 403, /api/tasks 200); EMPLOYEE 200 role=EMPLOYEE (/api/workflows 403, /api/tasks 200); no token: /api/workflows 401, /api/employees 200 (public read, A7)."
+    },
+    {
+      "command": "psql -f purge.sql (translated purge in BEGIN ... ROLLBACK)",
+      "exit": 0,
+      "result": "requests_before 2, dev_instances_before 0; DELETE 0 workflow_instances, DELETE 2 requests; requests_after 0; after ROLLBACK 2."
+    },
+    {
+      "command": "docker compose down",
+      "exit": 0,
+      "result": "Containers and network removed; named volume hr-app-apex_hr-db-data kept."
+    },
+    {
+      "command": "node tools/build-summary.mjs --check",
+      "exit": 0,
+      "result": "SUMMARY.html is current and makes no external requests."
+    }
+  ],
+  "notRun": [
+    {
+      "check": "Live browser click-through of the Angular app (login per role, create/edit/list, workflow transition)",
+      "reason": "Phase 5 changes documentation only; the last live UI run and screenshots are Phase 3's (docs/screenshots/, tip 6819484). Not repeated here."
+    },
+    {
+      "check": "npm audit fix",
+      "reason": "Would change dependency versions outside this phase's scope; the 10 moderate advisories are listed for a decision."
+    },
+    {
+      "check": "Production deployment, CI pipeline, cutover rehearsal and data load from a real Oracle database",
+      "reason": "Not built: no Oracle source database, production target or CI workflow exists in the repository."
+    },
+    {
+      "check": "Comparison against the running APEX application (parity oracle)",
+      "reason": "No access to the deployed APEX instance; the export is the only source."
+    }
+  ],
+  "readiness": [
+    {
+      "area": "Business logic",
+      "status": "Partly",
+      "evidence": "76 of 92 manifest units generated with export citations (check-migration 0 FAIL); none verified or done; validations/messages depend on A21-A31."
+    },
+    {
+      "area": "Screens",
+      "status": "Partly",
+      "evidence": "87 of 92 UI units implemented, 1 blocked (Renew Task, A12), 4 reference only; alternate renderers A35/A36 await approval; build and 34 specs green."
+    },
+    {
+      "area": "API contract",
+      "status": "Partly",
+      "evidence": "79 endpoint rows in docs/api-contract.md; check-fe confirms the 72 Angular registry endpoints are all in the contract; extensions A32-A34/A37 open."
+    },
+    {
+      "area": "Schema",
+      "status": "Open",
+      "evidence": "8 tables and 2 views are reconstructed and all rows in schema-decisions are 'proposed' (A3/A4/A5/A18/A20); compose load and Flyway V1==ddl check run green."
+    },
+    {
+      "area": "Security",
+      "status": "Partly",
+      "evidence": "JWT login and role gates proven by the IT suite and curl smoke per role; role/approver mapping A2/A10 and anonymous reads A7/A19 need a decision."
+    },
+    {
+      "area": "Workflow",
+      "status": "Partly",
+      "evidence": "Export: 1 workflow, 9 activities and 10 connections per version; target: 5 statuses, 8 seeded transitions tested in mvn verify; A8, A17, A28 open; Renew Task blocked (A12)."
+    },
+    {
+      "area": "Scheduled jobs",
+      "status": "Partly",
+      "evidence": "PurgeJob is @Scheduled with a property cron, disabled by default, PurgeIT passes; schedule and scope have no source (A11)."
+    },
+    {
+      "area": "Testing",
+      "status": "Partly",
+      "evidence": "57 unit + 188 integration + 34 Angular tests pass at this tip; no UI end-to-end suite and no parity run against APEX."
+    },
+    {
+      "area": "Deployment",
+      "status": "Not built",
+      "evidence": "Only a local docker-compose database; no application image, CI pipeline or environment; cutover checklist in MIGRATION.md has unfilled owners."
+    }
+  ],
+  "ranking": [
+    {
+      "ids": "A1, A7",
+      "impact": "Baseline f101 vs f102 and anonymous access: f101 exposes HR and salary reads without login; changes every page's security."
+    },
+    {
+      "ids": "A2, A10",
+      "impact": "Target roles ADMIN/MANAGER/EMPLOYEE are not in the export; every endpoint's role gate and the approver set depend on this mapping."
+    },
+    {
+      "ids": "A19",
+      "impact": "P22 Quick Edit writes salary from a public page with only grid row guards; decide the write policy."
+    },
+    {
+      "ids": "A3, A4, A20",
+      "impact": "Reconstructed table keys, types, nullability and audit ownership; blocks data migration and cutover."
+    },
+    {
+      "ids": "A5, A18",
+      "impact": "PROPOSED JOB_DETAILS_VIEW and EMP_HIERARCHY_VIEW rules; the views' DDL is missing from the export."
+    },
+    {
+      "ids": "A8, A9, A17",
+      "impact": "Workflow version/duration rule, task outcome literals and whether an initiator can approve their own request."
+    },
+    {
+      "ids": "A11, A13",
+      "impact": "Purge deletes every request; its schedule, scope and engine-table equivalent need sign-off before enabling."
+    },
+    {
+      "ids": "A12",
+      "impact": "Task/workflow engine operations ported without APEX runtime; Renew Task is blocked."
+    },
+    {
+      "ids": "A22-A31, A28",
+      "impact": "Proposed diagnostic and APEX-default message texts not present in the export."
+    },
+    {
+      "ids": "A32, A33, A34, A37",
+      "impact": "API extensions: token renewal, request capabilities, filter metadata, participant LOV."
+    },
+    {
+      "ids": "A14, A15, A16",
+      "impact": "Chart seed dates, request date validation, deletion and retention."
+    },
+    {
+      "ids": "A21, A35, A36, A38, A39, A40, A41",
+      "impact": "UX: renderers, staged Quick Edit, translations, remember-username flag, Redwood tokens, validation defaults, history labels."
+    },
+    {
+      "ids": "A6",
+      "impact": "Confirm the unused JWT sentry validate_token is not needed."
+    },
+    {
+      "ids": "PR #2",
+      "impact": "The original Phase 0 PR was merged into main outside this workflow; decide whether to revert it or keep main as is."
+    },
+    {
+      "ids": "npm audit",
+      "impact": "10 moderate npm advisories in the frontend dev toolchain; decide whether to upgrade."
+    }
+  ],
+  "disagreements": [
+    {
+      "ids": "A17",
+      "what": "Initiator can complete: task_definitions.yaml:10 says N in both apps (also f101.sql:171 p_initiator_can_complete=>false); the f101 workflows.yaml:206,615 Manual Approval activities say Yes.",
+      "chosen": "N (initiator cannot complete), pending approval."
+    },
+    {
+      "ids": "A8",
+      "what": "Duration rule: f101 active 1.3 uses SUM(trunc(end_date) - trunc(start_date) + 1) > 1 (f101 workflows.yaml:538); f102 active 1.1 uses trunc(end_date) - trunc(start_date) > 1 (f102 workflows.yaml:537).",
+      "chosen": "f101 1.3 inclusive rule."
+    },
+    {
+      "ids": "A1, A7",
+      "what": "Page authentication: f101 marks 16 pages Page Is Public; f102 requires authentication on every page except login.",
+      "chosen": "f101 flags (public reads)."
+    },
+    {
+      "ids": "A10",
+      "what": "Approvers: f101 task definition lists HR_DEV, HR_ADMIN, ALICE; f102 has no HR_DEV participant.",
+      "chosen": "f101 participants."
+    },
+    {
+      "ids": "A20",
+      "what": "Requiredness: P3 Employee Form requires FIRST_NAME, SALARY, DEPARTMENT_ID (p00003.yaml:220,584,764); P22 Quick Edit treats them as optional (p00022.yaml:90-95,126-138).",
+      "chosen": "Nullable columns; P3 requiredness enforced in the P3 port only."
+    },
+    {
+      "ids": "A5, A18",
+      "what": "JOB_DETAILS_VIEW and EMP_HIERARCHY_VIEW are referenced by page YAML and f101.sql:24210 but no DDL exists anywhere in the repository.",
+      "chosen": "Rebuilt from base tables with PROPOSED rules (owner-authorized)."
+    },
+    {
+      "ids": "A9",
+      "what": "Switch 'Approved ?' compares TASK_OUTCOME with APPROVED, but the outcome values are produced by the APEX engine, not defined in the YAML.",
+      "chosen": "APPROVED / REJECTED only."
+    }
+  ],
+  "oracleNoEquivalent": [
+    {
+      "oracle": "APEX Workflow engine and APEX_APPROVAL human tasks (workflows.yaml, task_definitions.yaml)",
+      "chosen": "RequestWorkflowEngine + WorkflowService state machine, request_transitions seed and runtime tables in Flyway V2/V3; no external engine (no parallel approvals or escalations in the YAML).",
+      "ids": "A12, A13"
+    },
+    {
+      "oracle": "apex_workflow.remove_development_instances (sql/purge_tasks.sql)",
+      "chosen": "PurgeJob deletes workflow_instances where application_id = 101 and is_development, then all requests; disabled by default.",
+      "ids": "A11, A13"
+    },
+    {
+      "oracle": "CONNECT BY hierarchical queries (P1, P4, P5)",
+      "chosen": "In-memory traversal in EmployeeDetailsService (start with / connect by prior emulated, siblings ordered by name).",
+      "ids": "A18"
+    },
+    {
+      "oracle": "SYSDATE / session time",
+      "chosen": "Injected Clock and DbClock (PostgreSQL now()/current_date).",
+      "ids": "A14"
+    },
+    {
+      "oracle": "MEDIAN aggregate",
+      "chosen": "percentile_cont(0.5) WITHIN GROUP in DashboardService.",
+      "ids": ""
+    },
+    {
+      "oracle": "APEX automatic row DML, Interactive Grid and lost-update checksums",
+      "chosen": "Transactional services, batch endpoint, staged Quick Edit, rowVersion optimistic locking.",
+      "ids": "A27, A36"
+    },
+    {
+      "oracle": "Oracle APEX Accounts, session state and ACL roles",
+      "chosen": "Spring Security with JWT (in-memory token in Angular) and app_users table.",
+      "ids": "A2, A32"
+    },
+    {
+      "oracle": "#SQLERRM_TEXT# error substitution",
+      "chosen": "HTTP 409 passes the raised guard/DB error text through unchanged.",
+      "ids": "A20, A28"
+    },
+    {
+      "oracle": "JET charts, map region, legacy calendar, workflow activity diagram",
+      "chosen": "HTML bars, coordinate plot, month calendar, ordered activity list.",
+      "ids": "A35"
+    },
+    {
+      "oracle": "Universal Theme 42 / Redwood Light",
+      "chosen": "SCSS design tokens in frontend/src/styles/_variables.scss.",
+      "ids": "A39"
+    },
+    {
+      "oracle": "Persistent-cookie username and DELETE_MSG substitution",
+      "chosen": "Flag-gated local storage username (off by default); Oracle English default delete text.",
+      "ids": "A38"
+    },
+    {
+      "oracle": "JWT sentry function validate_token",
+      "chosen": "Not migrated; replaced by Spring Security JWT.",
+      "ids": "A6"
+    }
+  ]
+}
