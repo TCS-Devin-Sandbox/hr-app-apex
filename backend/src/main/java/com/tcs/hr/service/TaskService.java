@@ -85,7 +85,7 @@ public class TaskService {
         this.jdbc = jdbc;
     }
 
-    /** Managers and admins see the console; an Employee sees tasks awaiting their information (A12). */
+    // APEX: f101 P21 My Tasks - Report, export/f101/readable/application/pages/p00021.yaml:924–936.
     @Transactional(readOnly = true)
     public PageResponse<TaskDto> list(PageQuery query, AuthenticatedUser user, List<String> state,
             List<Integer> priority, List<String> outcome, List<String> initiator, List<String> type,
@@ -104,10 +104,7 @@ public class TaskService {
                 .and(Specs.between("dueOn", dueFrom, dueTo))
                 .and(Specs.contains(query.searchText(), "subject", "taskDefName", "initiator", "actualOwner", "state",
                         "outcome"));
-        if (!user.role().includes(Role.MANAGER)) {
-            spec = spec.and(Specs.eq("initiator", user.username()))
-                    .and(Specs.eq("state", TaskPolicy.INFORMATION_REQUESTED));
-        }
+        spec = spec.and(myTasks(user));
         Page<Task> page = tasks.findAll(spec, org.springframework.data.domain.PageRequest.of(query.pageIndex(),
                 query.pageSize(), sort));
         Map<Long, String> workflowStates = instances.findAllById(page.getContent().stream().map(Task::getWorkflowId)
@@ -116,6 +113,7 @@ public class TaskService {
         return PageResponse.of(page, t -> TaskDto.from(t, allowed(t, user, workflowStates.get(t.getWorkflowId()))));
     }
 
+    // APEX: f101 P7 Subject and task details, export/f101/readable/application/pages/p00007.yaml:37–137.
     @Transactional(readOnly = true)
     public TaskDetailDto get(Long id, AuthenticatedUser user) {
         Task task = readableTask(id, user);
@@ -135,6 +133,7 @@ public class TaskService {
         return new TaskDetailDto(taskDto, params, updatable);
     }
 
+    // APEX: f101 P7 Comments, export/f101/readable/application/pages/p00007.yaml:1108.
     @Transactional(readOnly = true)
     public List<CommentDto> comments(Long id, AuthenticatedUser user) {
         readableTask(id, user);
@@ -142,26 +141,55 @@ public class TaskService {
                 .map(CommentDto::from).toList();
     }
 
-    private Task readableTask(Long id, AuthenticatedUser user) {
-        return user.role().includes(Role.MANAGER) ? find(id)
-                : tasks.findById(id).filter(t -> user.username().equalsIgnoreCase(t.getInitiator())
-                        && TaskPolicy.INFORMATION_REQUESTED.equals(t.getState()))
-                        .orElseThrow(() -> new AccessDeniedException("Access denied"));
+    // ASSUMPTION: A12 (MY_TASKS participant scope; no role-wide bypass).
+    private Specification<Task> myTasks(AuthenticatedUser user) {
+        String username = user.username().toUpperCase(Locale.ROOT);
+        return (task, query, cb) -> {
+            var overrides = query.subquery(Boolean.class);
+            var scoped = overrides.from(Task.class);
+            var candidate = scoped.<Task, String, Boolean>joinMap("potentialOwnerOverrides");
+            overrides.select(candidate.value()).where(cb.equal(scoped.get("taskId"), task.get("taskId")),
+                    cb.equal(candidate.key(), username));
+            var potentialOwner = cb.coalesce(overrides, DEFAULT_POTENTIAL_OWNERS.contains(username));
+            return cb.or(cb.isTrue(potentialOwner),
+                    cb.equal(cb.upper(task.get("actualOwner")), username),
+                    cb.and(cb.equal(cb.upper(task.get("initiator")), username),
+                            cb.equal(task.get("state"), TaskPolicy.INFORMATION_REQUESTED)));
+        };
     }
 
+    // APEX: f101 P7 Subject, export/f101/readable/application/pages/p00007.yaml:37–72 (SINGLE_TASK).
+    private Task readableTask(Long id, AuthenticatedUser user) {
+        Task task = find(id);
+        requireParticipant(task, user);
+        return task;
+    }
+
+    // ASSUMPTION: A12 (same participant gate for task reads and operations).
+    private void requireParticipant(Task task, AuthenticatedUser user) {
+        String username = user.username().toUpperCase(Locale.ROOT);
+        if (!potentialOwner(task, username) && !username.equalsIgnoreCase(task.getActualOwner())
+                && !(username.equalsIgnoreCase(task.getInitiator())
+                        && TaskPolicy.INFORMATION_REQUESTED.equals(task.getState()))) {
+            throw new AccessDeniedException("Access denied");
+        }
+    }
+
+    // APEX: f101 P7 History, export/f101/readable/application/pages/p00007.yaml:1650–1667.
     @Transactional(readOnly = true)
-    public List<HistoryDto> history(Long id) {
-        find(id);
+    public List<HistoryDto> history(Long id, AuthenticatedUser user) {
+        readableTask(id, user);
         return history.findAll(Specs.<TaskHistory>eq("taskId", id), Sort.by("eventTimestamp", "historyId")).stream()
                 .map(HistoryDto::from).toList();
     }
 
-    /** {@code apex_approval.get_task_delegates}: the other potential owners, i.e. enabled MANAGER and ADMIN users. */
+    // APEX: f101 P7 Delegate LOV, export/f101/readable/application/pages/p00007.yaml:2021–2025.
     @Transactional(readOnly = true)
-    public List<DelegateDto> delegates(Long id) {
-        return delegatesOf(find(id));
+    public List<DelegateDto> delegates(Long id, AuthenticatedUser user) {
+        return delegatesOf(readableTask(id, user));
     }
 
+    // APEX: f101 P7 Claim, export/f101/readable/application/pages/p00007.yaml:4090–4112.
     @Transactional
     public TaskActionResult claim(Long id, AuthenticatedUser user) {
         Task task = lock(id);
@@ -171,6 +199,7 @@ public class TaskService {
         return result("Task claimed", task, user);
     }
 
+    // APEX: f101 P7 Release, export/f101/readable/application/pages/p00007.yaml:4165–4190.
     @Transactional
     public TaskActionResult release(Long id, AuthenticatedUser user) {
         Task task = lock(id);
@@ -181,16 +210,19 @@ public class TaskService {
         return result("Task released - can now be claimed by others", task, user);
     }
 
+    // APEX: f101 P7 Approve, export/f101/readable/application/pages/p00007.yaml:4113–4138.
     @Transactional
     public TaskActionResult approve(Long id, AuthenticatedUser user) {
         return complete(id, user, TaskOperation.APPROVE, WorkflowRules.OUTCOME_APPROVED, "Task approved");
     }
 
+    // APEX: f101 P7 Reject, export/f101/readable/application/pages/p00007.yaml:4139–4164.
     @Transactional
     public TaskActionResult reject(Long id, AuthenticatedUser user) {
         return complete(id, user, TaskOperation.REJECT, WorkflowRules.OUTCOME_REJECTED, "Task rejected");
     }
 
+    // APEX: f101 P7 Delegate, export/f101/readable/application/pages/p00007.yaml:4191–4217.
     @Transactional
     public TaskActionResult delegate(Long id, String newOwner, AuthenticatedUser user) {
         Task task = lock(id);
@@ -204,6 +236,7 @@ public class TaskService {
         return result("Task delegated to " + owner, task, user);
     }
 
+    // APEX: f101 P7 Set Priority, export/f101/readable/application/pages/p00007.yaml:4218–4244.
     @Transactional
     public TaskActionResult setPriority(Long id, int priority, AuthenticatedUser user) {
         Task task = lock(id);
@@ -214,6 +247,7 @@ public class TaskService {
         return result("Task priority changed", task, user);
     }
 
+    // APEX: f101 P7 Set Due Date, export/f101/readable/application/pages/p00007.yaml:4245–4271.
     @Transactional
     public TaskActionResult setDueDate(Long id, LocalDateTime dueOn, AuthenticatedUser user) {
         Task task = lock(id);
@@ -223,7 +257,7 @@ public class TaskService {
         return result("Task due date updated", task, user);
     }
 
-    /** The task ends as CANCELLED; the workflow stays ACTIVE at "Manual Approval" and the request stays Under Review (W6). */
+    // APEX: f101 P7 Cancel, export/f101/readable/application/pages/p00007.yaml:4380–4405.
     @Transactional
     public TaskActionResult cancel(Long id, AuthenticatedUser user) {
         Task task = lock(id);
@@ -242,13 +276,14 @@ public class TaskService {
                 "Information requested", user);
     }
 
+    // APEX: f101 P7 Submit Information, export/f101/readable/application/pages/p00007.yaml:4298–4324.
     @Transactional
     public TaskActionResult submitInformation(Long id, String message, AuthenticatedUser user) {
         Task task = lock(id);
         if (!user.username().equalsIgnoreCase(task.getInitiator())) {
             throw new AccessDeniedException("Access denied");
         }
-        require(task, user, TaskOperation.SUBMIT_INFORMATION);
+        requireOperation(task, user, TaskOperation.SUBMIT_INFORMATION);
         return information(task, message, TaskPolicy.ASSIGNED, TaskOperation.SUBMIT_INFORMATION,
                 "Information submitted", user);
     }
@@ -297,9 +332,11 @@ public class TaskService {
         return result("Parameter updated", task, user);
     }
 
+    // APEX: f101 P7 Add Comment, export/f101/readable/application/pages/p00007.yaml:3914–3955.
     @Transactional
     public CommentDto addComment(Long id, String text, AuthenticatedUser user) {
-        Task task = find(id);
+        Task task = lock(id);
+        require(task, user, TaskOperation.COMMENT);
         TaskComment comment = storeComment(task, text, user);
         event(task, "COMMENT", "Comment added by " + user.username(), user);
         return CommentDto.from(comment);
@@ -349,6 +386,11 @@ public class TaskService {
 
     /** 409 when the operation is not allowed in the current state of the task (the engine error of the legacy page). */
     private void require(Task task, AuthenticatedUser user, TaskOperation operation) {
+        requireParticipant(task, user);
+        requireOperation(task, user, operation);
+    }
+
+    private void requireOperation(Task task, AuthenticatedUser user, TaskOperation operation) {
         if (!allowed(task, user).contains(operation)) {
             String owner = task.getActualOwner() == null ? "" : ", owner " + task.getActualOwner();
             throw new ConflictException("Operation " + operation + " is not allowed for " + user.username()

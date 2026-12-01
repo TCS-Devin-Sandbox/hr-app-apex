@@ -60,15 +60,16 @@ class TaskIT extends AbstractIntegrationTest {
     // ---- list / detail -------------------------------------------------------------------
 
     @Test
-    void employeeGetsAnEmptyListManagerAndAdminSeeAllTasks() throws Exception {
+    void myTasksAppliesParticipantScopeBeforeFilteringAndPagination() throws Exception {
+        jdbc.update("insert into task_potential_owner_overrides (task_id, username, is_eligible) values (4, 'ALICE', false)");
         mockMvc.perform(get("/api/tasks").with(asEmployee()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(0))
                 .andExpect(jsonPath("$.content", hasSize(0)));
         mockMvc.perform(get("/api/tasks").with(asManager()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalElements").value(4))
-                .andExpect(jsonPath("$.content[*].taskId", contains(1, 2, 3, 4)))
+                .andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.content[*].taskId", contains(1, 2, 3)))
                 .andExpect(jsonPath("$.content[0].subject").value("[3] Vacation requested by Diana Nguyen"))
                 .andExpect(jsonPath("$.content[0].taskDefName").value("Request Approval"))
                 .andExpect(jsonPath("$.content[0].stateLabel").value("Unassigned"))
@@ -76,8 +77,16 @@ class TaskIT extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.content[0].completed").value(false))
                 .andExpect(jsonPath("$.content[0].allowedOperations", containsInAnyOrder("CLAIM", "APPROVE", "REJECT", "COMMENT")))
                 .andExpect(jsonPath("$.content[1].completed").value(true))
-                .andExpect(jsonPath("$.content[1].allowedOperations", contains("COMMENT")))
-                .andExpect(jsonPath("$.content[3].allowedOperations", contains("COMMENT")));
+                .andExpect(jsonPath("$.content[1].allowedOperations", contains("COMMENT")));
+        mockMvc.perform(get("/api/tasks").param("requestId", task(4).get("request_id").toString())
+                        .param("size", "1").with(asManager()))
+                .andExpect(jsonPath("$.totalElements").value(0));
+        for (String path : List.of("", "/comments", "/history", "/delegates")) {
+            mockMvc.perform(get("/api/tasks/4" + path).with(asManager())).andExpect(status().isForbidden());
+        }
+        act(4, "comments", asManager(), Map.of("text", "Not a participant")).andExpect(status().isForbidden());
+        act(4, "approve", asManager()).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/tasks/4").with(asUser(MANAGER_USER_2))).andExpect(status().isOk());
         mockMvc.perform(get("/api/tasks").with(asAdmin())).andExpect(jsonPath("$.totalElements").value(4));
         mockMvc.perform(get("/api/tasks")).andExpect(status().isUnauthorized());
     }
@@ -316,8 +325,8 @@ class TaskIT extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.errors[0].message").value("Please provide a new potential owner"));
         act(1, "remove-participant", asAdmin(), Map.of("potentialOwner", "ALICE"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.message").value("Participant ALICE removed from task."));
-        act(1, "claim", asManager()).andExpect(status().isConflict());
-        act(1, "approve", asManager()).andExpect(status().isConflict());
+        act(1, "claim", asManager()).andExpect(status().isForbidden());
+        act(1, "approve", asManager()).andExpect(status().isForbidden());
         mockMvc.perform(get("/api/tasks/1/delegates").with(asAdmin()))
                 .andExpect(jsonPath("$[*].value", not(hasItem("ALICE"))));
         act(1, "invite-participant", asAdmin(), Map.of("newPotentialOwner", "ALICE"))

@@ -166,9 +166,11 @@ class RequestIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void unknownEmployeeIsAForeignKeyConflictAndNothingIsStored() throws Exception {
+    void unknownEmployeeReturnsAFieldErrorAndNothingIsStored() throws Exception {
         send(post("/api/requests?submit=true").with(asEmployee()), body(99999, "Vacation", "2030-05-01", "2030-05-09"))
-                .andExpect(status().isConflict());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("employeeId"))
+                .andExpect(jsonPath("$.errors[0].message").value("Validation failed"));
         assertThat(jdbc.queryForObject("select count(*) from requests", Integer.class)).isEqualTo(6);
         assertThat(jdbc.queryForObject("select count(*) from workflow_instances", Integer.class)).isEqualTo(5);
     }

@@ -17,8 +17,4 @@ public record ApiError(
 
     public record FieldError(String field, String message) {
     }
-
-    public static ApiError of(int status, String error, String message, String path, List<FieldError> fieldErrors) {
-        return new ApiError(Instant.now(), status, error, message, path, fieldErrors == null ? List.of() : fieldErrors);
-    }
 }

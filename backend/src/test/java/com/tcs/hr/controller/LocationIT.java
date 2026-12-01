@@ -133,7 +133,7 @@ class LocationIT extends AbstractIntegrationTest {
         Map<String, Object> unknownCountry = body();
         unknownCountry.put("countryId", "XX");
         mockMvc.perform(post("/api/locations").with(asAdmin()).contentType(MediaType.APPLICATION_JSON)
-                .content(json(unknownCountry))).andExpect(status().isConflict());
+                .content(json(unknownCountry))).andExpect(status().isBadRequest());
 
         mockMvc.perform(get("/api/locations/999").with(asAdmin())).andExpect(status().isNotFound());
         mockMvc.perform(put("/api/locations/999").with(asAdmin()).contentType(MediaType.APPLICATION_JSON)
@@ -143,7 +143,7 @@ class LocationIT extends AbstractIntegrationTest {
         // no checksum; location still used by departments
         mockMvc.perform(delete("/api/locations/1000").with(asAdmin())).andExpect(status().isConflict());
         mockMvc.perform(delete("/api/locations/1700").param("rowVersion", version(1700)).with(asAdmin()))
-                .andExpect(status().isConflict());
+                .andExpect(status().isBadRequest());
 
         mockMvc.perform(get("/api/locations")).andExpect(status().isOk());
         mockMvc.perform(get("/api/locations/facets")).andExpect(status().isOk());

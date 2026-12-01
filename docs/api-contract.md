@@ -14,9 +14,10 @@ Paged responses are `{content,page,size,totalElements,totalPages,sort}`. Paged
 requests accept zero-based `page`, `size` (1–1000, default 20), repeated
 `sort=field,direction` and the listed filters. `search` is case-insensitive where
 listed. HTTP 400 returns `{errors:[{field,message}]}` (`field` is null for a
-request-level error). Other errors return `{timestamp,status,error,message,path,fieldErrors}`:
+request-level error). CRUD database integrity failures also return this 400 shape, without raw database text.
+Other errors return `{timestamp,status,error,message,path,fieldErrors}`:
 401 missing/invalid authentication, 403 denied role, 404 missing record,
-409 stale version, workflow guard or database conflict. Workflow 409 uses the
+409 stale version or workflow conflict. Illegal workflow transitions use the
 actual raised message (A20). Send the last returned `rowVersion` with edits
 and deletes where specified.
 
@@ -72,8 +73,8 @@ and deletes where specified.
 | POST | /api/requests | Request input, query submit (default false) | 201 Request | EMPLOYEE | P16 Save Only / Submit Request / P16.process-form, P16.request-workflow |
 | PUT | /api/requests/{id} | Request input, rowVersion, query submit (default false) | Request | EMPLOYEE | P16 Save Only / Submit Request / P16.process-form, P16.request-workflow |
 | DELETE | /api/requests/{id} | query rowVersion | 204 | EMPLOYEE | P16 Delete / P16.process-form |
-| GET | /api/tasks | page, size, sort, search, state, priority, outcome, initiator, actualOwner, requestId, createdFrom, createdTo | page of Task; EMPLOYEE sees only tasks awaiting their information | EMPLOYEE | P21 Unified Task List / P21.page |
-| GET | /api/tasks/{id} | — | task, parameters and updatableParameters (staticId, label, value) | MANAGER or initiator while awaiting their information | P7 details / P7.page |
+| GET | /api/tasks | page, size, sort, search, state, priority, outcome, initiator, type, category, actualOwner, requestId, createdFrom, createdTo, dueFrom, dueTo | page of Task, scoped to the signed-in user | Authenticated | P21 My Tasks / P21.page |
+| GET | /api/tasks/{id} | — | task, parameters and updatableParameters (staticId, label, value) | Task participant | P7 details / P7.page |
 | POST | /api/tasks/{id}/claim | — | message, task | MANAGER | P7 Claim / P7.claim |
 | POST | /api/tasks/{id}/release | — | message, task | MANAGER | P7 Release / P7.release |
 | POST | /api/tasks/{id}/approve | — | message, task | MANAGER | P7 Approve / P7.approve |
@@ -82,20 +83,15 @@ and deletes where specified.
 | POST | /api/tasks/{id}/priority | priority (1–5) | message, task | ADMIN | P7 Change Priority / P7.change-priority |
 | POST | /api/tasks/{id}/due-date | dueOn (null clears) | message, task | ADMIN | P7 Change Due Date / P7.change-due-date |
 | POST | /api/tasks/{id}/cancel | — | message, task | ADMIN | P7 Cancel Task / P7.cancel-task |
-| POST | /api/tasks/{id}/request-information | optional text (max 4000) | Information requested; task | task owner | P7 Request Information |
-| POST | /api/tasks/{id}/submit-information | optional text (max 4000) | Information submitted; task | task initiator | P7 Submit Information |
-| POST | /api/tasks/{id}/invite-participant | newPotentialOwner | Participant {newPotentialOwner} added to task as potential owner; task | ADMIN | P7 Invite Participant |
-| POST | /api/tasks/{id}/remove-participant | potentialOwner | Participant {potentialOwner} removed from task.; task | ADMIN | P7 Remove Participant |
-| POST | /api/tasks/{id}/update-parameter | parameter (static ID), newValue (max 100) | Parameter updated; task | ADMIN or task owner | P7 Update Parameter |
-| GET | /api/tasks/{id}/comments | — | commentId, taskId, text, createdBy, createdOn | MANAGER or initiator while awaiting their information | P7 Comments / P7.page |
+| POST | /api/tasks/{id}/request-information | optional text (max 4000) | message, task | MANAGER who owns the task | P7 Request Information / P7.request-information |
+| POST | /api/tasks/{id}/submit-information | optional text (max 4000) | message, task | Authenticated task initiator | P7 Submit Information / P7.submit-information |
+| POST | /api/tasks/{id}/invite-participant | newPotentialOwner | message, task | ADMIN | P7 Invite Participant / P7.invite-participant |
+| POST | /api/tasks/{id}/remove-participant | potentialOwner | message, task | ADMIN | P7 Remove Participant / P7.remove-participant |
+| POST | /api/tasks/{id}/update-parameter | parameter (static ID), newValue (max 100) | message, task | ADMIN or MANAGER who owns the task | P7 Update Parameter / P7.update-parameter |
+| GET | /api/tasks/{id}/comments | — | commentId, taskId, text, createdBy, createdOn | Task participant | P7 Comments / P7.page |
 | POST | /api/tasks/{id}/comments | text | 201 commentId, taskId, text, createdBy, createdOn | MANAGER | P7 Comments / P7.page |
 | GET | /api/tasks/{id}/history | — | TaskHistory | MANAGER | P7 History / P7.page |
 | GET | /api/tasks/{id}/delegates | — | display, value | MANAGER | P7 Delegate LOV / P7.delegate |
-
-Request Information pauses approval in `INFORMATION_REQUESTED` without changing the request status or actual owner.
-Submit Information returns the task to `ASSIGNED`. Nonblank information text is trimmed and stored as a task comment.
-Participant edits change only the task's potential-owner set, not its actual owner. Only parameters marked updatable can
-be changed; none in the exported Request Approval task is updatable. Renew Task is pending (A12).
 | GET | /api/workflows | page, size, sort, search, state, initiator, type, requestId, createdFrom, createdTo | page of Workflow | ADMIN | P18 Workflow Console / P18.page |
 | GET | /api/workflows/{id} | — | workflow, activities, variables, parameters, history | ADMIN | P19 Workflow Form / P19.page |
 | GET | /api/workflows/{id}/activities/{activityId}/audit | — | Audit | ADMIN | P19 Activity Audit / P19.page |
@@ -106,6 +102,14 @@ be changed; none in the exported Request Approval task is updatable. Renew Task 
 | PUT | /api/workflows/{id}/variables/{staticId} | value | message, workflow | ADMIN | P19 Update Variable / P19.update-variable |
 | GET | /v3/api-docs | — | OpenAPI document | Public | Target tooling; no APEX equivalent |
 | GET | /swagger-ui.html | — | Swagger UI redirect | Public | Target tooling; no APEX equivalent |
+
+P21 My Tasks includes actual owners, potential owners and initiators when information is requested (A12).
+P7 uses the same scope for task reads and operations, in addition to the listed role and operation-specific checks;
+an authenticated nonparticipant receives 403. Submit Information separately checks the task initiator.
+Request Information pauses approval in `INFORMATION_REQUESTED` without changing the request status or actual owner.
+Submit Information returns the task to `ASSIGNED`. Nonblank information text is trimmed and stored as a task comment.
+Participant edits change only the task's potential-owner set, not its actual owner. Only parameters marked updatable can
+be changed; none in the exported Request Approval task is updatable. Renew Task is pending (A12).
 
 - **Employee input:** firstName, lastName, email, phoneNumber, hireDate, jobId, salary,
   commissionPct, managerId, departmentId. P3 requires firstName, lastName, email,

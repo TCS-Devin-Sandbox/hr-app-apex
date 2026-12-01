@@ -1,7 +1,16 @@
 package com.tcs.hr.service;
 
+import com.tcs.hr.domain.Country;
+import com.tcs.hr.domain.Region;
 import com.tcs.hr.dto.LovItem;
+import com.tcs.hr.dto.PageQuery;
+import com.tcs.hr.dto.PageResponse;
 import com.tcs.hr.exception.NotFoundException;
+import com.tcs.hr.repository.CountryRepository;
+import com.tcs.hr.repository.RegionRepository;
+import com.tcs.hr.support.SortSpec;
+import com.tcs.hr.support.Specs;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,6 +27,13 @@ import java.util.function.Supplier;
 @Service
 @Transactional(readOnly = true)
 public class LovService {
+
+    public record CountryDto(String countryId, String countryName, Integer regionId, String regionName) {}
+    public record RegionDto(Integer regionId, String regionName) {}
+
+    private static final SortSpec COUNTRY_SORT = SortSpec.of("countryId", "countryName", "regionId")
+            .map("regionName", "region.regionName").defaultSort("countryName");
+    private static final SortSpec REGION_SORT = SortSpec.of("regionId", "regionName").defaultSort("regionId");
 
     /** Static LOV of P16_REASON. */
     static final List<LovItem> REQUEST_REASONS = List.of(
@@ -54,9 +70,13 @@ public class LovService {
 
     private final Map<String, Supplier<List<LovItem>>> lovs = new LinkedHashMap<>();
     private final JdbcTemplate jdbc;
+    private final CountryRepository countries;
+    private final RegionRepository regions;
 
-    LovService(JdbcTemplate jdbc) {
+    LovService(JdbcTemplate jdbc, CountryRepository countries, RegionRepository regions) {
         this.jdbc = jdbc;
+        this.countries = countries;
+        this.regions = regions;
         // MANAGERS: every employee, not only those who manage someone
         lovs.put("managers", () -> numeric(
                 "SELECT employee_id AS value, concat(first_name, ' ', last_name) AS label FROM employees"));
@@ -89,6 +109,22 @@ public class LovService {
             throw NotFoundException.of("List of values", name);
         }
         return lov.get();
+    }
+
+    // APEX: f101 COUNTRIES LOV, export/f101/readable/application/shared_components/lovs.yaml:55–67.
+    public PageResponse<CountryDto> countries(PageQuery query, Integer regionId) {
+        Specification<Country> spec = Specs.<Country>eq("regionId", regionId)
+                .and(Specs.contains(query.searchText(), "countryId", "countryName", "region.regionName"));
+        return PageResponse.of(countries.findAll(spec, query.toPageable(COUNTRY_SORT)),
+                c -> new CountryDto(c.getCountryId(), c.getCountryName(), c.getRegionId(),
+                        c.getRegion() == null ? null : c.getRegion().getRegionName()));
+    }
+
+    // APEX: f101 P6 Region facet, export/f101/readable/application/pages/p00006.yaml:257–269.
+    public PageResponse<RegionDto> regions(PageQuery query) {
+        Specification<Region> spec = Specs.contains(query.searchText(), "regionName");
+        return PageResponse.of(regions.findAll(spec, query.toPageable(REGION_SORT)),
+                r -> new RegionDto(r.getRegionId(), r.getRegionName()));
     }
 
     private List<LovItem> numeric(String sql) {

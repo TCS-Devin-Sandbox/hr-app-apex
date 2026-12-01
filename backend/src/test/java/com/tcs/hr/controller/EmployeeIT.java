@@ -191,10 +191,10 @@ class EmployeeIT extends AbstractIntegrationTest {
         b.put("lastName", "x".repeat(26));
         mockMvc.perform(post("/api/employees").with(asAdmin()).contentType(MediaType.APPLICATION_JSON).content(json(b)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors[*].field", hasItem("firstName")))
-                .andExpect(jsonPath("$.errors[*].field", hasItem("departmentId")))
-                .andExpect(jsonPath("$.errors[*].field", hasItem("salary")))
-                .andExpect(jsonPath("$.errors[*].field", hasItem("lastName")));
+                .andExpect(jsonPath("$.errors[?(@.field == 'firstName')].message", hasItem("First Name must have some value.")))
+                .andExpect(jsonPath("$.errors[?(@.field == 'departmentId')].message", hasItem("Department must have some value.")))
+                .andExpect(jsonPath("$.errors[?(@.field == 'salary')].message", hasItem("Salary must have some value.")))
+                .andExpect(jsonPath("$.errors[?(@.field == 'lastName')].message", hasItem("size must be between 0 and 25")));
         b = body();
         b.put("hireDate", "29.02.2024");
         mockMvc.perform(post("/api/employees").with(asAdmin()).contentType(MediaType.APPLICATION_JSON).content(json(b)))
@@ -202,14 +202,17 @@ class EmployeeIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void databaseConstraintsAreConflicts() throws Exception {
+    void databaseForeignKeysReturnFieldErrors() throws Exception {
         Map<String, Object> unknownJob = body();
         unknownJob.put("jobId", "NOPE");
         Map<String, Object> unknownDepartment = body();
         unknownDepartment.put("departmentId", 999);
-        for (Map<String, Object> b : java.util.List.of(unknownJob, unknownDepartment)) {
-            mockMvc.perform(post("/api/employees").with(asAdmin()).contentType(MediaType.APPLICATION_JSON).content(json(b)))
-                    .andExpect(status().isConflict());
+        for (var invalid : Map.of("jobId", unknownJob, "departmentId", unknownDepartment).entrySet()) {
+            mockMvc.perform(post("/api/employees").with(asAdmin()).contentType(MediaType.APPLICATION_JSON)
+                            .content(json(invalid.getValue())))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors[0].field").value(invalid.getKey()))
+                    .andExpect(jsonPath("$.errors[0].message").value("Validation failed"));
         }
         assertThat(jdbc.queryForObject("select count(*) from employees", Integer.class)).isEqualTo(107);
     }
@@ -243,10 +246,10 @@ class EmployeeIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void deletingAReferencedEmployeeIsAConflict() throws Exception {
+    void deletingAReferencedEmployeeReturnsBadRequest() throws Exception {
         String version = read(103).get("rowVersion").asText();
         mockMvc.perform(delete("/api/employees/103").param("rowVersion", version).with(asAdmin()))
-                .andExpect(status().isConflict());
+                .andExpect(status().isBadRequest());
         mockMvc.perform(get("/api/employees/103").with(asAdmin())).andExpect(status().isOk());
     }
 

@@ -137,9 +137,9 @@ class DepartmentIT extends AbstractIntegrationTest {
                 .content(json(body("x".repeat(31), null, null)))).andExpect(status().isBadRequest());
         // unknown manager / location: foreign key
         mockMvc.perform(post("/api/departments").with(asAdmin()).contentType(MediaType.APPLICATION_JSON)
-                .content(json(body("Research", 999, null)))).andExpect(status().isConflict());
+                .content(json(body("Research", 999, null)))).andExpect(status().isBadRequest());
         mockMvc.perform(post("/api/departments").with(asAdmin()).contentType(MediaType.APPLICATION_JSON)
-                .content(json(body("Research", null, 9999)))).andExpect(status().isConflict());
+                .content(json(body("Research", null, 9999)))).andExpect(status().isBadRequest());
 
         mockMvc.perform(get("/api/departments/999").with(asAdmin())).andExpect(status().isNotFound());
         mockMvc.perform(put("/api/departments/999").with(asAdmin()).contentType(MediaType.APPLICATION_JSON)
@@ -150,7 +150,7 @@ class DepartmentIT extends AbstractIntegrationTest {
         mockMvc.perform(put("/api/departments/60").with(asAdmin()).contentType(MediaType.APPLICATION_JSON)
                 .content(json(body("IT", 103, 1400)))).andExpect(status().isConflict());
         mockMvc.perform(delete("/api/departments/60").param("rowVersion", version(60)).with(asAdmin()))
-                .andExpect(status().isConflict());
+                .andExpect(status().isBadRequest());
 
         mockMvc.perform(get("/api/departments")).andExpect(status().isOk());
         mockMvc.perform(get("/api/departments/facets")).andExpect(status().isOk());

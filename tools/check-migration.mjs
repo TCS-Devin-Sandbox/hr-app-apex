@@ -15,6 +15,40 @@ function hasSourceComment(path, text) {
   return [...text.matchAll(tokens)].some(([token]) => token.startsWith('/') && token.includes('APEX:'));
 }
 
+const backendJava = 'backend/src/main/java/com/tcs/hr/';
+const methodTargets = ['controller/TaskController.java', 'service/TaskService.java', 'controller/LookupController.java'];
+const sourceReference = /^\s*\/\/\s*APEX:.*\bexport\/[\w./-]+:\d+/;
+
+function hasMemberSource(lines, i) {
+  for (let j = i - 1; j >= 0 && lines[j].trim() !== ''; j--) {
+    if (sourceReference.test(lines[j])) return true;
+    if (/^\s*}\s*$/.test(lines[j])) return false;
+  }
+  return false;
+}
+
+function checkBackendMembers(path, source) {
+  const lines = source.split(/\r?\n/);
+  if (methodTargets.includes(path.slice(backendJava.length))) {
+    for (const [i, line] of lines.entries()) {
+      // Public ported methods (constructors and types have no return type followed by a method name).
+      if (/^ {4}public\s+[\w<>,? .\[\]]+\s+\w+\(/.test(line) && !hasMemberSource(lines, i)) {
+        fails.push(`${path}:${i + 1}: method has no APEX export file and line comment`);
+      }
+    }
+  }
+  if (path === backendJava + 'dto/TaskDtos.java') {
+    for (const [field, sourceLine] of [['newPotentialOwner', 4061], ['newValue', 4082]]) {
+      const i = lines.findIndex((line) => line.includes('@NotBlank(') && line.includes(`String ${field})`));
+      if (i < 0 || !hasMemberSource(lines, i)
+          || !lines[i - 1].includes('export/f101/readable/application/pages/p00007.yaml:')
+          || !lines[i - 1].includes(`:${sourceLine}`)) {
+        fails.push(`${path}: ${field} validator has no P7 validation message source (line ${sourceLine})`);
+      }
+    }
+  }
+}
+
 const file = process.argv[2] || 'docs/migration-manifest.json';
 const m = JSON.parse(readFileSync(file, 'utf8'));
 const STATUSES = ['pending', 'analysed', 'approved', 'generated', 'verified', 'done', 'blocked', 'needs-human'];
@@ -23,6 +57,7 @@ const aIds = new Set([...disc.matchAll(/\*\*(A\d+)\*\*/g)].map((x) => x[1]));
 const fails = [];
 const warns = [];
 const ids = new Set();
+const checkedBackendMembers = new Set();
 for (const u of m.units) {
   if (ids.has(u.id)) fails.push(`${u.id}: duplicate id`);
   ids.add(u.id);
@@ -40,7 +75,12 @@ for (const u of m.units) {
     targets++;
     const p = typeof t === 'string' ? t : t.file;
     if (!existsSync(p)) { fails.push(`${u.id}: target ${p} does not exist`); continue; }
-    if (!hasSourceComment(p, readFileSync(p, 'utf8'))) fails.push(`${u.id}: target ${p} has no "APEX:" source comment`);
+    const source = readFileSync(p, 'utf8');
+    if (!hasSourceComment(p, source)) fails.push(`${u.id}: target ${p} has no "APEX:" source comment`);
+    if (p.startsWith(backendJava) && !checkedBackendMembers.has(p)) {
+      checkBackendMembers(p, source);
+      checkedBackendMembers.add(p);
+    }
   }
   if (u.tier === 3 && u.status === 'done' && !u.signedOffBy) warns.push(`${u.id}: tier 3 done without signedOffBy`);
 }

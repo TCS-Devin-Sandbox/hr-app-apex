@@ -97,6 +97,7 @@ public final class TaskDtos {
     }
 
     public record InviteParticipantInput(
+            // APEX: f101 P7 New Potential Owner validation, export/f101/readable/application/pages/p00007.yaml:4047–4066 (message :4061).
             @NotBlank(message = "Please provide a new potential owner") @Size(max = 100) String newPotentialOwner) {
     }
 
@@ -104,6 +105,7 @@ public final class TaskDtos {
     }
 
     public record UpdateParameterInput(@Size(max = 50) String parameter,
+            // APEX: f101 P7 New Value validation, export/f101/readable/application/pages/p00007.yaml:4068–4087 (message :4082).
             @NotBlank(message = "Please provide a new parameter value") @Size(max = 100) String newValue) {
     }
 

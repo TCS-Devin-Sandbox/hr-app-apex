@@ -25,6 +25,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -39,6 +40,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
     static final String VALIDATION_FAILED = "Validation failed";
+    private final Clock clock;
+
+    public GlobalExceptionHandler(Clock clock) {
+        this.clock = clock;
+    }
 
     @ExceptionHandler(ApiException.class)
     ResponseEntity<Object> handleApi(ApiException ex, HttpServletRequest request) {
@@ -68,12 +74,30 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 List.of(new ApiError.FieldError(ex.getName(), "Invalid value")));
     }
 
-    /** Foreign-key, unique and check violations: the legacy forms show the ORA error (D11, D12). */
     @ExceptionHandler(DataIntegrityViolationException.class)
     ResponseEntity<Object> handleDataIntegrity(DataIntegrityViolationException ex, HttpServletRequest request) {
-        // ASSUMPTION: A20 (owner decision: pass-through like #SQLERRM_TEXT#)
-        return build(HttpStatus.CONFLICT, ex.getMostSpecificCause().getMessage(),
-                request.getRequestURI(), List.of());
+        String field = null;
+        for (Throwable cause = ex.getCause(); cause != null; cause = cause.getCause()) {
+            if (cause instanceof org.hibernate.exception.ConstraintViolationException violation
+                    && "23503".equals(violation.getSQLState())) {
+                if (!"DELETE".equals(request.getMethod())) {
+                    String name = violation.getConstraintName();
+                    field = name == null ? null : switch (name) {
+                        case "employees_job_id_fkey", "job_history_job_id_fkey" -> "jobId";
+                        case "employees_manager_id_fkey", "departments_manager_id_fkey" -> "managerId";
+                        case "employees_department_id_fkey", "job_history_department_id_fkey" -> "departmentId";
+                        case "requests_employee_id_fkey", "job_history_employee_id_fkey" -> "employeeId";
+                        case "departments_location_id_fkey" -> "locationId";
+                        case "locations_country_id_fkey" -> "countryId";
+                        case "countries_region_id_fkey" -> "regionId";
+                        default -> null;
+                    };
+                }
+                break;
+            }
+        }
+        return build(HttpStatus.BAD_REQUEST, VALIDATION_FAILED, request.getRequestURI(),
+                List.of(new ApiError.FieldError(field, VALIDATION_FAILED)));
     }
 
     @ExceptionHandler(OptimisticLockingFailureException.class)
@@ -149,7 +173,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return request instanceof ServletWebRequest servlet ? servlet.getRequest().getRequestURI() : "";
     }
 
-    private static ResponseEntity<Object> build(HttpStatusCode status, String message, String path,
+    private ResponseEntity<Object> build(HttpStatusCode status, String message, String path,
             List<ApiError.FieldError> fields) {
         if (status.isSameCodeAs(HttpStatus.BAD_REQUEST)) {
             return ResponseEntity.badRequest().body(java.util.Map.of("errors", fields.isEmpty()
@@ -158,6 +182,6 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         HttpStatus resolved = HttpStatus.resolve(status.value());
         String error = resolved != null ? resolved.getReasonPhrase() : "Error";
         return ResponseEntity.status(status)
-                .body(ApiError.of(status.value(), error, message == null ? error : message, path, fields));
+                .body(new ApiError(clock.instant(), status.value(), error, message == null ? error : message, path, fields));
     }
 }

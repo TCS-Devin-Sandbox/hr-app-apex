@@ -14,6 +14,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
+import java.time.Year;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -44,7 +46,7 @@ public class DashboardService {
             UNION ALL
             SELECT 'New Hires This Year', count(*)::text, 'fa fa-briefcase', NULL
               FROM employees
-             WHERE extract(year FROM hire_date) = extract(year FROM current_date)
+             WHERE extract(year FROM hire_date) = ?
             """;
 
     static final String BY_DEPARTMENT_SQL = """
@@ -80,9 +82,8 @@ public class DashboardService {
                        ORDER BY x.year::int
                        ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS cumulative_salary
               FROM (SELECT y.year, d.department_id, d.department_name
-                      FROM (SELECT to_char(date_trunc('year', current_date)
-                                           + make_interval(months => -12 * level + 1), 'YYYY') AS year
-                              FROM generate_series(1, 10) AS level) y
+                      FROM (SELECT year::text
+                              FROM generate_series(?, ?) AS year) y
                      CROSS JOIN departments d) x
               LEFT JOIN (SELECT e.department_id,
                                 to_char(extract(year FROM e.hire_date), 'FM9999') AS year,
@@ -131,14 +132,17 @@ public class DashboardService {
             """;
 
     private final JdbcTemplate jdbc;
+    private final Clock clock;
 
-    public DashboardService(JdbcTemplate jdbc) {
+    public DashboardService(JdbcTemplate jdbc, Clock clock) {
         this.jdbc = jdbc;
+        this.clock = clock;
     }
 
+    // APEX: f101 P1 KPI Cards, export/f101/readable/application/pages/p00001.yaml:797–845.
     public List<KpiCard> kpis() {
         return jdbc.query(KPI_SQL, (rs, i) -> new KpiCard(rs.getString("title"), rs.getString("value"),
-                rs.getString("icon"), rs.getString("link")));
+                rs.getString("icon"), rs.getString("link")), Year.now(clock).getValue());
     }
 
     public List<DepartmentCount> employeesByDepartment() {
@@ -155,15 +159,17 @@ public class DashboardService {
         return jdbc.query(BY_HIRE_YEAR_SQL, (rs, i) -> new HireYearCount(rs.getInt("year"), rs.getLong("total_employees")));
     }
 
+    // APEX: f101 P1 Salary Growth Over the Years by Department, export/f101/readable/application/pages/p00001.yaml:249–590.
     public List<SalaryGrowthSeries> salaryGrowth() {
         Map<Integer, String> names = new LinkedHashMap<>();
         Map<Integer, List<SalaryGrowthPoint>> points = new LinkedHashMap<>();
+        int year = Year.now(clock).getValue();
         jdbc.query(SALARY_GROWTH_SQL, rs -> {
             int departmentId = rs.getInt("department_id");
             names.put(departmentId, rs.getString("department_name"));
             points.computeIfAbsent(departmentId, k -> new ArrayList<>()).add(new SalaryGrowthPoint(
                     rs.getInt("year"), rs.getBigDecimal("sum_salary"), rs.getBigDecimal("cumulative_salary")));
-        });
+        }, year - 10, year - 1);
         return groupSeries(names, points);
     }
 

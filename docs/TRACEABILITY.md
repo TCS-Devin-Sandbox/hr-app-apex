@@ -61,7 +61,7 @@ The f101 baseline and outstanding decisions are documented in DISCOVERY.md. A pa
 | P19.terminate | export/f101/readable/application/pages/p00019.yaml:2166 | ✅ | Backend behavior available; rendering stays in the frontend. |
 | P19.retry | export/f101/readable/application/pages/p00019.yaml:2192 | ✅ | Backend behavior available; rendering stays in the frontend. |
 | P19.close-dialog | export/f101/readable/application/pages/p00019.yaml:2218 | ➖ | Frontend presentation / APEX session UI only. |
-| P21.page | export/f101/readable/application/pages/p00021.yaml:3 | ✅ | Backend behavior available; rendering stays in the frontend. |
+| P21.page | export/f101/readable/application/pages/p00021.yaml:3,924–936 | ⚠️ | My Tasks is participant-scoped; see A12 for how the opaque APEX context is modeled. Rendering stays in the frontend. |
 | P22.page | export/f101/readable/application/pages/p00022.yaml:3 | ✅ | Backend behavior available; rendering stays in the frontend. |
 | P22.quick-edit-save-interactive-grid-data | export/f101/readable/application/pages/p00022.yaml:839 | ✅ | Backend behavior available; rendering stays in the frontend. |
 | P9999.page | export/f101/readable/application/pages/p09999.yaml:3 | ✅ | Backend behavior available; rendering stays in the frontend. |
@@ -332,8 +332,8 @@ The f101 baseline and outstanding decisions are documented in DISCOVERY.md. A pa
 | export/f101/readable/application/pages/p00007.yaml:3455 | button | CLAIM | P7.page | ➖ | Presentation only. |
 | export/f101/readable/application/pages/p00007.yaml:3491 | button | REJECT | P7.page | ➖ | Presentation only. |
 | export/f101/readable/application/pages/p00007.yaml:3531 | button | APPROVE | P7.page | ➖ | Presentation only. |
-| export/f101/readable/application/pages/p00007.yaml:4047 | validation | New Potential Owner | P7.page | — | See parent unit; no independent backend target verified. |
-| export/f101/readable/application/pages/p00007.yaml:4068 | validation | New Value | P7.page | — | See parent unit; no independent backend target verified. |
+| export/f101/readable/application/pages/p00007.yaml:4047,4061 | validation | New Potential Owner | P7.invite-participant | ✅ | `TaskDtos.InviteParticipantInput.newPotentialOwner` uses the export message; `TaskIT` checks the response. |
+| export/f101/readable/application/pages/p00007.yaml:4068,4082 | validation | New Value | P7.update-parameter | ✅ | `TaskDtos.UpdateParameterInput.newValue` uses the export message; `TaskIT` checks the response. |
 | export/f101/readable/application/pages/p00007.yaml:4090 | process | Claim | P7.claim | ✅ | Backend behavior available; rendering stays in the frontend. |
 | export/f101/readable/application/pages/p00007.yaml:4113 | process | Approve | P7.approve | ✅ | Backend behavior available; rendering stays in the frontend. |
 | export/f101/readable/application/pages/p00007.yaml:4139 | process | Reject | P7.reject | ✅ | Backend behavior available; rendering stays in the frontend. |
@@ -657,7 +657,7 @@ The f101 baseline and outstanding decisions are documented in DISCOVERY.md. A pa
 | export/f101/readable/application/pages/p00019.yaml:2029 | dynamic-action | Disable/Enable Update Button | P19.page | ➖ | Presentation only. |
 | export/f101/readable/application/pages/p00019.yaml:2050 | dynamic-action.action | Enable | P19.page | ➖ | Presentation only. |
 | export/f101/readable/application/pages/p00019.yaml:2065 | dynamic-action.action | Disable | P19.page | ➖ | Presentation only. |
-| export/f101/readable/application/pages/p00021.yaml:3 | page | Tasks | P21.page | ✅ | Backend behavior available; rendering stays in the frontend. |
+| export/f101/readable/application/pages/p00021.yaml:3 | page | Tasks | P21.page | ⚠️ | Participant-scoped My Tasks; see A12. Rendering stays in the frontend. |
 | export/f101/readable/application/pages/p00021.yaml:40 | region | Breadcrumb | P21.page | — | See parent unit; no independent backend target verified. |
 | export/f101/readable/application/pages/p00021.yaml:83 | region | My Tasks - Smart Filters | P21.page | — | See parent unit; no independent backend target verified. |
 | export/f101/readable/application/pages/p00021.yaml:127 | region.facet | P21_SEARCH | P21.page | — | See parent unit; no independent backend target verified. |
@@ -680,7 +680,7 @@ The f101 baseline and outstanding decisions are documented in DISCOVERY.md. A pa
 | export/f101/readable/application/pages/p00021.yaml:805 | region.filter | P21_APPLICATION | P21.page | — | See parent unit; no independent backend target verified. |
 | export/f101/readable/application/pages/p00021.yaml:845 | region.filter | P21_INITIATOR | P21.page | — | See parent unit; no independent backend target verified. |
 | export/f101/readable/application/pages/p00021.yaml:885 | region.filter | P21_INITIATED | P21.page | — | See parent unit; no independent backend target verified. |
-| export/f101/readable/application/pages/p00021.yaml:923 | region | My Tasks - Report | P21.page | — | See parent unit; no independent backend target verified. |
+| export/f101/readable/application/pages/p00021.yaml:923–936 | region | My Tasks - Report | P21.page | ⚠️ | `TaskService.list` scopes results to participants; exact APEX engine visibility is an assumption (A12). |
 | export/f101/readable/application/pages/p00021.yaml:1046 | region.action | Title | P21.page | — | See parent unit; no independent backend target verified. |
 | export/f101/readable/application/pages/p00021.yaml:1058 | region.action | Claim | P21.page | — | See parent unit; no independent backend target verified. |
 | export/f101/readable/application/pages/p00021.yaml:1086 | region.action | Approve | P21.page | — | See parent unit; no independent backend target verified. |

@@ -78,11 +78,11 @@ class EmployeeBatchIT extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.created[0].jobTitle").value("Programmer"))
                 .andExpect(jsonPath("$.created[1].firstName").doesNotExist());
         mockMvc.perform(get("/api/employees/500").with(asEmployee())).andExpect(status().isOk());
-        // an id that is already used is a conflict
+        // an id that is already used fails database validation
         Map<String, Object> duplicate = EmployeeIT.body();
         duplicate.put("employeeId", 100);
         duplicate.put("email", "DUPLICATE");
-        save(Map.of("created", List.of(duplicate))).andExpect(status().isConflict());
+        save(Map.of("created", List.of(duplicate))).andExpect(status().isBadRequest());
     }
 
     @Test
@@ -91,7 +91,7 @@ class EmployeeBatchIT extends AbstractIntegrationTest {
         updated.put("salary", 9999);
         Map<String, Object> created = EmployeeIT.body();
         created.put("jobId", "NOPE");
-        save(Map.of("updated", List.of(updated), "created", List.of(created))).andExpect(status().isConflict());
+        save(Map.of("updated", List.of(updated), "created", List.of(created))).andExpect(status().isBadRequest());
         assertThat(count()).isEqualTo(107);
         assertThat(jdbc.queryForObject("select salary from employees where employee_id = 104", java.math.BigDecimal.class))
                 .isEqualByComparingTo("6000");
@@ -112,7 +112,7 @@ class EmployeeBatchIT extends AbstractIntegrationTest {
         // deleting a manager violates the foreign key of the reports
         Map<String, Object> manager = row(103);
         save(Map.of("deleted", List.of(Map.of("employeeId", 103, "rowVersion", manager.get("rowVersion")))))
-                .andExpect(status().isConflict());
+                .andExpect(status().isBadRequest());
         assertThat(count()).isEqualTo(107);
     }
 

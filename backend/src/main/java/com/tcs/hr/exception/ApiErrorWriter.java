@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.util.List;
 
 /** Writes an {@link ApiError} from servlet filters (401 / 403 of the security chain). */
@@ -16,9 +17,11 @@ import java.util.List;
 public class ApiErrorWriter {
 
     private final ObjectMapper objectMapper;
+    private final Clock clock;
 
-    public ApiErrorWriter(ObjectMapper objectMapper) {
+    public ApiErrorWriter(ObjectMapper objectMapper, Clock clock) {
         this.objectMapper = objectMapper;
+        this.clock = clock;
     }
 
     public void write(HttpServletRequest request, HttpServletResponse response, HttpStatus status, String message)
@@ -27,6 +30,6 @@ public class ApiErrorWriter {
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         objectMapper.writeValue(response.getWriter(),
-                ApiError.of(status.value(), status.getReasonPhrase(), message, request.getRequestURI(), List.of()));
+                new ApiError(clock.instant(), status.value(), status.getReasonPhrase(), message, request.getRequestURI(), List.of()));
     }
 }
