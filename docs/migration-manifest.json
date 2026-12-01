@@ -974,8 +974,40 @@
       "deps": [],
       "javaTargets": [],
       "angularTargets": [],
+      "unresolved": [],
+      "openQuestions": []
+    },
+    {
+      "id": "P8.job-titles-grid",
+      "kind": "region",
+      "name": "Job Titles grid",
+      "app": [
+        "f101",
+        "f102"
+      ],
+      "source": {
+        "file": "export/f101/readable/application/pages/p00008.yaml",
+        "line": 621
+      },
+      "sources": [
+        {
+          "file": "export/f101/readable/application/pages/p00008.yaml",
+          "line": 621
+        },
+        {
+          "file": "export/f102/readable/application/pages/p00008.yaml",
+          "line": 620
+        }
+      ],
+      "tier": 1,
+      "status": "blocked",
+      "deps": [
+        "P8.page"
+      ],
+      "javaTargets": [],
+      "angularTargets": [],
       "unresolved": [
-        "JOB_DETAILS_VIEW definition missing; supply view DDL or approve deferral of the Job Titles grid"
+        "A5: deferred by decision — JOB_DETAILS_VIEW DDL not available"
       ],
       "openQuestions": [
         "A5"

@@ -279,7 +279,7 @@ G.tasks = ['f101', 'f102'].map((a) => R[a].filter((r) => r.kind === 'task-defini
 // database objects
 G.dbrefs = table(['object', 'kind', 'referenced by (f101 page: component)', 'DDL in repository'], [...TABLES, ...APEXV].map((t) => {
   const users = R.f101.filter((r) => !r.kind.startsWith('theme') && tablesOfAny(r, t)).map((r) => `${r.page !== '' ? `p${r.page}` : r.kind}: ${r.name}`);
-  return [t, t.startsWith('APEX_') ? 'APEX dictionary view (runtime)' : t.endsWith('_VIEW') ? 'view' : 'table', [...new Set(users)].join('; '), t === 'JOB_DETAILS_VIEW' ? '**referenced but missing — HARD STOP (A5)**' : t.startsWith('APEX_') ? 'n/a (APEX engine)' : '**missing**'];
+  return [t, t.startsWith('APEX_') ? 'APEX dictionary view (runtime)' : t.endsWith('_VIEW') ? 'view' : 'table', [...new Set(users)].join('; '), t === 'JOB_DETAILS_VIEW' ? '**referenced but missing — Job Titles grid deferred (A5)**' : t.startsWith('APEX_') ? 'n/a (APEX engine)' : '**missing**'];
 }));
 function tablesOfAny(r, t) { const txt = [...r.code.map((c) => c.text), ...r.attrs.filter((x) => /table-name$/.test(x.key)).map((x) => x.value)].join('\n').replace(/'[^']*'/g, ''); return new RegExp(`\\b${t}\\b`, 'i').test(txt); }
 function queryColumns(code) {
@@ -399,6 +399,10 @@ for (const p of P101) {
   const tier = T3PAGES.has(p.page) || money ? 3 : writes ? 2 : 1;
   const id = `P${p.page}.page`;
   units.push({ id, kind: 'page', name: p.name, app: equivalent ? apps : ['f101'], source: source(p), ...(equivalent && { sources: [source(p), source(equivalent)] }), tier, ...(money && { riskReason: 'writes salary or commission data' }), status: 'pending', deps: [], javaTargets: [], angularTargets: [], unresolved: [], openQuestions: [] });
+  const jobTitleGrids = apps.flatMap((a) => onPage(a, p.page, 'region').filter((r) => attr(r, 'source.table-name') === 'JOB_DETAILS_VIEW'));
+  if (jobTitleGrids.length) {
+    units.push({ id: `P${p.page}.job-titles-grid`, kind: 'region', name: 'Job Titles grid', app: jobTitleGrids.map((r) => r.app), source: source(jobTitleGrids[0]), sources: jobTitleGrids.map(source), tier: 1, status: 'pending', deps: [id], javaTargets: [], angularTargets: [], unresolved: [], openQuestions: [] });
+  }
   for (const x of processes) {
     const counterpart = onPage('f102', p.page, 'process').find((q) => q.name === x.name);
     const salary = moneyWrites(x) || counterpart && moneyWrites(counterpart);
