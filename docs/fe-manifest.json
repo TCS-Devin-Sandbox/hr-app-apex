@@ -1,0 +1,1809 @@
+{
+  "baseline": "f101",
+  "units": [
+    {
+      "id": "P0.page.ui",
+      "name": "Global Page",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00000.yaml",
+        "line": 3
+      },
+      "backendUnits": [
+        "P0.page"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/app.ts"
+      ],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "Global application shell, breadcrumbs and navigation."
+    },
+    {
+      "id": "P1.page.ui",
+      "name": "Home",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00001.yaml",
+        "line": 3
+      },
+      "backendUnits": [
+        "P1.page"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/home.ts"
+      ],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "KPI links and live data series. A35 records chart rendering differences."
+    },
+    {
+      "id": "P2.page.ui",
+      "name": "Employees",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00002.yaml",
+        "line": 3
+      },
+      "backendUnits": [
+        "P2.page"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/employees.ts"
+      ],
+      "specs": [
+        "frontend/src/app/core/services/api.service.spec.ts",
+        "frontend/src/app/shared/report.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "P3.page.ui",
+      "name": "Employee Form",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00003.yaml",
+        "line": 3
+      },
+      "backendUnits": [
+        "P3.page"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/employee-form.ts"
+      ],
+      "specs": [
+        "frontend/src/app/shared/rules.spec.ts",
+        "frontend/src/app/shared/form-fields.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "P3.initialize-form-employee-form.ui",
+      "name": "Initialize form Employee Form",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00003.yaml",
+        "line": 962
+      },
+      "backendUnits": [
+        "P3.initialize-form-employee-form"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/employee-form.ts"
+      ],
+      "specs": [
+        "frontend/src/app/shared/rules.spec.ts",
+        "frontend/src/app/shared/form-fields.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "P3.process-form-employee-form.ui",
+      "name": "Process form Employee Form",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00003.yaml",
+        "line": 975
+      },
+      "backendUnits": [
+        "P3.process-form-employee-form"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/employee-form.ts"
+      ],
+      "specs": [
+        "frontend/src/app/shared/rules.spec.ts",
+        "frontend/src/app/shared/form-fields.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "P3.close-dialog.ui",
+      "name": "Close Dialog",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00003.yaml",
+        "line": 997
+      },
+      "backendUnits": [
+        "P3.close-dialog"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/employee-form.ts",
+        "frontend/src/app/shared/record-form.ts"
+      ],
+      "specs": [
+        "frontend/src/app/shared/rules.spec.ts",
+        "frontend/src/app/shared/form-fields.spec.ts"
+      ],
+      "notes": "Page navigation takes the place of the APEX dialog lifecycle."
+    },
+    {
+      "id": "P4.page.ui",
+      "name": "Employee Hierarchy",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00004.yaml",
+        "line": 3
+      },
+      "backendUnits": [
+        "P4.page"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/hierarchy.ts"
+      ],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "P5.page.ui",
+      "name": "Employee Details",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00005.yaml",
+        "line": 3
+      },
+      "backendUnits": [
+        "P5.page"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/employee-details.ts"
+      ],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "P5.select-first-and-last-name.ui",
+      "name": "Select First and Last Name",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00005.yaml",
+        "line": 1520
+      },
+      "backendUnits": [
+        "P5.select-first-and-last-name"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/employee-details.ts"
+      ],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "P6.page.ui",
+      "name": "Departments",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00006.yaml",
+        "line": 3
+      },
+      "backendUnits": [
+        "P6.page"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/departments.ts"
+      ],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "P7.page.ui",
+      "name": "Task Details",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00007.yaml",
+        "line": 3
+      },
+      "backendUnits": [
+        "P7.page"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/task-details.ts"
+      ],
+      "specs": [
+        "frontend/src/app/core/services/api.service.spec.ts"
+      ],
+      "notes": "Participant-scoped actions and history. See A12, A34 and A37."
+    },
+    {
+      "id": "P7.claim.ui",
+      "name": "Claim",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00007.yaml",
+        "line": 4090
+      },
+      "backendUnits": [
+        "P7.claim"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/task-details.ts",
+        "frontend/src/app/pages/data/task-actions.ts"
+      ],
+      "specs": [
+        "frontend/src/app/core/services/api.service.spec.ts",
+        "frontend/src/app/shared/rules.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "P7.approve.ui",
+      "name": "Approve",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00007.yaml",
+        "line": 4113
+      },
+      "backendUnits": [
+        "P7.approve"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/task-details.ts",
+        "frontend/src/app/pages/data/task-actions.ts"
+      ],
+      "specs": [
+        "frontend/src/app/core/services/api.service.spec.ts",
+        "frontend/src/app/shared/rules.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "P7.reject.ui",
+      "name": "Reject",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00007.yaml",
+        "line": 4139
+      },
+      "backendUnits": [
+        "P7.reject"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/task-details.ts",
+        "frontend/src/app/pages/data/task-actions.ts"
+      ],
+      "specs": [
+        "frontend/src/app/core/services/api.service.spec.ts",
+        "frontend/src/app/shared/rules.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "P7.release.ui",
+      "name": "Release",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00007.yaml",
+        "line": 4165
+      },
+      "backendUnits": [
+        "P7.release"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/task-details.ts",
+        "frontend/src/app/pages/data/task-actions.ts"
+      ],
+      "specs": [
+        "frontend/src/app/core/services/api.service.spec.ts",
+        "frontend/src/app/shared/rules.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "P7.delegate.ui",
+      "name": "Delegate",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00007.yaml",
+        "line": 4191
+      },
+      "backendUnits": [
+        "P7.delegate"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/task-details.ts",
+        "frontend/src/app/pages/data/task-actions.ts"
+      ],
+      "specs": [
+        "frontend/src/app/core/services/api.service.spec.ts",
+        "frontend/src/app/shared/rules.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "P7.change-priority.ui",
+      "name": "Change Priority",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00007.yaml",
+        "line": 4218
+      },
+      "backendUnits": [
+        "P7.change-priority"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/task-details.ts",
+        "frontend/src/app/pages/data/task-actions.ts"
+      ],
+      "specs": [
+        "frontend/src/app/core/services/api.service.spec.ts",
+        "frontend/src/app/shared/rules.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "P7.change-due-date.ui",
+      "name": "Change Due Date",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00007.yaml",
+        "line": 4245
+      },
+      "backendUnits": [
+        "P7.change-due-date"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/task-details.ts",
+        "frontend/src/app/pages/data/task-actions.ts",
+        "frontend/src/app/shared/form-fields.ts"
+      ],
+      "specs": [
+        "frontend/src/app/core/services/api.service.spec.ts",
+        "frontend/src/app/shared/rules.spec.ts",
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "P7.request-information.ui",
+      "name": "Request Information",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00007.yaml",
+        "line": 4272
+      },
+      "backendUnits": [
+        "P7.request-information"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/task-details.ts",
+        "frontend/src/app/pages/data/task-actions.ts"
+      ],
+      "specs": [
+        "frontend/src/app/core/services/api.service.spec.ts",
+        "frontend/src/app/shared/rules.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "P7.submit-information.ui",
+      "name": "Submit Information",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00007.yaml",
+        "line": 4299
+      },
+      "backendUnits": [
+        "P7.submit-information"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/task-details.ts",
+        "frontend/src/app/pages/data/task-actions.ts"
+      ],
+      "specs": [
+        "frontend/src/app/core/services/api.service.spec.ts",
+        "frontend/src/app/shared/rules.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "P7.invite-participant.ui",
+      "name": "Invite Participant",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00007.yaml",
+        "line": 4326
+      },
+      "backendUnits": [
+        "P7.invite-participant"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/task-details.ts",
+        "frontend/src/app/pages/data/task-actions.ts"
+      ],
+      "specs": [
+        "frontend/src/app/core/services/api.service.spec.ts",
+        "frontend/src/app/shared/rules.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "P7.remove-participant.ui",
+      "name": "Remove Participant",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00007.yaml",
+        "line": 4353
+      },
+      "backendUnits": [
+        "P7.remove-participant"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/task-details.ts",
+        "frontend/src/app/pages/data/task-actions.ts"
+      ],
+      "specs": [
+        "frontend/src/app/core/services/api.service.spec.ts",
+        "frontend/src/app/shared/rules.spec.ts"
+      ],
+      "notes": "Username input pending a removable-participants LOV. See A37."
+    },
+    {
+      "id": "P7.cancel-task.ui",
+      "name": "Cancel Task",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00007.yaml",
+        "line": 4380
+      },
+      "backendUnits": [
+        "P7.cancel-task"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/task-details.ts",
+        "frontend/src/app/pages/data/task-actions.ts"
+      ],
+      "specs": [
+        "frontend/src/app/core/services/api.service.spec.ts",
+        "frontend/src/app/shared/rules.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "P7.renew-task.ui",
+      "name": "Renew Task",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00007.yaml",
+        "line": 4406
+      },
+      "backendUnits": [
+        "P7.renew-task"
+      ],
+      "status": "blocked",
+      "angularTargets": [],
+      "specs": [],
+      "notes": "A12. Phase 2 exposes no Renew Task endpoint."
+    },
+    {
+      "id": "P7.update-parameter.ui",
+      "name": "Update Parameter",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00007.yaml",
+        "line": 4433
+      },
+      "backendUnits": [
+        "P7.update-parameter"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/task-details.ts",
+        "frontend/src/app/pages/data/task-actions.ts"
+      ],
+      "specs": [
+        "frontend/src/app/core/services/api.service.spec.ts",
+        "frontend/src/app/shared/rules.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "P7.set-success-message.ui",
+      "name": "Set Success Message",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00007.yaml",
+        "line": 4461
+      },
+      "backendUnits": [
+        "P7.set-success-message"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/task-details.ts",
+        "frontend/src/app/pages/data/task-actions.ts"
+      ],
+      "specs": [
+        "frontend/src/app/core/services/api.service.spec.ts",
+        "frontend/src/app/shared/rules.spec.ts"
+      ],
+      "notes": "Display the operation response’s message."
+    },
+    {
+      "id": "P7.close-dialog.ui",
+      "name": "Close Dialog",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00007.yaml",
+        "line": 4482
+      },
+      "backendUnits": [
+        "P7.close-dialog"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/task-details.ts"
+      ],
+      "specs": [
+        "frontend/src/app/core/services/api.service.spec.ts",
+        "frontend/src/app/shared/rules.spec.ts"
+      ],
+      "notes": "Page navigation takes the place of the APEX dialog lifecycle."
+    },
+    {
+      "id": "P8.page.ui",
+      "name": "Job Titles",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00008.yaml",
+        "line": 3
+      },
+      "backendUnits": [
+        "P8.page"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/jobs.ts"
+      ],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "P8.job-titles-grid.ui",
+      "name": "Job Titles grid",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00008.yaml",
+        "line": 621
+      },
+      "backendUnits": [
+        "P8.job-titles-grid"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/jobs.ts"
+      ],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "P9.page.ui",
+      "name": "Charts",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00009.yaml",
+        "line": 3
+      },
+      "backendUnits": [
+        "P9.page"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/charts.ts"
+      ],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "P10.page.ui",
+      "name": "Employee Drill Down",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00010.yaml",
+        "line": 3
+      },
+      "backendUnits": [
+        "P10.page"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/drill-down.ts"
+      ],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "P11.page.ui",
+      "name": "Locations",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00011.yaml",
+        "line": 3
+      },
+      "backendUnits": [
+        "P11.page"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/locations.ts"
+      ],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "Location facets and latitude/longitude plot. See A35 for basemap."
+    },
+    {
+      "id": "P13.page.ui",
+      "name": "Department Form",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00013.yaml",
+        "line": 3
+      },
+      "backendUnits": [
+        "P13.page"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/department-form.ts"
+      ],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "P13.initialize-form-department-form.ui",
+      "name": "Initialize form Department Form",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00013.yaml",
+        "line": 541
+      },
+      "backendUnits": [
+        "P13.initialize-form-department-form"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/department-form.ts"
+      ],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "P13.process-form-department-form.ui",
+      "name": "Process form Department Form",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00013.yaml",
+        "line": 554
+      },
+      "backendUnits": [
+        "P13.process-form-department-form"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/department-form.ts"
+      ],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "P13.close-dialog.ui",
+      "name": "Close Dialog",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00013.yaml",
+        "line": 576
+      },
+      "backendUnits": [
+        "P13.close-dialog"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/department-form.ts",
+        "frontend/src/app/shared/record-form.ts"
+      ],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "Page navigation takes the place of the APEX dialog lifecycle."
+    },
+    {
+      "id": "P14.page.ui",
+      "name": "Location Form",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00014.yaml",
+        "line": 3
+      },
+      "backendUnits": [
+        "P14.page"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/location-form.ts"
+      ],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "P14.initialize-form-location-form.ui",
+      "name": "Initialize form Location Form",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00014.yaml",
+        "line": 771
+      },
+      "backendUnits": [
+        "P14.initialize-form-location-form"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/location-form.ts"
+      ],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "P14.process-form-location-form.ui",
+      "name": "Process form Location Form",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00014.yaml",
+        "line": 784
+      },
+      "backendUnits": [
+        "P14.process-form-location-form"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/location-form.ts"
+      ],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "P14.close-dialog.ui",
+      "name": "Close Dialog",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00014.yaml",
+        "line": 806
+      },
+      "backendUnits": [
+        "P14.close-dialog"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/location-form.ts",
+        "frontend/src/app/shared/record-form.ts"
+      ],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "Page navigation takes the place of the APEX dialog lifecycle."
+    },
+    {
+      "id": "P15.page.ui",
+      "name": "Requests",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00015.yaml",
+        "line": 3
+      },
+      "backendUnits": [
+        "P15.page"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/requests.ts"
+      ],
+      "specs": [
+        "frontend/src/app/shared/report.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "P16.page.ui",
+      "name": "Request Form",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00016.yaml",
+        "line": 3
+      },
+      "backendUnits": [
+        "P16.page"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/request-form.ts"
+      ],
+      "specs": [
+        "frontend/src/app/core/services/api.service.spec.ts",
+        "frontend/src/app/shared/rules.spec.ts",
+        "frontend/src/app/shared/form-fields.spec.ts",
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "Request form, status, transitions and related task capabilities. See A33."
+    },
+    {
+      "id": "P16.initialize-form.ui",
+      "name": "Initialize Form",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00016.yaml",
+        "line": 844
+      },
+      "backendUnits": [
+        "P16.initialize-form"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/request-form.ts"
+      ],
+      "specs": [
+        "frontend/src/app/core/services/api.service.spec.ts",
+        "frontend/src/app/shared/rules.spec.ts",
+        "frontend/src/app/shared/form-fields.spec.ts",
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "P16.process-form.ui",
+      "name": "Process Form",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00016.yaml",
+        "line": 857
+      },
+      "backendUnits": [
+        "P16.process-form"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/request-form.ts"
+      ],
+      "specs": [
+        "frontend/src/app/core/services/api.service.spec.ts",
+        "frontend/src/app/shared/rules.spec.ts",
+        "frontend/src/app/shared/form-fields.spec.ts",
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "P16.close-dialog.ui",
+      "name": "Close Dialog",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00016.yaml",
+        "line": 879
+      },
+      "backendUnits": [
+        "P16.close-dialog"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/request-form.ts",
+        "frontend/src/app/shared/record-form.ts"
+      ],
+      "specs": [
+        "frontend/src/app/core/services/api.service.spec.ts",
+        "frontend/src/app/shared/rules.spec.ts",
+        "frontend/src/app/shared/form-fields.spec.ts",
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "Page navigation takes the place of the APEX dialog lifecycle."
+    },
+    {
+      "id": "P16.request-workflow.ui",
+      "name": "Request Workflow",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00016.yaml",
+        "line": 897
+      },
+      "backendUnits": [
+        "P16.request-workflow"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/request-form.ts"
+      ],
+      "specs": [
+        "frontend/src/app/core/services/api.service.spec.ts",
+        "frontend/src/app/shared/rules.spec.ts",
+        "frontend/src/app/shared/form-fields.spec.ts",
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "P17.page.ui",
+      "name": "Calendar",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00017.yaml",
+        "line": 3
+      },
+      "backendUnits": [
+        "P17.page"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/calendar.ts"
+      ],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "Server-backed month view. See A35 for APEX calendar controls."
+    },
+    {
+      "id": "P18.page.ui",
+      "name": "Workflows",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00018.yaml",
+        "line": 3
+      },
+      "backendUnits": [
+        "P18.page"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/workflows.ts"
+      ],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "P19.page.ui",
+      "name": "Workflow Form",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00019.yaml",
+        "line": 3
+      },
+      "backendUnits": [
+        "P19.page"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/workflow-form.ts"
+      ],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "Allowed operations, activity audit, variables, parameters and history. See A35."
+    },
+    {
+      "id": "P19.update-variable.ui",
+      "name": "Update Variable",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00019.yaml",
+        "line": 2081
+      },
+      "backendUnits": [
+        "P19.update-variable"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/workflow-form.ts"
+      ],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "P19.suspend.ui",
+      "name": "Suspend",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00019.yaml",
+        "line": 2114
+      },
+      "backendUnits": [
+        "P19.suspend"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/workflow-form.ts"
+      ],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "P19.resume.ui",
+      "name": "Resume",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00019.yaml",
+        "line": 2140
+      },
+      "backendUnits": [
+        "P19.resume"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/workflow-form.ts"
+      ],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "P19.terminate.ui",
+      "name": "Terminate",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00019.yaml",
+        "line": 2166
+      },
+      "backendUnits": [
+        "P19.terminate"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/workflow-form.ts"
+      ],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "P19.retry.ui",
+      "name": "Retry",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00019.yaml",
+        "line": 2192
+      },
+      "backendUnits": [
+        "P19.retry"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/workflow-form.ts"
+      ],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "P19.close-dialog.ui",
+      "name": "Close Dialog",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00019.yaml",
+        "line": 2218
+      },
+      "backendUnits": [
+        "P19.close-dialog"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/workflow-form.ts"
+      ],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "Page navigation takes the place of the APEX dialog lifecycle."
+    },
+    {
+      "id": "P21.page.ui",
+      "name": "Tasks",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00021.yaml",
+        "line": 3
+      },
+      "backendUnits": [
+        "P21.page"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/tasks.ts"
+      ],
+      "specs": [
+        "frontend/src/app/core/services/api.service.spec.ts",
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "P22.page.ui",
+      "name": "Quick Edit",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00022.yaml",
+        "line": 3
+      },
+      "backendUnits": [
+        "P22.page"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/quick-edit.ts"
+      ],
+      "specs": [
+        "frontend/src/app/shared/rules.spec.ts"
+      ],
+      "notes": "Staged row editing and batch save. See A19, A20 and A36."
+    },
+    {
+      "id": "P22.quick-edit-save-interactive-grid-data.ui",
+      "name": "Quick Edit - Save Interactive Grid Data",
+      "source": {
+        "file": "export/f101/readable/application/pages/p00022.yaml",
+        "line": 839
+      },
+      "backendUnits": [
+        "P22.quick-edit-save-interactive-grid-data"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/quick-edit.ts",
+        "frontend/src/app/pages/data/apex-fields.ts"
+      ],
+      "specs": [
+        "frontend/src/app/shared/rules.spec.ts",
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "P9999.page.ui",
+      "name": "Login Page",
+      "source": {
+        "file": "export/f101/readable/application/pages/p09999.yaml",
+        "line": 3
+      },
+      "backendUnits": [
+        "P9999.page"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/login.ts"
+      ],
+      "specs": [
+        "frontend/src/app/core/services/api.service.spec.ts",
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "P9999.login.ui",
+      "name": "Login",
+      "source": {
+        "file": "export/f101/readable/application/pages/p09999.yaml",
+        "line": 281
+      },
+      "backendUnits": [
+        "P9999.login"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/login.ts"
+      ],
+      "specs": [
+        "frontend/src/app/core/services/api.service.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "P9999.set-username-cookie.ui",
+      "name": "Set Username Cookie",
+      "source": {
+        "file": "export/f101/readable/application/pages/p09999.yaml",
+        "line": 353
+      },
+      "backendUnits": [
+        "P9999.set-username-cookie"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/login.ts"
+      ],
+      "specs": [
+        "frontend/src/app/core/services/api.service.spec.ts"
+      ],
+      "notes": "Browser remembers the username with consent. See A38."
+    },
+    {
+      "id": "P9999.get-username-cookie.ui",
+      "name": "Get Username Cookie",
+      "source": {
+        "file": "export/f101/readable/application/pages/p09999.yaml",
+        "line": 410
+      },
+      "backendUnits": [
+        "P9999.get-username-cookie"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/login.ts"
+      ],
+      "specs": [
+        "frontend/src/app/core/services/api.service.spec.ts"
+      ],
+      "notes": "Read remembered username from browser storage. See A38."
+    },
+    {
+      "id": "P9999.clear-page-s-cache.ui",
+      "name": "Clear Page(s) Cache",
+      "source": {
+        "file": "export/f101/readable/application/pages/p09999.yaml",
+        "line": 429
+      },
+      "backendUnits": [
+        "P9999.clear-page-s-cache"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/login.ts"
+      ],
+      "specs": [
+        "frontend/src/app/core/services/api.service.spec.ts"
+      ],
+      "notes": "Component state resets on leaving the route. See A38."
+    },
+    {
+      "id": "WF.request-workflow.ui",
+      "name": "Request Workflow",
+      "source": {
+        "file": "export/f101/readable/application/shared_components/workflows.yaml",
+        "line": 2
+      },
+      "backendUnits": [
+        "WF.request-workflow"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/request-form.ts",
+        "frontend/src/app/pages/task-details.ts"
+      ],
+      "specs": [
+        "frontend/src/app/shared/rules.spec.ts",
+        "frontend/src/app/shared/form-fields.spec.ts",
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "WF.request-workflow.f101.version-1-4.ui",
+      "name": "f101 Version 1.4",
+      "source": {
+        "file": "export/f101/readable/application/shared_components/workflows.yaml",
+        "line": 41
+      },
+      "backendUnits": [
+        "WF.request-workflow.f101.version-1-4"
+      ],
+      "status": "reference",
+      "angularTargets": [],
+      "specs": [],
+      "notes": "A8. Inactive export version."
+    },
+    {
+      "id": "WF.request-workflow.f101.version-1-3.ui",
+      "name": "f101 Version 1.3",
+      "source": {
+        "file": "export/f101/readable/application/shared_components/workflows.yaml",
+        "line": 450
+      },
+      "backendUnits": [
+        "WF.request-workflow.f101.version-1-3"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/request-form.ts",
+        "frontend/src/app/pages/task-details.ts"
+      ],
+      "specs": [
+        "frontend/src/app/shared/rules.spec.ts",
+        "frontend/src/app/shared/form-fields.spec.ts",
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "WF.request-workflow.f102.version-1-2.ui",
+      "name": "f102 Version 1.2",
+      "source": {
+        "file": "export/f102/readable/application/shared_components/workflows.yaml",
+        "line": 41
+      },
+      "backendUnits": [
+        "WF.request-workflow.f102.version-1-2"
+      ],
+      "status": "reference",
+      "angularTargets": [],
+      "specs": [],
+      "notes": "A1/A8. f102 reference edition, inactive version."
+    },
+    {
+      "id": "WF.request-workflow.f102.version-1-1.ui",
+      "name": "f102 Version 1.1",
+      "source": {
+        "file": "export/f102/readable/application/shared_components/workflows.yaml",
+        "line": 450
+      },
+      "backendUnits": [
+        "WF.request-workflow.f102.version-1-1"
+      ],
+      "status": "reference",
+      "angularTargets": [],
+      "specs": [],
+      "notes": "A1/A8. f102 reference edition."
+    },
+    {
+      "id": "TASK.request-approval.ui",
+      "name": "Request Approval",
+      "source": {
+        "file": "export/f101/readable/application/shared_components/task_definitions.yaml",
+        "line": 2
+      },
+      "backendUnits": [
+        "TASK.request-approval"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/request-form.ts",
+        "frontend/src/app/pages/task-details.ts"
+      ],
+      "specs": [
+        "frontend/src/app/shared/rules.spec.ts",
+        "frontend/src/app/shared/form-fields.spec.ts",
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "JOB.purge-tasks.ui",
+      "name": "sql/purge_tasks.sql",
+      "source": {
+        "file": "sql/purge_tasks.sql",
+        "line": 1
+      },
+      "backendUnits": [
+        "JOB.purge-tasks"
+      ],
+      "status": "reference",
+      "angularTargets": [],
+      "specs": [],
+      "notes": "A11. Backend scheduler with no exported screen."
+    },
+    {
+      "id": "AUTHZ.admin-auth-scheme.ui",
+      "name": "Admin Auth Scheme",
+      "source": {
+        "file": "export/f101/readable/application/shared_components/authorizations.yaml",
+        "line": 2
+      },
+      "backendUnits": [
+        "AUTHZ.admin-auth-scheme"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/core/session-policy.ts",
+        "frontend/src/app/core/services/session.service.ts"
+      ],
+      "specs": [
+        "frontend/src/app/core/session-policy.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "AUTHZ.user-auth-scheme.ui",
+      "name": "User Auth Scheme",
+      "source": {
+        "file": "export/f101/readable/application/shared_components/authorizations.yaml",
+        "line": 20
+      },
+      "backendUnits": [
+        "AUTHZ.user-auth-scheme"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/core/session-policy.ts",
+        "frontend/src/app/core/services/session.service.ts"
+      ],
+      "specs": [
+        "frontend/src/app/core/session-policy.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "AUTHN.no-authentication.ui",
+      "name": "No Authentication",
+      "source": {
+        "file": "export/f101/readable/application/shared_components/authentications.yaml",
+        "line": 2
+      },
+      "backendUnits": [
+        "AUTHN.no-authentication"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/core/session-policy.ts",
+        "frontend/src/app/core/services/session.service.ts"
+      ],
+      "specs": [
+        "frontend/src/app/core/session-policy.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "AUTHN.oracle-apex-accounts.ui",
+      "name": "Oracle APEX Accounts",
+      "source": {
+        "file": "export/f101/readable/application/shared_components/authentications.yaml",
+        "line": 20
+      },
+      "backendUnits": [
+        "AUTHN.oracle-apex-accounts"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/core/session-policy.ts",
+        "frontend/src/app/core/services/session.service.ts"
+      ],
+      "specs": [
+        "frontend/src/app/core/session-policy.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "AUTHN.jwt.ui",
+      "name": "JWT",
+      "source": {
+        "file": "export/f101/readable/application/shared_components/authentications.yaml",
+        "line": 40
+      },
+      "backendUnits": [
+        "AUTHN.jwt"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/core/session-policy.ts",
+        "frontend/src/app/core/services/session.service.ts"
+      ],
+      "specs": [
+        "frontend/src/app/core/session-policy.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "LOV.managers.ui",
+      "name": "MANAGERS",
+      "source": {
+        "file": "export/f101/readable/application/shared_components/lovs.yaml",
+        "line": 2
+      },
+      "backendUnits": [
+        "LOV.managers"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/data/apex-fields.ts"
+      ],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "LOV.locations.ui",
+      "name": "LOCATIONS",
+      "source": {
+        "file": "export/f101/readable/application/shared_components/lovs.yaml",
+        "line": 27
+      },
+      "backendUnits": [
+        "LOV.locations"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/data/apex-fields.ts"
+      ],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "LOV.countries.ui",
+      "name": "COUNTRIES",
+      "source": {
+        "file": "export/f101/readable/application/shared_components/lovs.yaml",
+        "line": 55
+      },
+      "backendUnits": [
+        "LOV.countries"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/data/apex-fields.ts"
+      ],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "LOV.employees.ui",
+      "name": "EMPLOYEES",
+      "source": {
+        "file": "export/f101/readable/application/shared_components/lovs.yaml",
+        "line": 75
+      },
+      "backendUnits": [
+        "LOV.employees"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/data/apex-fields.ts"
+      ],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "LOV.jobs.ui",
+      "name": "JOBS",
+      "source": {
+        "file": "export/f101/readable/application/shared_components/lovs.yaml",
+        "line": 100
+      },
+      "backendUnits": [
+        "LOV.jobs"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/data/apex-fields.ts"
+      ],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "LOV.departments.ui",
+      "name": "DEPARTMENTS",
+      "source": {
+        "file": "export/f101/readable/application/shared_components/lovs.yaml",
+        "line": 120
+      },
+      "backendUnits": [
+        "LOV.departments"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/data/apex-fields.ts"
+      ],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "LOV.unified-task-list-lov-priority.ui",
+      "name": "UNIFIED_TASK_LIST.LOV.PRIORITY",
+      "source": {
+        "file": "export/f101/readable/application/shared_components/lovs.yaml",
+        "line": 140
+      },
+      "backendUnits": [
+        "LOV.unified-task-list-lov-priority"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/tasks.ts"
+      ],
+      "specs": [
+        "frontend/src/app/core/services/api.service.spec.ts",
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "LOV.workflow-console-lov-workflow-state.ui",
+      "name": "WORKFLOW_CONSOLE.LOV.WORKFLOW_STATE",
+      "source": {
+        "file": "export/f101/readable/application/shared_components/lovs.yaml",
+        "line": 162
+      },
+      "backendUnits": [
+        "LOV.workflow-console-lov-workflow-state"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/workflows.ts"
+      ],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "LOV.workflow-console-lov-initiated.ui",
+      "name": "WORKFLOW_CONSOLE.LOV.INITIATED",
+      "source": {
+        "file": "export/f101/readable/application/shared_components/lovs.yaml",
+        "line": 184
+      },
+      "backendUnits": [
+        "LOV.workflow-console-lov-initiated"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/workflows.ts"
+      ],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "Date-range inputs. See A34 for missing preset LOV."
+    },
+    {
+      "id": "LOV.unified-task-list-lov-due.ui",
+      "name": "UNIFIED_TASK_LIST.LOV.DUE",
+      "source": {
+        "file": "export/f101/readable/application/shared_components/lovs.yaml",
+        "line": 231
+      },
+      "backendUnits": [
+        "LOV.unified-task-list-lov-due"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/tasks.ts"
+      ],
+      "specs": [
+        "frontend/src/app/core/services/api.service.spec.ts",
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "Date-range inputs. See A34 for missing preset LOV."
+    },
+    {
+      "id": "LOV.unified-task-list-lov-type.ui",
+      "name": "UNIFIED_TASK_LIST.LOV.TYPE",
+      "source": {
+        "file": "export/f101/readable/application/shared_components/lovs.yaml",
+        "line": 285
+      },
+      "backendUnits": [
+        "LOV.unified-task-list-lov-type"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/tasks.ts"
+      ],
+      "specs": [
+        "frontend/src/app/core/services/api.service.spec.ts",
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "Text filter for contract values. See A34 for missing preset LOV."
+    },
+    {
+      "id": "LOV.unified-task-list-lov-state.ui",
+      "name": "UNIFIED_TASK_LIST.LOV.STATE",
+      "source": {
+        "file": "export/f101/readable/application/shared_components/lovs.yaml",
+        "line": 307
+      },
+      "backendUnits": [
+        "LOV.unified-task-list-lov-state"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/tasks.ts"
+      ],
+      "specs": [
+        "frontend/src/app/core/services/api.service.spec.ts",
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "LOV.unified-task-list-lov-initiated.ui",
+      "name": "UNIFIED_TASK_LIST.LOV.INITIATED",
+      "source": {
+        "file": "export/f101/readable/application/shared_components/lovs.yaml",
+        "line": 329
+      },
+      "backendUnits": [
+        "LOV.unified-task-list-lov-initiated"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/pages/tasks.ts"
+      ],
+      "specs": [
+        "frontend/src/app/core/services/api.service.spec.ts",
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "Date-range inputs. See A34 for missing preset LOV."
+    },
+    {
+      "id": "LIST.navigation-menu.ui",
+      "name": "Navigation Menu",
+      "source": {
+        "file": "export/f101/readable/application/shared_components/lists.yaml",
+        "line": 2
+      },
+      "backendUnits": [
+        "LIST.navigation-menu"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/app.ts"
+      ],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "LIST.navigation-bar.ui",
+      "name": "Navigation Bar",
+      "source": {
+        "file": "export/f101/readable/application/shared_components/lists.yaml",
+        "line": 351
+      },
+      "backendUnits": [
+        "LIST.navigation-bar"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/app/app.ts"
+      ],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
+      "notes": "See the mapped target and source."
+    },
+    {
+      "id": "THEME.universal-theme-42.ui",
+      "name": "Universal Theme 42",
+      "source": {
+        "file": "export/f101/readable/application/shared_components/theme_42/universal_theme.yaml",
+        "line": 1
+      },
+      "backendUnits": [
+        "THEME.universal-theme-42"
+      ],
+      "status": "implemented",
+      "angularTargets": [
+        "frontend/src/styles/_variables.scss"
+      ],
+      "specs": [],
+      "notes": "See the mapped target and source."
+    }
+  ]
+}

@@ -1,0 +1,68 @@
+# Central configuration. Every value that differs per environment comes from an
+# environment variable; the value after ":" is a development default only.
+# Feature slices: your keys are pre-registered below under hr.<slice>; fill in
+# your own block only.
+spring:
+  application:
+    name: hr-backend
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:hr}}
+    username: ${POSTGRES_USER:hr}
+    password: ${POSTGRES_PASSWORD}
+  flyway:
+    baseline-version: 1
+    baseline-on-migrate: false
+  jpa:
+    open-in-view: false
+    hibernate:
+      # ddl/schema.sql is the single source of truth for the schema
+      ddl-auto: validate
+  jackson:
+    default-property-inclusion: always
+    serialization:
+      write-dates-as-timestamps: false
+  mvc:
+    problemdetails:
+      enabled: false
+
+server:
+  port: ${SERVER_PORT:8080}
+  error:
+    include-message: never
+    include-stacktrace: never
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+  paths-to-match: /api/**
+
+hr:
+  security:
+    jwt:
+      # HS256 signing key, at least 32 bytes. Always set JWT_SECRET outside local development.
+      secret: ${JWT_SECRET}
+      expiration-minutes: ${JWT_EXPIRATION_MINUTES:480}
+      issuer: hr-backend
+    # Optional start-up override of app_users passwords (DISCOVERY S7, ddl P1-12):
+    # e.g. HR_SECURITY_SEEDPASSWORDS_HR_ADMIN=secret. Empty = keep the seeded hashes.
+    seed-passwords: {}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000}
+
+  # ---- slice: requests-workflow -------------------------------------------
+  purge:
+    # Replaces sql/purge_tasks.sql. Disabled by default because it deletes every request (ddl P1-5).
+    enabled: ${PURGE_ENABLED:false}
+    cron: ${PURGE_CRON:-}
+
+  # ---- slice: dashboard-reporting -----------------------------------------
+  dashboard: {}
+
+  # ---- slice: hr-crud -----------------------------------------------------
+  crud: {}
+
+logging:
+  level:
+    org.hibernate.SQL: ${SQL_LOG_LEVEL:warn}
