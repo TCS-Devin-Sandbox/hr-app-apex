@@ -1,6 +1,5 @@
-// APEX: f101 Redwood Light (theme 42), export/f101/readable/application/shared_components/theme_42/universal_theme.yaml:1.
-// Redwood.css palette and --a-base-font-family, --ut-nav-width, --ut-component-border-color,
-// --a-button-border-radius and --a-field-input-border-radius from the exported theme's style.
+// APEX: f101 Redwood Light (theme 42), export/f101/readable/application/shared_components/theme_42/universal_theme.yaml:1,63-81.
+// ASSUMPTION: A39 (Redwood Light palette hex values, font stack, nav width, spacing unit and border radius are derived from Oracle APEX 24.1 Redwood.css runtime defaults because the read-only theme CSS files are not bundled in export/).
 $white: #fff;
 $neutral-10: #fbf9f8;
 $neutral-20: #f5f4f2;

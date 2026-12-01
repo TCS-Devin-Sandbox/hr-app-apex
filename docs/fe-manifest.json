@@ -15,7 +15,9 @@
       "angularTargets": [
         "frontend/src/app/app.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
       "notes": "Global application shell, breadcrumbs and navigation."
     },
     {
@@ -32,7 +34,9 @@
       "angularTargets": [
         "frontend/src/app/pages/home.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
       "notes": "KPI links and live data series. A35 records chart rendering differences."
     },
     {
@@ -50,7 +54,8 @@
         "frontend/src/app/pages/employees.ts"
       ],
       "specs": [
-        "frontend/src/app/core/services/api.service.spec.ts"
+        "frontend/src/app/core/services/api.service.spec.ts",
+        "frontend/src/app/shared/report.spec.ts"
       ],
       "notes": "See the mapped target and source."
     },
@@ -69,7 +74,8 @@
         "frontend/src/app/pages/employee-form.ts"
       ],
       "specs": [
-        "frontend/src/app/shared/rules.spec.ts"
+        "frontend/src/app/shared/rules.spec.ts",
+        "frontend/src/app/shared/form-fields.spec.ts"
       ],
       "notes": "See the mapped target and source."
     },
@@ -88,7 +94,8 @@
         "frontend/src/app/pages/employee-form.ts"
       ],
       "specs": [
-        "frontend/src/app/shared/rules.spec.ts"
+        "frontend/src/app/shared/rules.spec.ts",
+        "frontend/src/app/shared/form-fields.spec.ts"
       ],
       "notes": "See the mapped target and source."
     },
@@ -107,7 +114,8 @@
         "frontend/src/app/pages/employee-form.ts"
       ],
       "specs": [
-        "frontend/src/app/shared/rules.spec.ts"
+        "frontend/src/app/shared/rules.spec.ts",
+        "frontend/src/app/shared/form-fields.spec.ts"
       ],
       "notes": "See the mapped target and source."
     },
@@ -127,7 +135,8 @@
         "frontend/src/app/shared/record-form.ts"
       ],
       "specs": [
-        "frontend/src/app/shared/rules.spec.ts"
+        "frontend/src/app/shared/rules.spec.ts",
+        "frontend/src/app/shared/form-fields.spec.ts"
       ],
       "notes": "Page navigation takes the place of the APEX dialog lifecycle."
     },
@@ -145,7 +154,9 @@
       "angularTargets": [
         "frontend/src/app/pages/hierarchy.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
       "notes": "See the mapped target and source."
     },
     {
@@ -162,7 +173,9 @@
       "angularTargets": [
         "frontend/src/app/pages/employee-details.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
       "notes": "See the mapped target and source."
     },
     {
@@ -179,7 +192,9 @@
       "angularTargets": [
         "frontend/src/app/pages/employee-details.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
       "notes": "See the mapped target and source."
     },
     {
@@ -196,7 +211,9 @@
       "angularTargets": [
         "frontend/src/app/pages/departments.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
       "notes": "See the mapped target and source."
     },
     {
@@ -561,7 +578,9 @@
       "angularTargets": [
         "frontend/src/app/pages/jobs.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
       "notes": "See the mapped target and source."
     },
     {
@@ -578,7 +597,9 @@
       "angularTargets": [
         "frontend/src/app/pages/jobs.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
       "notes": "See the mapped target and source."
     },
     {
@@ -595,7 +616,9 @@
       "angularTargets": [
         "frontend/src/app/pages/charts.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
       "notes": "See the mapped target and source."
     },
     {
@@ -612,7 +635,9 @@
       "angularTargets": [
         "frontend/src/app/pages/drill-down.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
       "notes": "See the mapped target and source."
     },
     {
@@ -629,7 +654,9 @@
       "angularTargets": [
         "frontend/src/app/pages/locations.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
       "notes": "Location facets and latitude/longitude plot. See A35 for basemap."
     },
     {
@@ -646,7 +673,9 @@
       "angularTargets": [
         "frontend/src/app/pages/department-form.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
       "notes": "See the mapped target and source."
     },
     {
@@ -663,7 +692,9 @@
       "angularTargets": [
         "frontend/src/app/pages/department-form.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
       "notes": "See the mapped target and source."
     },
     {
@@ -680,7 +711,9 @@
       "angularTargets": [
         "frontend/src/app/pages/department-form.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
       "notes": "See the mapped target and source."
     },
     {
@@ -698,7 +731,9 @@
         "frontend/src/app/pages/department-form.ts",
         "frontend/src/app/shared/record-form.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
       "notes": "Page navigation takes the place of the APEX dialog lifecycle."
     },
     {
@@ -715,7 +750,9 @@
       "angularTargets": [
         "frontend/src/app/pages/location-form.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
       "notes": "See the mapped target and source."
     },
     {
@@ -732,7 +769,9 @@
       "angularTargets": [
         "frontend/src/app/pages/location-form.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
       "notes": "See the mapped target and source."
     },
     {
@@ -749,7 +788,9 @@
       "angularTargets": [
         "frontend/src/app/pages/location-form.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
       "notes": "See the mapped target and source."
     },
     {
@@ -767,7 +808,9 @@
         "frontend/src/app/pages/location-form.ts",
         "frontend/src/app/shared/record-form.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
       "notes": "Page navigation takes the place of the APEX dialog lifecycle."
     },
     {
@@ -784,7 +827,9 @@
       "angularTargets": [
         "frontend/src/app/pages/requests.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/shared/report.spec.ts"
+      ],
       "notes": "See the mapped target and source."
     },
     {
@@ -803,7 +848,9 @@
       ],
       "specs": [
         "frontend/src/app/core/services/api.service.spec.ts",
-        "frontend/src/app/shared/rules.spec.ts"
+        "frontend/src/app/shared/rules.spec.ts",
+        "frontend/src/app/shared/form-fields.spec.ts",
+        "frontend/src/app/pages/pages.spec.ts"
       ],
       "notes": "Request form, status, transitions and related task capabilities. See A33."
     },
@@ -823,7 +870,9 @@
       ],
       "specs": [
         "frontend/src/app/core/services/api.service.spec.ts",
-        "frontend/src/app/shared/rules.spec.ts"
+        "frontend/src/app/shared/rules.spec.ts",
+        "frontend/src/app/shared/form-fields.spec.ts",
+        "frontend/src/app/pages/pages.spec.ts"
       ],
       "notes": "See the mapped target and source."
     },
@@ -843,7 +892,9 @@
       ],
       "specs": [
         "frontend/src/app/core/services/api.service.spec.ts",
-        "frontend/src/app/shared/rules.spec.ts"
+        "frontend/src/app/shared/rules.spec.ts",
+        "frontend/src/app/shared/form-fields.spec.ts",
+        "frontend/src/app/pages/pages.spec.ts"
       ],
       "notes": "See the mapped target and source."
     },
@@ -864,7 +915,9 @@
       ],
       "specs": [
         "frontend/src/app/core/services/api.service.spec.ts",
-        "frontend/src/app/shared/rules.spec.ts"
+        "frontend/src/app/shared/rules.spec.ts",
+        "frontend/src/app/shared/form-fields.spec.ts",
+        "frontend/src/app/pages/pages.spec.ts"
       ],
       "notes": "Page navigation takes the place of the APEX dialog lifecycle."
     },
@@ -884,7 +937,9 @@
       ],
       "specs": [
         "frontend/src/app/core/services/api.service.spec.ts",
-        "frontend/src/app/shared/rules.spec.ts"
+        "frontend/src/app/shared/rules.spec.ts",
+        "frontend/src/app/shared/form-fields.spec.ts",
+        "frontend/src/app/pages/pages.spec.ts"
       ],
       "notes": "See the mapped target and source."
     },
@@ -902,7 +957,9 @@
       "angularTargets": [
         "frontend/src/app/pages/calendar.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
       "notes": "Server-backed month view. See A35 for APEX calendar controls."
     },
     {
@@ -919,7 +976,9 @@
       "angularTargets": [
         "frontend/src/app/pages/workflows.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
       "notes": "See the mapped target and source."
     },
     {
@@ -936,7 +995,9 @@
       "angularTargets": [
         "frontend/src/app/pages/workflow-form.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
       "notes": "Allowed operations, activity audit, variables, parameters and history. See A35."
     },
     {
@@ -953,7 +1014,9 @@
       "angularTargets": [
         "frontend/src/app/pages/workflow-form.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
       "notes": "See the mapped target and source."
     },
     {
@@ -970,7 +1033,9 @@
       "angularTargets": [
         "frontend/src/app/pages/workflow-form.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
       "notes": "See the mapped target and source."
     },
     {
@@ -987,7 +1052,9 @@
       "angularTargets": [
         "frontend/src/app/pages/workflow-form.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
       "notes": "See the mapped target and source."
     },
     {
@@ -1004,7 +1071,9 @@
       "angularTargets": [
         "frontend/src/app/pages/workflow-form.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
       "notes": "See the mapped target and source."
     },
     {
@@ -1021,7 +1090,9 @@
       "angularTargets": [
         "frontend/src/app/pages/workflow-form.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
       "notes": "See the mapped target and source."
     },
     {
@@ -1038,7 +1109,9 @@
       "angularTargets": [
         "frontend/src/app/pages/workflow-form.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
       "notes": "Page navigation takes the place of the APEX dialog lifecycle."
     },
     {
@@ -1055,7 +1128,10 @@
       "angularTargets": [
         "frontend/src/app/pages/tasks.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/core/services/api.service.spec.ts",
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
       "notes": "See the mapped target and source."
     },
     {
@@ -1206,7 +1282,11 @@
         "frontend/src/app/pages/request-form.ts",
         "frontend/src/app/pages/task-details.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/shared/rules.spec.ts",
+        "frontend/src/app/shared/form-fields.spec.ts",
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
       "notes": "See the mapped target and source."
     },
     {
@@ -1239,7 +1319,11 @@
         "frontend/src/app/pages/request-form.ts",
         "frontend/src/app/pages/task-details.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/shared/rules.spec.ts",
+        "frontend/src/app/shared/form-fields.spec.ts",
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
       "notes": "See the mapped target and source."
     },
     {
@@ -1287,7 +1371,11 @@
         "frontend/src/app/pages/request-form.ts",
         "frontend/src/app/pages/task-details.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/shared/rules.spec.ts",
+        "frontend/src/app/shared/form-fields.spec.ts",
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
       "notes": "See the mapped target and source."
     },
     {
@@ -1320,7 +1408,9 @@
         "frontend/src/app/core/session-policy.ts",
         "frontend/src/app/core/services/session.service.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/core/session-policy.spec.ts"
+      ],
       "notes": "See the mapped target and source."
     },
     {
@@ -1338,7 +1428,9 @@
         "frontend/src/app/core/session-policy.ts",
         "frontend/src/app/core/services/session.service.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/core/session-policy.spec.ts"
+      ],
       "notes": "See the mapped target and source."
     },
     {
@@ -1356,7 +1448,9 @@
         "frontend/src/app/core/session-policy.ts",
         "frontend/src/app/core/services/session.service.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/core/session-policy.spec.ts"
+      ],
       "notes": "See the mapped target and source."
     },
     {
@@ -1374,7 +1468,9 @@
         "frontend/src/app/core/session-policy.ts",
         "frontend/src/app/core/services/session.service.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/core/session-policy.spec.ts"
+      ],
       "notes": "See the mapped target and source."
     },
     {
@@ -1392,7 +1488,9 @@
         "frontend/src/app/core/session-policy.ts",
         "frontend/src/app/core/services/session.service.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/core/session-policy.spec.ts"
+      ],
       "notes": "See the mapped target and source."
     },
     {
@@ -1409,7 +1507,9 @@
       "angularTargets": [
         "frontend/src/app/pages/data/apex-fields.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
       "notes": "See the mapped target and source."
     },
     {
@@ -1426,7 +1526,9 @@
       "angularTargets": [
         "frontend/src/app/pages/data/apex-fields.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
       "notes": "See the mapped target and source."
     },
     {
@@ -1443,7 +1545,9 @@
       "angularTargets": [
         "frontend/src/app/pages/data/apex-fields.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
       "notes": "See the mapped target and source."
     },
     {
@@ -1460,7 +1564,9 @@
       "angularTargets": [
         "frontend/src/app/pages/data/apex-fields.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
       "notes": "See the mapped target and source."
     },
     {
@@ -1477,7 +1583,9 @@
       "angularTargets": [
         "frontend/src/app/pages/data/apex-fields.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
       "notes": "See the mapped target and source."
     },
     {
@@ -1494,7 +1602,9 @@
       "angularTargets": [
         "frontend/src/app/pages/data/apex-fields.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
       "notes": "See the mapped target and source."
     },
     {
@@ -1511,7 +1621,10 @@
       "angularTargets": [
         "frontend/src/app/pages/tasks.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/core/services/api.service.spec.ts",
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
       "notes": "See the mapped target and source."
     },
     {
@@ -1528,7 +1641,9 @@
       "angularTargets": [
         "frontend/src/app/pages/workflows.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
       "notes": "See the mapped target and source."
     },
     {
@@ -1545,7 +1660,9 @@
       "angularTargets": [
         "frontend/src/app/pages/workflows.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
       "notes": "Date-range inputs. See A34 for missing preset LOV."
     },
     {
@@ -1562,7 +1679,10 @@
       "angularTargets": [
         "frontend/src/app/pages/tasks.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/core/services/api.service.spec.ts",
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
       "notes": "Date-range inputs. See A34 for missing preset LOV."
     },
     {
@@ -1579,7 +1699,10 @@
       "angularTargets": [
         "frontend/src/app/pages/tasks.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/core/services/api.service.spec.ts",
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
       "notes": "Text filter for contract values. See A34 for missing preset LOV."
     },
     {
@@ -1596,7 +1719,10 @@
       "angularTargets": [
         "frontend/src/app/pages/tasks.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/core/services/api.service.spec.ts",
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
       "notes": "See the mapped target and source."
     },
     {
@@ -1613,7 +1739,10 @@
       "angularTargets": [
         "frontend/src/app/pages/tasks.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/core/services/api.service.spec.ts",
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
       "notes": "Date-range inputs. See A34 for missing preset LOV."
     },
     {
@@ -1630,7 +1759,9 @@
       "angularTargets": [
         "frontend/src/app/app.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
       "notes": "See the mapped target and source."
     },
     {
@@ -1647,7 +1778,9 @@
       "angularTargets": [
         "frontend/src/app/app.ts"
       ],
-      "specs": [],
+      "specs": [
+        "frontend/src/app/pages/pages.spec.ts"
+      ],
       "notes": "See the mapped target and source."
     },
     {

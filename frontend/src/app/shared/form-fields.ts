@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { FormControl, FormRecord, ReactiveFormsModule } from '@angular/forms';
 import { Choice, FieldError, Row } from '../core/services/api.service';
-import { Field, formatValue } from './models';
+import { Field, formatInputValue, formatValue } from './models';
 
-// APEX: f101 P3 Employee Form items, export/f101/readable/application/pages/p00003.yaml:131.
-// APEX: f101 P16 Request Form items, export/f101/readable/application/pages/p00016.yaml:131.
+// APEX: f101 P3 Employee Form items, export/f101/readable/application/pages/p00003.yaml:131,458,580.
+// APEX: f101 P16 Request Form items, export/f101/readable/application/pages/p00016.yaml:131,282,344.
+// ASSUMPTION: A21, A40 (APEX runtime required, numeric and date format validation messages).
 @Component({
   selector: 'app-form-fields',
   imports: [ReactiveFormsModule],
@@ -34,14 +35,18 @@ import { Field, formatValue } from './models';
               <textarea [id]="prefix() + field.key" [formControl]="control(field)" [attr.maxlength]="field.max ?? null"></textarea>
             }
             @default {
-              <input [type]="field.kind" [id]="prefix() + field.key" [formControl]="control(field)"
-                [attr.step]="field.kind === 'number' ? 'any' : null" [attr.maxlength]="field.max ?? null"
+              <input [type]="inputType(field)" [id]="prefix() + field.key" [formControl]="control(field)"
+                [attr.step]="inputType(field) === 'number' ? 'any' : null"
+                [attr.inputmode]="inputMode(field)"
+                [attr.placeholder]="field.kind === 'date' && field.format ? field.format : null"
+                [attr.maxlength]="field.max ?? null"
                 [attr.aria-required]="field.required || null" [attr.autocomplete]="field.kind === 'password' ? 'current-password' : null"
-                [attr.aria-describedby]="prefix() + field.key + '-errors'">
+                [attr.aria-describedby]="prefix() + field.key + '-errors'"
+                (blur)="formatOnBlur(field)">
             }
           }
           <div class="field-errors" [id]="prefix() + field.key + '-errors'">
-            @if (field.kind !== 'display' && (submitted() || control(field).touched) && control(field).getError('required'); as message) {
+            @for (message of clientErrors(field); track $index) {
               <span>{{ message }}</span>
             }
             @for (error of fieldErrors(field.key); track $index) { <span>{{ error.message }}</span> }
@@ -62,6 +67,34 @@ export class FormFields {
   readonly formatValue = formatValue;
 
   control(field: Field) { return this.form().controls[field.key]; }
+
+  inputType(field: Field) {
+    if ((field.kind === 'date' || field.kind === 'number') && field.format) return 'text';
+    return field.kind;
+  }
+
+  inputMode(field: Field) {
+    if (field.kind === 'number' && field.format) return 'decimal';
+    if (field.kind === 'date' && field.format) return 'numeric';
+    return null;
+  }
+
+  formatOnBlur(field: Field) {
+    if (!field.format || (field.kind !== 'date' && field.kind !== 'number')) return;
+    const ctrl = this.control(field);
+    if (ctrl.invalid || ctrl.value == null || ctrl.value === '') return;
+    const formatted = formatInputValue(ctrl.value, field);
+    if (formatted !== ctrl.value) ctrl.setValue(formatted, { emitEvent: false });
+  }
+
+  clientErrors(field: Field): string[] {
+    if (field.kind === 'display') return [];
+    const ctrl = this.control(field);
+    if (!this.submitted() && !ctrl.touched) return [];
+    return (['required', 'numeric', 'date'] as const)
+      .map(key => ctrl.getError(key))
+      .filter((message): message is string => typeof message === 'string' && message.length > 0);
+  }
 
   fieldErrors(key: string) { return this.errors().filter(error => error.field === key); }
 

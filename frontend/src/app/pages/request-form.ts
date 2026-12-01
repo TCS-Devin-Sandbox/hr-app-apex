@@ -12,7 +12,7 @@ import { allowed, taskActions } from './data/task-actions';
 // APEX: f101 P16 Request Form, Save Only, Submit Request and Request Workflow,
 // export/f101/readable/application/pages/p00016.yaml:41,598,635,746,858,897.
 // APEX: f101 Workflow Admin Audit, export/f101/readable/application/shared_components/workflows.yaml:450.
-// ASSUMPTION: A12, A16, A17, A33, A34 (related approval capabilities come from participant-scoped tasks).
+// ASSUMPTION: A12, A16, A17, A33, A34, A41 (related approval capabilities come from participant-scoped tasks; Transition History headings are proposed).
 @Component({
   selector: 'app-request-form',
   imports: [RecordForm, SimpleTable, Errors, RouterLink],
@@ -45,6 +45,7 @@ export class RequestForm {
     fields: requestFields, get: 'request', create: 'createRequest', update: 'saveRequest',
     delete: 'deleteRequest', list: '/requests', confirm: 'Would you like to perform this delete action?', request: true,
   };
+  // ASSUMPTION: A41 (P16 has no Transition History region in export/; headings map to GET /api/requests/{id}/history fields).
   readonly historyColumns = [
     { key: 'fromStatus', label: 'From' }, { key: 'toStatus', label: 'To' },
     { key: 'event', label: 'Event' }, { key: 'actor', label: 'Actor' },

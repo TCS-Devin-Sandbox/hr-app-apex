@@ -5,8 +5,8 @@ reference units. Sources and paths are indexed in [the frontend manifest](fe-man
 The [live screenshots](screenshots/) cover three roles, employee CRUD, report paging
 and approval. The [offline simulation](simulation/index.html) uses separate sample data.
 
-The source notes in [DISCOVERY](../DISCOVERY.md) explain open decisions. See A32–A38
-for contract gaps and differences from APEX runtime components.
+The source notes in [DISCOVERY](../DISCOVERY.md) explain open decisions. See A32–A41
+for contract gaps, theme tokens, client validation defaults, and differences from APEX runtime components.
 
 | UI unit | APEX source | Angular targets | Status and notes |
 | --- | --- | --- | --- |

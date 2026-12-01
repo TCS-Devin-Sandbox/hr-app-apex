@@ -1,5 +1,5 @@
 import { FormControl, FormRecord, ValidatorFn } from '@angular/forms';
-import { Field } from './models';
+import { Field, formatInputValue, parseNumericInput } from './models';
 import { Row } from '../core/services/api.service';
 
 // APEX: f101 P3 First Name and P16 Employee/date item required flags,
@@ -7,6 +7,17 @@ import { Row } from '../core/services/api.service';
 // ASSUMPTION: A21 (APEX required-item runtime default).
 export function requiredMessage(label: string) {
   return `${label} must have some value.`;
+}
+
+// APEX: f101 P3 Hire Date/Salary, P14 Latitude/Longitude, P16 Start/End Date and P22 Hire Date/Salary,
+// export/f101/readable/application/pages/p00003.yaml:458,580; p00014.yaml:488,545; p00016.yaml:282,344; p00022.yaml:508,615.
+// ASSUMPTION: A40 (APEX Number Field and Date Picker runtime default validation messages).
+export function numericMessage(label: string) {
+  return `${label} must be numeric.`;
+}
+
+export function dateMessage(label: string, format?: string) {
+  return `${label} does not match format ${format ?? 'YYYY-MM-DD'}.`;
 }
 
 export function isIsoDate(value: string) {
@@ -20,8 +31,12 @@ export function fieldValidator(field: Field): ValidatorFn {
     if (value == null || (typeof value === 'string' && !value.trim())) {
       return field.required ? { required: requiredMessage(field.label) } : null;
     }
-    if (field.kind === 'number' && !Number.isFinite(Number(value))) return { numeric: true };
-    if (field.kind === 'date' && !isIsoDate(String(value))) return { date: true };
+    if (field.kind === 'number' && !Number.isFinite(parseNumericInput(value, field.format))) {
+      return { numeric: numericMessage(field.label) };
+    }
+    if (field.kind === 'date' && !isIsoDate(String(value).trim())) {
+      return { date: dateMessage(field.label, field.format) };
+    }
     return null;
   };
 }
@@ -30,7 +45,7 @@ export function makeForm(fields: readonly Field[], record: Row = {}) {
   const form = new FormRecord<FormControl>({});
   for (const field of fields) {
     if (field.kind !== 'display') {
-      const value = record[field.key] ?? field.initial ?? null;
+      const value = formatInputValue(record[field.key] ?? field.initial ?? null, field);
       form.addControl(field.key, new FormControl(value, fieldValidator(field)));
     }
   }
@@ -41,7 +56,10 @@ export function formBody(form: FormRecord<FormControl>, fields: readonly Field[]
   return Object.fromEntries(fields.filter(field => field.kind !== 'display').map(field => {
     const value = form.controls[field.key].value;
     if (value === '' || value == null) return [field.key, null];
-    return [field.key, field.kind === 'number' || field.numberValue ? Number(value) : value];
+    if (field.kind === 'number') return [field.key, parseNumericInput(value, field.format)];
+    if (field.numberValue) return [field.key, Number(value)];
+    if (field.kind === 'date' && typeof value === 'string') return [field.key, value.trim()];
+    return [field.key, value];
   }));
 }
 

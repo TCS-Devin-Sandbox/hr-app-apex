@@ -47,6 +47,29 @@ export function formatValue(value: unknown, mask?: string): string {
   return String(value);
 }
 
+export function parseNumericInput(value: unknown, mask?: string): number {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : Number.NaN;
+  if (typeof value !== 'string') return Number.NaN;
+  const raw = value.trim();
+  if (!raw) return Number.NaN;
+  if (mask?.startsWith('FML')) {
+    if (!/^(?:-?\$|\$-?)?\s*(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?$/.test(raw)) return Number.NaN;
+    return Number(raw.replace(/[$,\s]/g, ''));
+  }
+  if (!/^-?(?:\d+(?:\.\d+)?|\.\d+)$/.test(raw)) return Number.NaN;
+  return Number(raw);
+}
+
+export function formatInputValue(value: unknown, field: Field): unknown {
+  if (value == null || value === '') return null;
+  if (field.kind === 'date' && field.format) return formatValue(value, field.format);
+  if (field.kind === 'number' && field.format) {
+    const parsed = parseNumericInput(value, field.format);
+    return Number.isFinite(parsed) ? formatValue(parsed, field.format) : String(value);
+  }
+  return value;
+}
+
 export function linkFor(template: string, row: Row) {
   return template.replace(/\{(\w+)\}/g, (_, key: string) => encodeURIComponent(String(row[key])));
 }
