@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { environment } from '../../environments/environment';
 import { App } from '../app';
 import { Role } from '../core/services/api.service';
 import { SessionService } from '../core/services/session.service';
@@ -17,7 +18,10 @@ import { Home } from './home';
 import { Jobs } from './jobs';
 import { LocationForm } from './location-form';
 import { Locations } from './locations';
+import { LoginPage } from './login';
+import { QuickEdit } from './quick-edit';
 import { RequestForm } from './request-form';
+import { TaskDetails } from './task-details';
 import { Tasks } from './tasks';
 import { WorkflowForm } from './workflow-form';
 import { Workflows } from './workflows';
@@ -46,6 +50,103 @@ describe('Page components and API contract coverage', () => {
     session = TestBed.inject(SessionService);
   });
   afterEach(() => http.verify());
+
+  it('shows Remember username only when persistent cookies are enabled', () => {
+    const flag = environment.persistentCookiesEnabled;
+    const key = 'hr-app-remembered-user';
+    localStorage.setItem(key, 'DEMO');
+    try {
+      const disabled = TestBed.createComponent(LoginPage);
+      disabled.detectChanges();
+      expect(disabled.nativeElement.querySelector('#field-remember')).toBeNull();
+      expect(disabled.nativeElement.querySelector('#field-username').value).toBe('');
+      disabled.destroy();
+
+      environment.persistentCookiesEnabled = true;
+      spyOnProperty(navigator, 'cookieEnabled', 'get').and.returnValue(true);
+      const enabled = TestBed.createComponent(LoginPage);
+      enabled.detectChanges();
+      const remember = enabled.nativeElement.querySelector('#field-remember') as HTMLInputElement;
+      expect(remember.checked).toBeTrue();
+      expect(enabled.nativeElement.querySelector('#field-username').value).toBe('DEMO');
+      remember.click();
+      expect(enabled.componentInstance.form.controls['remember'].value).toBeFalse();
+    } finally {
+      environment.persistentCookiesEnabled = flag;
+      localStorage.removeItem(key);
+    }
+  });
+
+  it('sends an unchanged fractional P22 salary and an explicitly edited salary in the batch body', () => {
+    signIn(['EMPLOYEE']);
+    const fixture = TestBed.createComponent(QuickEdit);
+    const quickEdit = fixture.componentInstance;
+    const employee = { employeeId: 3, rowVersion: 'v1', lastName: 'Staff', jobId: 'IT_PROG',
+      hireDate: '2025-03-01', email: 'DEMO', salary: 5200.75 };
+    quickEdit.stage(employee);
+    for (const name of ['departments', 'managers', 'jobs']) http.expectOne('/api/lovs/' + name).flush([]);
+    quickEdit.stage({ ...employee, employeeId: 4 });
+    quickEdit.drafts()[0].form.controls['lastName'].setValue('Edited');
+    quickEdit.drafts()[1].form.controls['salary'].setValue('5201.25');
+    quickEdit.save();
+    const batch = http.expectOne({ method: 'POST', url: '/api/employees/batch' });
+    const updated = { ...employee, firstName: null, departmentId: null, managerId: null, commissionPct: null, phoneNumber: null };
+    expect(batch.request.body).toEqual({
+      created: [], updated: [{ ...updated, lastName: 'Edited' }, { ...updated, employeeId: 4, salary: 5201.25 }], deleted: [],
+    });
+    batch.flush({});
+    http.expectOne(req => req.url === '/api/employees').flush(emptyPage);
+  });
+
+  it('shows the P7 due-date mask, offers five-minute clock values, and sends local ISO or null', async () => {
+    signIn(['ADMIN', 'MANAGER', 'EMPLOYEE']);
+    const fixture = TestBed.createComponent(TaskDetails);
+    fixture.componentRef.setInput('id', '9');
+    const root = fixture.nativeElement as HTMLElement;
+    const detail = { task: { subject: 'Request Approval', dueOn: '2026-05-12T14:25:00', allowedOperations: ['SET_DUE_DATE'] },
+      parameters: [], updatableParameters: [] };
+    async function load() {
+      fixture.detectChanges();
+      http.expectOne('/api/tasks/9').flush(detail);
+      await Promise.resolve();
+      fixture.detectChanges();
+      http.expectOne('/api/tasks/9/comments').flush([]);
+      http.expectOne('/api/tasks/9/history').flush([]);
+      fixture.detectChanges();
+    }
+    const button = (label: string, type: string) => [...root.querySelectorAll<HTMLButtonElement>(`button[type="${type}"]`)]
+      .find(element => element.textContent?.trim() === label)!;
+    await load();
+    button('Change Due Date', 'button').click();
+    fixture.detectChanges();
+    const due = root.querySelector<HTMLInputElement>('#field-dueOn')!;
+    expect(due.value).toBe('2026-05-12 14:25');
+    expect(due.placeholder).toBe('YYYY-MM-DD HH24:MI');
+    const time = root.querySelector<HTMLSelectElement>('select[aria-label="Choose time"]')!;
+    expect(time.value).toBe('14:25');
+    expect([...time.options].slice(0, 4).map(option => option.value)).toEqual(['', '00:00', '00:05', '00:10']);
+    expect(time.options[288].value).toBe('23:55');
+    due.value = '2026-05-12 25:00';
+    due.dispatchEvent(new Event('input'));
+    button('Change Due Date', 'submit').click();
+    http.expectNone('/api/tasks/9/due-date');
+    fixture.detectChanges();
+    expect(root.textContent).toContain('New Due Date does not match format YYYY-MM-DD HH24:MI.');
+    time.value = '14:30';
+    time.dispatchEvent(new Event('change'));
+    button('Change Due Date', 'submit').click();
+    const change = http.expectOne({ method: 'POST', url: '/api/tasks/9/due-date' });
+    expect(change.request.body).toEqual({ dueOn: '2026-05-12T14:30' });
+    change.flush({});
+    await load();
+    button('Change Due Date', 'button').click();
+    fixture.detectChanges();
+    button('Clear', 'button').click();
+    button('Change Due Date', 'submit').click();
+    const clear = http.expectOne({ method: 'POST', url: '/api/tasks/9/due-date' });
+    expect(clear.request.body).toEqual({ dueOn: null });
+    clear.flush({});
+  });
 
   it('renders public navigation in App shell and switches to /api/me navigation when signed in', () => {
     const fixture = TestBed.createComponent(App);

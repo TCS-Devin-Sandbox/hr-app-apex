@@ -1,9 +1,9 @@
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HTTP_INTERCEPTORS, provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Tasks } from '../../pages/tasks';
-import { sessionInterceptor } from '../session-policy';
+import { SessionInterceptor } from '../session-policy';
 import { ApiService, errorsFrom, FieldError } from './api.service';
 import { SessionService } from './session.service';
 
@@ -16,7 +16,10 @@ describe('Phase 2 HTTP contract', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(withInterceptors([sessionInterceptor])), provideHttpClientTesting(), provideRouter([])],
+      providers: [
+        provideHttpClient(withInterceptorsFromDi()), provideHttpClientTesting(), provideRouter([]),
+        { provide: HTTP_INTERCEPTORS, useClass: SessionInterceptor, multi: true },
+      ],
     });
     http = TestBed.inject(HttpTestingController);
     api = TestBed.inject(ApiService);

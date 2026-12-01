@@ -5,6 +5,7 @@ import { Field, formatInputValue, formatValue } from './models';
 
 // APEX: f101 P3 Employee Form items, export/f101/readable/application/pages/p00003.yaml:131,458,580.
 // APEX: f101 P16 Request Form items, export/f101/readable/application/pages/p00016.yaml:131,282,344.
+// APEX: f101 P7 New Due Date picker, export/f101/readable/application/pages/p00007.yaml:2108–2147.
 // ASSUMPTION: A21, A40 (APEX runtime required, numeric and date format validation messages).
 @Component({
   selector: 'app-form-fields',
@@ -33,6 +34,23 @@ import { Field, formatInputValue, formatValue } from './models';
             }
             @case ('textarea') {
               <textarea [id]="prefix() + field.key" [formControl]="control(field)" [attr.maxlength]="field.max ?? null"></textarea>
+            }
+            @case ('checkbox') {
+              <input type="checkbox" [id]="prefix() + field.key" [formControl]="control(field)">
+            }
+            @case ('datetime') {
+              <div class="actions">
+                <input type="text" [id]="prefix() + field.key" [formControl]="control(field)"
+                  [placeholder]="field.format ?? ''" [attr.aria-describedby]="prefix() + field.key + '-errors'">
+                <input type="date" aria-label="Choose date" [value]="datePart(field)" (change)="pickDate(field, $event)">
+                <select aria-label="Choose time" [disabled]="!datePart(field)" (change)="pickTime(field, $event)">
+                  <option value="" [selected]="!fiveMinuteTimes.includes(timePart(field))">Choose time</option>
+                  @for (time of fiveMinuteTimes; track time) {
+                    <option [value]="time" [selected]="time === timePart(field)">{{ time }}</option>
+                  }
+                </select>
+                <button type="button" (click)="control(field).setValue(null)">Clear</button>
+              </div>
             }
             @default {
               <input [type]="inputType(field)" [id]="prefix() + field.key" [formControl]="control(field)"
@@ -65,8 +83,23 @@ export class FormFields {
   readonly submitted = input(false);
   readonly prefix = input('field-');
   readonly formatValue = formatValue;
+  readonly fiveMinuteTimes = Array.from({ length: 288 }, (_, index) =>
+    `${String(Math.floor(index / 12)).padStart(2, '0')}:${String(index % 12 * 5).padStart(2, '0')}`);
 
   control(field: Field) { return this.form().controls[field.key]; }
+
+  datePart(field: Field) { return String(this.control(field).value ?? '').trim().slice(0, 10); }
+  timePart(field: Field) { return String(this.control(field).value ?? '').trim().slice(11, 16); }
+
+  pickDate(field: Field, event: Event) {
+    const date = (event.target as HTMLInputElement).value;
+    this.control(field).setValue(date ? `${date} ${this.timePart(field) || '00:00'}` : null);
+  }
+
+  pickTime(field: Field, event: Event) {
+    const time = (event.target as HTMLSelectElement).value;
+    if (time) this.control(field).setValue(`${this.datePart(field)} ${time}`);
+  }
 
   inputType(field: Field) {
     if ((field.kind === 'date' || field.kind === 'number') && field.format) return 'text';

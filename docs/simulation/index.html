@@ -60,10 +60,10 @@ const sample = {
 };
 const people = [sample, {...sample, employeeId: 4, firstName: 'Jordan', lastName: 'Lee', email: 'jordan@example.test', salary: '$7,200.00'}];
 const choices = { employees: ['Avery Miller','Jordan Lee'], managers: ['Jordan Lee'], jobs: ['HR Representative'],
-  departments: ['Human Resources'], 'request-reasons': ['Vacation','Other'], locations: ['London'], countries: ['United Kingdom'] };
+  departments: ['Human Resources'], 'request-reasons': ['Maternity Leave','Medical Appointment','Sick Leave','Vacation'], locations: ['London'], countries: ['United Kingdom'] };
 let page = 'login';
 let signedIn = false;
-let approved = false;
+let outcome = '';
 let workflow = 'Active';
 let flash = '';
 let monthOffset = 0;
@@ -81,9 +81,12 @@ function table(columns, rows, rowAction='') {
 function filter(labels=['Search']) { return '<form class="filters">'+labels.map(label=>`<label>${label}<input name="${label}"></label>`).join('')+'<button class="primary">Go</button><button type="reset">Reset</button></form>'; }
 function form(key,record=sample,buttons='') {
   return '<form><div class="fields">'+fields[key].map(field=>{
-    const id=field.key, label=field.label+(field.required?' *':''), value=id==='status'&&approved?'Approved':record[id]??field.initial??'';
+    const id=field.key, label=field.label+(field.required?' *':''), value=id==='status'&&outcome?outcome:record[id]??field.initial??'';
     if(field.kind==='display')return `<label>${label}<output>${value}</output></label>`;
-    if(field.kind==='select')return `<label>${label}<select><option></option>${(choices[field.lov]??[]).map(choice=>'<option selected>'+choice+'</option>').join('')}</select></label>`;
+    if(field.kind==='select'){
+      const options=choices[field.lov]??[], selected=field.lov==='request-reasons'?value:options.at(-1);
+      return `<label>${label}<select><option></option>${options.map(choice=>'<option'+(choice===selected?' selected':'')+'>'+choice+'</option>').join('')}</select></label>`;
+    }
     const type=field.kind;
     const inputValue=type==='password'||type==='checkbox'?'':type==='number'?String(value).replace(/[^0-9.]/g,''):value;
     return `<label>${label}<input name="${id}" type="${type}" ${field.required?'required':''} ${field.max?'maxlength="'+field.max+'"':''} value="${inputValue}"></label>`;
@@ -95,7 +98,7 @@ function chart(title, rows) {
 const taskColumns=[{key:'label',label:'Label'},{key:'value',label:'Display Value'}];
 const row = (label,value) => ({label,value});
 const transition = () => table([{key:'from',label:'From Status'},{key:'to',label:'To Status'},{key:'by',label:'Changed By'}],
-  [{from:'Draft',to:'Submitted',by:'Avery Miller'},{from:'Submitted',to:'Under Review',by:'Workflow'},...(approved?[{from:'Under Review',to:'Approved',by:'Jordan Lee'}]:[])]);
+  [{from:'Draft',to:'Submitted',by:'Avery Miller'},{from:'Submitted',to:'Under Review',by:'Workflow'},...(outcome?[{from:'Under Review',to:outcome,by:'Jordan Lee'}]:[])]);
 function calendar(){
   const year=2027, month=monthOffset, first=new Date(year,month,1), end=new Date(year,month+1,0).getDate();
   const days=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
@@ -125,16 +128,16 @@ function body(){
     case 'location': return panel('',form('locationFields',sample,actions(btn('go:locations','Cancel'),btn('saved:locations','Apply Changes','primary'),btn('saved:locations','Delete'))));
     case 'jobs': return panel('Job Titles',table(fields.jobColumns,[sample]))+panel('Current Employees',table(fields.currentEmployeeColumns,people))+panel('Past Employees',table(fields.pastEmployeeColumns,[sample]));
     case 'charts': return ['Percentage of Employees by Job Title','Average Salary by Job Title','Salary Range for Each Job','Minimum and Maximum Salary for Each Job Title'].map(title=>chart(title,[['HR Representative',45],['Manager',70]])).join('');
-    case 'requests': return actions(can(1)&&btn('go:request','Create','primary'))+panel('',filter(['Search','Employee','Status','Reason'])+table(fields.requestColumns,[{...sample,status:approved?'Approved':sample.status}],go('request','Open')));
+    case 'requests': return actions(can(1)&&btn('go:request','Create','primary'))+panel('',filter(['Search','Employee','Status','Reason'])+table(fields.requestColumns,[{...sample,status:outcome||sample.status}],go('request','Open')));
     case 'request': return panel('',form('requestFields',sample,actions(btn('go:requests','Cancel'),can(1)&&btn('saved:request','Save Only'),can(1)&&btn('submit','Submit Request','primary'))))+
-      (!approved&&can(2)?panel('Request Approval',actions(btn('go:task','Approve'),btn('go:task','Reject'))):'')+panel('Transition History',transition());
+      (!outcome&&can(2)?panel('Request Approval',actions(btn('go:task','Approve'),btn('go:task','Reject'))):'')+panel('Transition History',transition());
     case 'calendar': return calendar();
-    case 'tasks': return panel('',filter(['Search','Priority','State'])+'<article class="card"><h2>'+go('task','Request Approval')+'</h2><p>'+(approved?'Completed':'Assigned')+' · Normal</p></article>');
-    case 'task': return panel('Request Approval',actions(go('request'),!approved&&can(2)&&btn('approve','Approve','primary'),!approved&&can(2)&&btn('reject','Reject'))+
-      table(taskColumns,[row('Owner','Jordan Lee'),row('Initiator','Avery Miller'),row('Priority','Normal'),row('Outcome',approved?'Approved':'Pending')]))+panel('History',transition());
+    case 'tasks': return panel('',filter(['Search','Priority','State'])+'<article class="card"><h2>'+go('task','Request Approval')+'</h2><p>'+(outcome?'Completed':'Assigned')+' · Normal</p></article>');
+    case 'task': return panel('Request Approval',actions(go('request'),!outcome&&can(2)&&btn('approve','Approve','primary'),!outcome&&can(2)&&btn('reject','Reject'))+
+      table(taskColumns,[row('Owner','Jordan Lee'),row('Initiator','Avery Miller'),row('Priority','Normal'),row('Outcome',outcome||'Pending')]))+panel('History',transition());
     case 'workflows': return panel('',filter(['Search','Workflow','State'])+'<article class="card"><h2>'+go('workflow','Request Workflow')+'</h2><p>'+workflow+' · Avery Miller</p></article>');
     case 'workflow': return panel('Request Workflow','<p>'+workflow+'</p>'+actions(btn('go:request','Request Form'),
-      !approved&&btn(workflow==='Suspended'?'resume':'suspend',workflow==='Suspended'?'Resume':'Suspend'),!approved&&btn('terminate','Terminate'))) +
+      !outcome&&btn(workflow==='Suspended'?'resume':'suspend',workflow==='Suspended'?'Resume':'Suspend'),!outcome&&btn('terminate','Terminate'))) +
       panel('Activities','<ol><li>Evaluate Request Duration</li><li>Manual Approval</li></ol>')+panel('Variables and Parameters',table(taskColumns,[row('Request ID','20')]))+panel('History',transition());
     default: return '';
   }
@@ -154,8 +157,7 @@ document.addEventListener('click',event=>{
   else if(name==='login'){signedIn=true;page='home';}
   else if(name==='saved'){page=target;flash='Sample changes saved';}
   else if(name==='submit')flash='Sample request submitted';
-  else if(name==='approve'){approved=true;workflow='Completed';flash='Task approved';}
-  else if(name==='reject')flash='Task rejected';
+  else if(name==='approve'||name==='reject'){outcome=name==='approve'?'Approved':'Rejected';workflow='Completed';flash='Task '+outcome.toLowerCase();}
   else if(name==='suspend')workflow='Suspended';
   else if(name==='resume')workflow='Active';
   else if(name==='terminate')workflow='Terminated';

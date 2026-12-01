@@ -43,6 +43,7 @@ export class RequestForm {
   readonly id = input<string>();
   readonly definition: FormDefinition = {
     fields: requestFields, get: 'request', create: 'createRequest', update: 'saveRequest',
+    // ASSUMPTION: A38 (English default for the APEX DELETE_MSG substitution).
     delete: 'deleteRequest', list: '/requests', confirm: 'Would you like to perform this delete action?', request: true,
   };
   // ASSUMPTION: A41 (P16 has no Transition History region in export/; headings map to GET /api/requests/{id}/history fields).

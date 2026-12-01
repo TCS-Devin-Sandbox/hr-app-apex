@@ -3,7 +3,7 @@ import { Role, Row } from '../core/services/api.service';
 export type Field = {
   key: string;
   label: string;
-  kind: 'text' | 'number' | 'date' | 'select' | 'display' | 'password' | 'checkbox' | 'textarea' | 'datetime-local';
+  kind: 'text' | 'number' | 'date' | 'select' | 'display' | 'password' | 'checkbox' | 'textarea' | 'datetime';
   required?: boolean;
   max?: number;
   format?: string;
@@ -34,6 +34,7 @@ export function formatValue(value: unknown, mask?: string): string {
   }
   if (mask === '999990D00' && typeof value === 'number') return value.toFixed(2);
   if (mask === 'YYYY-MM-DD HH24:MI:SS') return String(value).replace('T', ' ').slice(0, 19);
+  if (mask === 'YYYY-MM-DD HH24:MI') return String(value).replace('T', ' ').slice(0, 16);
   if (mask === 'YYYY-MM-DD') return String(value).slice(0, 10);
   if (mask === 'SINCE') {
     const seconds = (new Date(String(value)).getTime() - Date.now()) / 1000;
@@ -62,7 +63,7 @@ export function parseNumericInput(value: unknown, mask?: string): number {
 
 export function formatInputValue(value: unknown, field: Field): unknown {
   if (value == null || value === '') return null;
-  if (field.kind === 'date' && field.format) return formatValue(value, field.format);
+  if ((field.kind === 'date' || field.kind === 'datetime') && field.format) return formatValue(value, field.format);
   if (field.kind === 'number' && field.format) {
     const parsed = parseNumericInput(value, field.format);
     return Number.isFinite(parsed) ? formatValue(parsed, field.format) : String(value);

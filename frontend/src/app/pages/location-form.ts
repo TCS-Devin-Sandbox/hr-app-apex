@@ -14,6 +14,7 @@ export class LocationForm {
   readonly id = input<string>();
   readonly definition: FormDefinition = {
     fields: locationFields, get: 'location', create: 'createLocation', update: 'saveLocation',
+    // ASSUMPTION: A38 (English default for the APEX DELETE_MSG substitution).
     delete: 'deleteLocation', list: '/locations', confirm: 'Would you like to perform this delete action?',
   };
 }

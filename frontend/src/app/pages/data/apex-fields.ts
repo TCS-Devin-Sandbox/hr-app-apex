@@ -283,7 +283,7 @@ export const gridFields: readonly Field[] = [
   // APEX: f101 P22 Quick Edit column HIRE_DATE, export/f101/readable/application/pages/p00022.yaml:481,508.
   {key: "hireDate", label: "Hire Date", kind: "date", required: true, format: "YYYY-MM-DD"},
   // APEX: f101 P22 Quick Edit column SALARY, export/f101/readable/application/pages/p00022.yaml:592,615.
-  {key: "salary", label: "Salary", kind: "number", format: "FML999G999G999G999G990"},
+  {key: "salary", label: "Salary", kind: "number"},
   // APEX: f101 P22 Quick Edit column COMMISSION_PCT, export/f101/readable/application/pages/p00022.yaml:642.
   {key: "commissionPct", label: "Comm. %", kind: "number"},
   // APEX: f101 P22 Quick Edit column EMAIL, export/f101/readable/application/pages/p00022.yaml:371.

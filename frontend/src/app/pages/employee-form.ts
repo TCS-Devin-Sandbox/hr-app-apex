@@ -14,6 +14,7 @@ export class EmployeeForm {
   readonly id = input<string>();
   readonly definition: FormDefinition = {
     fields: employeeFields, get: 'employee', create: 'createEmployee', update: 'saveEmployee',
+    // ASSUMPTION: A38 (English default for the APEX DELETE_MSG substitution).
     delete: 'deleteEmployee', list: '/employees', confirm: 'Would you like to perform this delete action?',
   };
 }

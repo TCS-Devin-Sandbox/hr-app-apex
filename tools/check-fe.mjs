@@ -1,7 +1,9 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 const root = new URL('../', import.meta.url);
+const ts = createRequire(new URL('frontend/package.json', root))('typescript');
 const read = path => readFileSync(new URL(path, root), 'utf8');
 const exists = path => existsSync(new URL(path, root));
 const manifest = JSON.parse(read('docs/fe-manifest.json'));
@@ -66,17 +68,47 @@ for (const declaration of registry.trim().split('\n')) {
 if (!endpoints.size) errors.push('API endpoint registry is empty');
 
 const sourceRoot = fileURLToPath(new URL('frontend/src/app/', root));
+let registryDispatches = 0;
 for (const file of readdirSync(sourceRoot, { recursive: true })) {
   if (!file.endsWith('.ts') || file.endsWith('.spec.ts')) continue;
   const path = 'frontend/src/app/' + file;
   const source = read(path);
-  if (path !== apiPath && /\b(?:HttpClient|XMLHttpRequest|fetch)\b(?:\s*\(|(?=[\s,}]))/.test(source)) {
-    errors.push(`Production HTTP must go through the API registry: ${path}`);
+  const tree = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
+  function checkHttp(node) {
+    const text = node.getText(tree);
+    const parent = node.parent;
+    const isApiClient = path === apiPath && ts.isIdentifier(node) && text === 'HttpClient' && (
+      (ts.isImportSpecifier(parent) && !parent.propertyName) ||
+      (ts.isTypeReferenceNode(parent) && ts.isParameter(parent.parent) &&
+        parent.parent.name.getText(tree) === 'http' && ts.isConstructorDeclaration(parent.parent.parent))
+    );
+    if (ts.isIdentifier(node) && ['HttpClient', 'XMLHttpRequest', 'fetch'].includes(text) && !isApiClient) {
+      errors.push(`Production HTTP must go through the API registry: ${path}`);
+    }
+    if (path === apiPath && (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) &&
+        node.expression.kind === ts.SyntaxKind.ThisKeyword &&
+        (ts.isPropertyAccessExpression(node) ? node.name.text === 'http' :
+          ts.isStringLiteralLike(node.argumentExpression) && node.argumentExpression.text === 'http')) {
+      const call = parent.parent;
+      const method = ts.findAncestor(node, ts.isMethodDeclaration);
+      const declarations = method?.body?.statements.filter(ts.isVariableStatement)
+        .flatMap(statement => [...statement.declarationList.declarations]) ?? [];
+      const dispatch = ts.isPropertyAccessExpression(parent) && parent.name.text === 'request' &&
+        ts.isCallExpression(call) && call.expression === parent && method?.name.getText(tree) === 'call' &&
+        declarations.some(d => d.name.getText(tree) === '[method, template]' && d.initializer?.getText(tree) === 'endpoints[endpoint]') &&
+        declarations.some(d => d.name.getText(tree) === 'path' && d.initializer?.getText(tree).startsWith('template.replace(')) &&
+        call.arguments[0]?.getText(tree) === 'method' && call.arguments[1]?.getText(tree) === 'environment.apiUrl + path';
+      if (dispatch) registryDispatches++;
+      else errors.push(`Production HTTP must go through the API registry: ${path}: ${parent.getText(tree)}`);
+    }
+    ts.forEachChild(node, checkHttp);
   }
+  checkHttp(tree);
   for (const [, endpoint] of source.matchAll(/(?:\bapi|\.api)\.call(?:<[^\n]+?>)?\(\s*['"](\w+)['"]/g)) {
     if (!endpoints.has(endpoint)) errors.push(`Unknown endpoint ${endpoint}: ${path}`);
   }
 }
+if (registryDispatches !== 1) errors.push('Expected one HTTP dispatch through the API registry');
 
 console.log(`FE traceability: ${ids.size} units, ${traced.size} rows, ${citedTargets.size} cited targets, ${endpoints.size} contract endpoints`);
 for (const error of errors) console.error('FAIL ' + error);

@@ -1,10 +1,10 @@
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HTTP_INTERCEPTORS, provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, provideRouter, Router, RouterStateSnapshot, UrlTree } from '@angular/router';
 import { ApiService, Role } from './services/api.service';
 import { SessionService } from './services/session.service';
-import { requireRole, sessionInterceptor } from './session-policy';
+import { RoleGuard, SessionInterceptor } from './session-policy';
 
 // APEX: f101 authorization schemes and authentication,
 // export/f101/readable/application/shared_components/authorizations.yaml:2 and authentications.yaml:20.
@@ -24,7 +24,10 @@ describe('Session policy guard and interceptor', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(withInterceptors([sessionInterceptor])), provideHttpClientTesting(), provideRouter([])],
+      providers: [
+        provideHttpClient(withInterceptorsFromDi()), provideHttpClientTesting(), provideRouter([]),
+        { provide: HTTP_INTERCEPTORS, useClass: SessionInterceptor, multi: true },
+      ],
     });
     http = TestBed.inject(HttpTestingController);
     api = TestBed.inject(ApiService);
@@ -33,10 +36,10 @@ describe('Session policy guard and interceptor', () => {
   });
   afterEach(() => http.verify());
 
-  it('redirects anonymous users to /login with returnTo in requireRole', () => {
+  it('redirects anonymous users to /login with returnTo in RoleGuard', () => {
     const route = { data: { role: 'ADMIN' } } as unknown as ActivatedRouteSnapshot;
     const state = { url: '/workflows' } as RouterStateSnapshot;
-    const result = TestBed.runInInjectionContext(() => requireRole(route, state));
+    const result = TestBed.inject(RoleGuard).canActivate(route, state);
     expect(result instanceof UrlTree).toBeTrue();
     expect(router.serializeUrl(result as UrlTree)).toBe('/login?returnTo=%2Fworkflows');
   });
@@ -47,11 +50,11 @@ describe('Session policy guard and interceptor', () => {
     const managerRoute = { data: { role: 'MANAGER' } } as unknown as ActivatedRouteSnapshot;
     const state = { url: '/workflows' } as RouterStateSnapshot;
 
-    const denied = TestBed.runInInjectionContext(() => requireRole(adminRoute, state));
+    const denied = TestBed.inject(RoleGuard).canActivate(adminRoute, state);
     expect(denied instanceof UrlTree).toBeTrue();
     expect(router.serializeUrl(denied as UrlTree)).toBe('/');
 
-    const allowed = TestBed.runInInjectionContext(() => requireRole(managerRoute, state));
+    const allowed = TestBed.inject(RoleGuard).canActivate(managerRoute, state);
     expect(allowed).toBeTrue();
   });
 

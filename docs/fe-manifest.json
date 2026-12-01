@@ -374,11 +374,13 @@
       "status": "implemented",
       "angularTargets": [
         "frontend/src/app/pages/task-details.ts",
-        "frontend/src/app/pages/data/task-actions.ts"
+        "frontend/src/app/pages/data/task-actions.ts",
+        "frontend/src/app/shared/form-fields.ts"
       ],
       "specs": [
         "frontend/src/app/core/services/api.service.spec.ts",
-        "frontend/src/app/shared/rules.spec.ts"
+        "frontend/src/app/shared/rules.spec.ts",
+        "frontend/src/app/pages/pages.spec.ts"
       ],
       "notes": "See the mapped target and source."
     },
@@ -1165,10 +1167,12 @@
       ],
       "status": "implemented",
       "angularTargets": [
-        "frontend/src/app/pages/quick-edit.ts"
+        "frontend/src/app/pages/quick-edit.ts",
+        "frontend/src/app/pages/data/apex-fields.ts"
       ],
       "specs": [
-        "frontend/src/app/shared/rules.spec.ts"
+        "frontend/src/app/shared/rules.spec.ts",
+        "frontend/src/app/pages/pages.spec.ts"
       ],
       "notes": "See the mapped target and source."
     },
@@ -1187,7 +1191,8 @@
         "frontend/src/app/pages/login.ts"
       ],
       "specs": [
-        "frontend/src/app/core/services/api.service.spec.ts"
+        "frontend/src/app/core/services/api.service.spec.ts",
+        "frontend/src/app/pages/pages.spec.ts"
       ],
       "notes": "See the mapped target and source."
     },

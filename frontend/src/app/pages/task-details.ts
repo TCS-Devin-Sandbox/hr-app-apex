@@ -122,7 +122,7 @@ export class TaskDetails {
     this.selected.set(action);
     const task = this.detail.value()?.task;
     const initial = action.key === 'SET_PRIORITY' ? { priority: task?.['priority'] } :
-      action.key === 'SET_DUE_DATE' ? { dueOn: String(task?.['dueOn'] ?? '').slice(0, 16) } : {};
+      action.key === 'SET_DUE_DATE' ? { dueOn: task?.['dueOn'] } : {};
     this.form.set(makeForm(action.fields ?? [], initial));
     this.errors.set([]);
     this.options.set({});
@@ -148,6 +148,10 @@ export class TaskDetails {
 
   execute(action: Action) {
     if (!this.actions().includes(action) || this.busy()) return;
+    if (action.fields && this.form().invalid) {
+      this.form().markAllAsTouched();
+      return;
+    }
     const body = action.fields ? formBody(this.form(), action.fields) : undefined;
     const requiredKey = action.key === 'UPDATE_PARAMETER' ? 'newValue' : 'newPotentialOwner';
     if (action.validationMessage && !String(body?.[requiredKey] ?? '').trim()) {

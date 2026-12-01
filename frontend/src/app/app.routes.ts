@@ -1,11 +1,11 @@
 import { Route, Routes } from '@angular/router';
-import { requireRole } from './core/session-policy';
+import { RoleGuard } from './core/session-policy';
 import { Role } from './core/services/api.service';
 
 type Crumb = { label: string; path?: string };
 const page = (path: string, breadcrumb: string, loadComponent: Route['loadComponent'], parent?: Crumb, role?: Role): Route =>
   ({ path, loadComponent, data: { breadcrumb: parent ? [parent, { label: breadcrumb }] : [{ label: breadcrumb }], role },
-     canActivate: role ? [requireRole] : [] });
+     canActivate: role ? [RoleGuard] : [] });
 
 const employees = { label: 'Employees', path: '/employees' };
 const requests = { label: 'Requests', path: '/requests' };

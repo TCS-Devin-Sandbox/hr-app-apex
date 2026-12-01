@@ -14,6 +14,7 @@ export class DepartmentForm {
   readonly id = input<string>();
   readonly definition: FormDefinition = {
     fields: departmentFields, get: 'department', create: 'createDepartment', update: 'saveDepartment',
+    // ASSUMPTION: A38 (English default for the APEX DELETE_MSG substitution).
     delete: 'deleteDepartment', list: '/departments', confirm: 'Would you like to perform this delete action?',
   };
 }
