@@ -88,18 +88,19 @@ COMMENT ON COLUMN jobs.max_salary IS 'APEX f101: export/f101/readable/applicatio
 
 -- RECONSTRUCTED: export/f101/readable/application/pages/p00003.yaml:54
 -- ASSUMPTION: A3. Column, key and relationship choices are proposed in docs/schema-decisions.md.
+-- ASSUMPTION: A20. P22 Quick Edit allows null first_name, salary and department_id; P3 requires them in the form.
 CREATE TABLE employees (
     employee_id integer GENERATED ALWAYS AS IDENTITY,
-    first_name varchar(20) NOT NULL,
+    first_name varchar(20),
     last_name varchar(25) NOT NULL,
     email varchar(25) NOT NULL,
     phone_number varchar(20),
     hire_date date NOT NULL,
     job_id varchar(10) NOT NULL,
-    salary numeric NOT NULL,
+    salary numeric,
     commission_pct numeric,
     manager_id integer,
-    department_id integer NOT NULL,
+    department_id integer,
     PRIMARY KEY (employee_id),
     FOREIGN KEY (job_id) REFERENCES jobs (job_id),
     FOREIGN KEY (manager_id) REFERENCES employees (employee_id),
@@ -108,16 +109,16 @@ CREATE TABLE employees (
 
 COMMENT ON TABLE employees IS 'APEX f101: export/f101/readable/application/pages/p00003.yaml:54';
 COMMENT ON COLUMN employees.employee_id IS 'APEX f101: export/f101/readable/application/pages/p00003.yaml:170–173';
-COMMENT ON COLUMN employees.first_name IS 'APEX f101: export/f101/readable/application/pages/p00003.yaml:220–229';
+COMMENT ON COLUMN employees.first_name IS 'APEX f101: export/f101/readable/application/pages/p00003.yaml:220–229, export/f101/readable/application/pages/p00022.yaml:284–290';
 COMMENT ON COLUMN employees.last_name IS 'APEX f101: export/f101/readable/application/pages/p00003.yaml:280–289';
 COMMENT ON COLUMN employees.email IS 'APEX f101: export/f101/readable/application/pages/p00003.yaml:340–349';
 COMMENT ON COLUMN employees.phone_number IS 'APEX f101: export/f101/readable/application/pages/p00003.yaml:400–409';
 COMMENT ON COLUMN employees.hire_date IS 'APEX f101: export/f101/readable/application/pages/p00003.yaml:435–471';
 COMMENT ON COLUMN employees.job_id IS 'APEX f101: export/f101/readable/application/pages/p00003.yaml:521–535, export/f101/readable/application/pages/p00008.yaml:720–766';
-COMMENT ON COLUMN employees.salary IS 'APEX f101: export/f101/readable/application/pages/p00003.yaml:580–593';
+COMMENT ON COLUMN employees.salary IS 'APEX f101: export/f101/readable/application/pages/p00003.yaml:580–593, export/f101/readable/application/pages/p00022.yaml:618–623';
 COMMENT ON COLUMN employees.commission_pct IS 'APEX f101: export/f101/readable/application/pages/p00003.yaml:641–650';
 COMMENT ON COLUMN employees.manager_id IS 'APEX f101: export/f101/readable/application/pages/p00003.yaml:705–714';
-COMMENT ON COLUMN employees.department_id IS 'APEX f101: export/f101/readable/application/pages/p00003.yaml:764–778';
+COMMENT ON COLUMN employees.department_id IS 'APEX f101: export/f101/readable/application/pages/p00003.yaml:764–778, export/f101/readable/application/pages/p00022.yaml:763–774';
 
 -- RECONSTRUCTED: export/f101/readable/application/pages/p00005.yaml:616–629
 -- ASSUMPTION: A3. Column, key and relationship choices are proposed in docs/schema-decisions.md.
@@ -180,7 +181,7 @@ SELECT j.job_id,
        COALESCE(past_staff.assignment_count, 0) AS past_employees,
        -- PROPOSED RULE (A5): Use the job's configured minimum salary as in the P9 Min chart -- needs approval
        j.min_salary AS min_salary,
-       -- PROPOSED RULE (A5): Average salaries of current employees for the job, NULL when none -- needs approval
+       -- PROPOSED RULE (A5): Average non-null salaries of current employees for the job, NULL when none -- needs approval
        current_staff.average_salary AS avg_salary,
        -- PROPOSED RULE (A5): Use the job's configured maximum salary as in the P9 Max chart -- needs approval
        j.max_salary AS max_salary
