@@ -28,6 +28,10 @@ import java.util.List;
  * Employees: the reports of pages 2 and 10, the form of page 3 and the Quick Edit grid of page 22.
  * Every authenticated role may read and write (DISCOVERY 5.3).
  */
+// APEX: f101 P2 Employees report, export/f101/readable/application/pages/p00002.yaml:41.
+// APEX: f101 P3 Initialize form Employee Form, export/f101/readable/application/pages/p00003.yaml:962.
+// APEX: f101 P3 Process form Employee Form, export/f101/readable/application/pages/p00003.yaml:975.
+// APEX: f101 P22 Quick Edit - Save Interactive Grid Data, export/f101/readable/application/pages/p00022.yaml:839.
 @Service
 @Transactional
 public class EmployeeService {
@@ -49,6 +53,9 @@ public class EmployeeService {
         this.jdbc = jdbc;
     }
 
+    // APEX: f101 P2 Employees report, export/f101/readable/application/pages/p00002.yaml:41.
+    // APEX: f101 P10 Employee Drill Down report (department predicate), export/f101/readable/application/pages/p00010.yaml:44.
+    // APEX: f101 P22 Quick Edit grid, export/f101/readable/application/pages/p00022.yaml:84.
     @Transactional(readOnly = true)
     public PageResponse<EmployeeDto> list(PageQuery query, EmployeeFilter f) {
         Specification<Employee> spec = Specs.<Employee>all()
@@ -74,17 +81,21 @@ public class EmployeeService {
         return PageResponse.of(page, e -> EmployeeDto.of(e, l));
     }
 
+    // APEX: f101 P3 Initialize form Employee Form, export/f101/readable/application/pages/p00003.yaml:962.
     @Transactional(readOnly = true)
     public EmployeeDto get(Integer id) {
         return dto(find(id));
     }
 
+    // APEX: f101 P3 Process form Employee Form, export/f101/readable/application/pages/p00003.yaml:975.
     public EmployeeDto create(EmployeeValues values) {
         Employee e = new Employee();
         apply(e, values);
         return dto(repository.saveAndFlush(e));
     }
 
+    // APEX: f101 P3 Process form Employee Form, export/f101/readable/application/pages/p00003.yaml:975.
+    // APEX: f101 P22 Quick Edit grid DML, export/f101/readable/application/pages/p00022.yaml:839.
     public EmployeeDto update(Integer id, EmployeeValues values) {
         Employee e = find(id);
         RowVersion.check(values.rowVersion(), EmployeeDto.rowVersion(e));
@@ -92,6 +103,7 @@ public class EmployeeService {
         return dto(repository.saveAndFlush(e));
     }
 
+    // APEX: f101 P3 Process form Employee Form, export/f101/readable/application/pages/p00003.yaml:975.
     public void delete(Integer id, String rowVersion) {
         Employee e = find(id);
         RowVersion.check(rowVersion, EmployeeDto.rowVersion(e));
@@ -103,11 +115,13 @@ public class EmployeeService {
      * Save of the Quick Edit grid in one transaction (any error rolls back the whole save, as the
      * APEX page submission). Assumption: modified rows first, then deleted, then created rows.
      */
+    // APEX: f101 P22 Quick Edit - Save Interactive Grid Data, export/f101/readable/application/pages/p00022.yaml:839.
     public EmployeeBatchResponse batch(EmployeeBatchRequest request) {
         List<Integer> updatedIds = new ArrayList<>();
         for (int i = 0; i < request.updated().size(); i++) {
             EmployeeGridRow row = request.updated().get(i);
             if (row.employeeId() == null) {
+                // ASSUMPTION: A29
                 throw BadRequestException.field("updated[" + i + "].employeeId", "must not be null");
             }
             updatedIds.add(update(row.employeeId(), row).employeeId());
@@ -126,6 +140,7 @@ public class EmployeeService {
     }
 
     /** D5 / P1-2: an explicit id bypasses the identity; the sequence is not advanced. */
+    // APEX: f101 P22 Quick Edit - Save Interactive Grid Data, export/f101/readable/application/pages/p00022.yaml:839.
     private Integer insertWithId(EmployeeGridRow r) {
         jdbc.update("""
                 INSERT INTO employees (employee_id, first_name, last_name, email, phone_number, hire_date, job_id,
@@ -136,6 +151,7 @@ public class EmployeeService {
         return r.employeeId();
     }
 
+    // APEX: f101 P22 Quick Edit - Save Interactive Grid Data, export/f101/readable/application/pages/p00022.yaml:839.
     private List<EmployeeDto> readBack(List<Integer> ids) {
         List<Employee> rows = ids.stream().map(this::find).toList();
         EmployeeLabels l = labels.forEmployees(rows);
@@ -150,6 +166,8 @@ public class EmployeeService {
         return EmployeeDto.of(e, labels.forEmployees(List.of(e)));
     }
 
+    // APEX: f101 P3 Process form Employee Form, export/f101/readable/application/pages/p00003.yaml:975.
+    // APEX: f101 P22 Quick Edit - Save Interactive Grid Data, export/f101/readable/application/pages/p00022.yaml:839.
     private static void apply(Employee e, EmployeeValues v) {
         e.setFirstName(v.firstName());
         e.setLastName(v.lastName());

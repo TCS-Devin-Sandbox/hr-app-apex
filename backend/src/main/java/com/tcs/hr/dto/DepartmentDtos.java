@@ -15,6 +15,8 @@ import java.util.List;
 import java.util.Map;
 
 /** DTOs of Departments (page 6) and the Department Form (page 13). */
+// APEX: f101 P6 Search Results cards, export/f101/readable/application/pages/p00006.yaml:84.
+// APEX: f101 P13 Initialize form Department Form, export/f101/readable/application/pages/p00013.yaml:541.
 public final class DepartmentDtos {
 
     private DepartmentDtos() {
@@ -37,11 +39,13 @@ public final class DepartmentDtos {
     public record DepartmentDto(Integer departmentId, String departmentName, Integer managerId, String managerName,
                                 Integer locationId, String rowVersion) {
 
+        // APEX: f101 P13 Initialize form Department Form, export/f101/readable/application/pages/p00013.yaml:541.
         public static DepartmentDto of(Department d, String managerName) {
             return new DepartmentDto(d.getDepartmentId(), d.getDepartmentName(), d.getManagerId(), managerName,
                     d.getLocationId(), rowVersion(d));
         }
 
+        // APEX: f101 P13 Department Form prevent-lost-updates, export/f101/readable/application/pages/p00013.yaml:564.
         public static String rowVersion(Department d) {
             return RowVersion.of(d.getDepartmentId(), d.getDepartmentName(), d.getManagerId(), d.getLocationId());
         }

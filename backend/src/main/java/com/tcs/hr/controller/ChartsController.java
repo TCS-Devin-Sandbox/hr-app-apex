@@ -12,8 +12,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+// APEX: f101 P9 Percentage of Employees by Job Title region, export/f101/readable/application/pages/p00009.yaml:84.
+// APEX: f101 P9 Average Salary by Job Title region, export/f101/readable/application/pages/p00009.yaml:195.
+// APEX: f101 P9 Salary Range for Each Job region, export/f101/readable/application/pages/p00009.yaml:359.
 @RestController
-// APEX: export/f101/readable/application/pages/p00009.yaml:3
 @RequestMapping("/api/charts")
 @Tag(name = "Charts")
 public class ChartsController {
@@ -24,18 +26,21 @@ public class ChartsController {
         this.dashboardService = dashboardService;
     }
 
+    // APEX: f101 P9 Percentage of Employees by Job Title region, export/f101/readable/application/pages/p00009.yaml:84.
     @GetMapping("/employees-by-job")
     @Operation(summary = "Pie chart: employee count per job title (page 9)")
     public List<JobEmployeeCount> employeesByJob() {
         return dashboardService.chartEmployeesByJob();
     }
 
+    // APEX: f101 P9 Average Salary by Job Title region, export/f101/readable/application/pages/p00009.yaml:195.
     @GetMapping("/average-salary-by-job")
     @Operation(summary = "Bar chart: average salary per job title (page 9)")
     public List<JobAverageSalary> averageSalaryByJob() {
         return dashboardService.chartAverageSalaryByJob();
     }
 
+    // APEX: f101 P9 Salary Range for Each Job region, export/f101/readable/application/pages/p00009.yaml:359.
     @GetMapping("/salary-range-by-job")
     @Operation(summary = "Line and range charts: salary band of each job from JOBS (page 9)")
     public List<JobSalaryRange> salaryRangeByJob() {

@@ -5,6 +5,10 @@ import java.time.LocalDate;
 import java.util.List;
 
 /** Read models of the Employee Hierarchy (page 4) and Employee Details (page 5) regions. */
+// APEX: f101 P4 Hierarchy tree, export/f101/readable/application/pages/p00004.yaml:84.
+// APEX: f101 P5 Hierarchy region, export/f101/readable/application/pages/p00005.yaml:1268.
+// APEX: f101 P5 Department region, export/f101/readable/application/pages/p00005.yaml:876.
+// APEX: f101 P5 Job History region, export/f101/readable/application/pages/p00005.yaml:607.
 public final class EmployeeDetailsDtos {
 
     private EmployeeDetailsDtos() {

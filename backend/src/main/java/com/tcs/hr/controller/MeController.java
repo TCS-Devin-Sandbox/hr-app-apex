@@ -10,8 +10,9 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+// APEX: f101 Navigation Menu, export/f101/readable/application/shared_components/lists.yaml:2.
+// APEX: f101 Navigation Bar, export/f101/readable/application/shared_components/lists.yaml:351.
 @RestController
-// APEX: export/f101/readable/application/shared_components/lists.yaml:1
 @RequestMapping("/api/me")
 @Tag(name = "Me")
 public class MeController {
@@ -22,6 +23,8 @@ public class MeController {
         this.navigationService = navigationService;
     }
 
+    // APEX: f101 Navigation Menu, export/f101/readable/application/shared_components/lists.yaml:2.
+    // APEX: f101 Navigation Bar, export/f101/readable/application/shared_components/lists.yaml:351.
     @GetMapping
     @Operation(summary = "Current user, roles, linked employee, navigation menu and permission flags")
     public Me me(@AuthenticationPrincipal AuthenticatedUser user) {

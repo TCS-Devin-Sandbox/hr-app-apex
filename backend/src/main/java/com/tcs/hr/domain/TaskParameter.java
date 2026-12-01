@@ -9,6 +9,8 @@ import jakarta.persistence.Table;
 import java.io.Serializable;
 
 /** Table {@code task_parameters}. Replaces APEX_TASK_PARAMETERS. */
+// APEX: f101 P7 Details region, export/f101/readable/application/pages/p00007.yaml:441.
+// APEX: f101 Request Workflow v1.3 Manual Approval, export/f101/readable/application/shared_components/workflows.yaml:606.
 @Entity
 @Table(name = "task_parameters")
 @IdClass(TaskParameter.Key.class)

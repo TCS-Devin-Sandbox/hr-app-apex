@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 /** Column filters of the employee lists (Interactive Reports of pages 2 and 10, grid of page 22). */
+// APEX: f101 P2 Employees report, export/f101/readable/application/pages/p00002.yaml:41.
 public record EmployeeFilter(
         @Parameter(description = "Department id(s); repeatable") List<Integer> departmentId,
         @Parameter(description = "Job id(s); repeatable") List<String> jobId,

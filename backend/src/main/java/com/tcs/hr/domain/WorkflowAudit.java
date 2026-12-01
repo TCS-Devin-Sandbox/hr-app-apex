@@ -12,6 +12,8 @@ import org.hibernate.annotations.SourceType;
 import java.time.LocalDateTime;
 
 /** Table {@code workflow_audit}. Replaces APEX_WORKFLOW_AUDIT. activityId is nullable and has no foreign key. */
+// APEX: f101 P19 Activity Audit region, export/f101/readable/application/pages/p00019.yaml:540.
+// APEX: f101 P19 History region, export/f101/readable/application/pages/p00019.yaml:999.
 @Entity
 @Table(name = "workflow_audit")
 public class WorkflowAudit {

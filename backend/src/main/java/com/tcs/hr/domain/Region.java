@@ -6,6 +6,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 /** Table {@code regions}. Standard HR, read-only in the application. */
+// APEX: f101 P6 Region facet, export/f101/readable/application/pages/p00006.yaml:257.
 @Entity
 @Table(name = "regions")
 public class Region {

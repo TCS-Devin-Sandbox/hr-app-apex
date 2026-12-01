@@ -35,6 +35,13 @@ import org.springframework.transaction.annotation.Transactional;
  * synchronously inside the transaction of the submit and of the approve / reject call (T5).
  * Every activity is stored in workflow_activities and every step in workflow_audit.
  */
+// APEX: f101 P16 Request Workflow process, export/f101/readable/application/pages/p00016.yaml:897.
+// APEX: f101 P19 Activity Audit region, export/f101/readable/application/pages/p00019.yaml:540.
+// APEX: f101 Request Workflow v1.3, export/f101/readable/application/shared_components/workflows.yaml:450.
+// APEX: f101 Request Workflow v1.3 activities (Start through End), export/f101/readable/application/shared_components/workflows.yaml:459.
+// APEX: f101 Request Workflow v1.3 Approved ? switch, export/f101/readable/application/shared_components/workflows.yaml:691.
+// APEX: f101 Request Workflow v1.3 Manual Approval, export/f101/readable/application/shared_components/workflows.yaml:606.
+// APEX: f101 Request Approval task definition, export/f101/readable/application/shared_components/task_definitions.yaml:2.
 @Service
 public class RequestWorkflowEngine {
 
@@ -79,9 +86,12 @@ public class RequestWorkflowEngine {
      * submit: null for a request inserted by the same call, Draft otherwise. The initiator is the
      * session user, not the employee of the request (quirk 15).
      */
+    // APEX: f101 P16 Request Workflow process, export/f101/readable/application/pages/p00016.yaml:897.
+    // APEX: f101 Request Workflow v1.3, export/f101/readable/application/shared_components/workflows.yaml:450.
     @Transactional
     public WorkflowInstance start(Request request, RequestStatus from, AuthenticatedUser user) {
         String initiator = user.username();
+        // ASSUMPTION: A25
         Employee employee = employees.findById(request.getEmployeeId()).orElseThrow(
                 () -> new ConflictException("Employee " + request.getEmployeeId() + " of the request does not exist"));
         String subject = WorkflowRules.subject(request.getRequestId(), request.getReason(), employee.getFirstName(),
@@ -130,6 +140,7 @@ public class RequestWorkflowEngine {
      * request to Approved or Rejected. A request deleted meanwhile is skipped, as the legacy
      * UPDATE simply hits no row (W10).
      */
+    // APEX: f101 Request Workflow v1.3 Approved ? switch, export/f101/readable/application/shared_components/workflows.yaml:691.
     @Transactional
     public void taskCompleted(Task task, String outcome, AuthenticatedUser actor, String comment) {
         String user = actor.username();
@@ -174,6 +185,7 @@ public class RequestWorkflowEngine {
     }
 
     /** Workflow history row (activityId null) or activity audit row. */
+    // APEX: f101 P19 Activity Audit region, export/f101/readable/application/pages/p00019.yaml:540.
     public void audit(WorkflowInstance workflow, Long activityId, String action, String message, String user) {
         WorkflowAudit row = new WorkflowAudit();
         row.setWorkflowId(workflow.getWorkflowId());
@@ -184,6 +196,7 @@ public class RequestWorkflowEngine {
         audits.save(row);
     }
 
+    // APEX: f101 Request Workflow v1.3 activities (Start through End), export/f101/readable/application/shared_components/workflows.yaml:459.
     private void finish(WorkflowInstance workflow, LocalDateTime now, String user) {
         complete(workflow, Activity.END, now, user, null);
         workflow.setState(STATE_COMPLETED);
@@ -197,6 +210,7 @@ public class RequestWorkflowEngine {
                 "Activity \"" + def.displayName() + "\" completed" + (note == null ? "" : ": " + note), user);
     }
 
+    // APEX: f101 Request Workflow v1.3 activities (Start through End), export/f101/readable/application/shared_components/workflows.yaml:459.
     private WorkflowActivity activity(WorkflowInstance workflow, Activity def, String state, LocalDateTime start,
             LocalDateTime end) {
         WorkflowActivity activity = new WorkflowActivity();
@@ -210,6 +224,7 @@ public class RequestWorkflowEngine {
         return activities.saveAndFlush(activity);
     }
 
+    // APEX: f101 Request Workflow v1.3, export/f101/readable/application/shared_components/workflows.yaml:450.
     private void variable(WorkflowInstance workflow, String staticId, String label, String type, String dataType,
             String value) {
         WorkflowVariable variable = new WorkflowVariable();
@@ -223,6 +238,8 @@ public class RequestWorkflowEngine {
     }
 
     /** Human task "Request Approval": subject = REQUEST_SUBJECT, four read-only parameters (dates as ISO text, W15). */
+    // APEX: f101 Request Workflow v1.3 Manual Approval, export/f101/readable/application/shared_components/workflows.yaml:606.
+    // APEX: f101 Request Approval task definition, export/f101/readable/application/shared_components/task_definitions.yaml:2.
     private void createTask(WorkflowInstance workflow, WorkflowActivity activity, Request request, Employee employee,
             String subject, String initiator) {
         Task task = new Task();
@@ -245,6 +262,7 @@ public class RequestWorkflowEngine {
         taskHistory.save(created);
     }
 
+    // APEX: f101 Request Workflow v1.3 Manual Approval, export/f101/readable/application/shared_components/workflows.yaml:606.
     private void parameter(Task task, String staticId, String label, String value) {
         TaskParameter parameter = new TaskParameter();
         parameter.setTaskId(task.getTaskId());

@@ -35,10 +35,13 @@ import java.util.List;
  * Feature slices throw {@link NotFoundException}, {@link ConflictException} or
  * {@link BadRequestException}; they do not add their own @ControllerAdvice.
  */
+// APEX: f101 P7 Approve process error handling (#SQLERRM_TEXT#), export/f101/readable/application/pages/p00007.yaml:4113.
+// APEX: f101 P7 Reject process error handling (#SQLERRM_TEXT#), export/f101/readable/application/pages/p00007.yaml:4139.
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+    // ASSUMPTION: A29
     static final String VALIDATION_FAILED = "Validation failed";
     private final Clock clock;
 
@@ -46,6 +49,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         this.clock = clock;
     }
 
+    // APEX: f101 P7 Approve process error handling (#SQLERRM_TEXT#), export/f101/readable/application/pages/p00007.yaml:4113.
+    // APEX: f101 P7 Reject process error handling (#SQLERRM_TEXT#), export/f101/readable/application/pages/p00007.yaml:4139.
     @ExceptionHandler(ApiException.class)
     ResponseEntity<Object> handleApi(ApiException ex, HttpServletRequest request) {
         List<ApiError.FieldError> fields = ex instanceof BadRequestException bad ? bad.getFieldErrors() : List.of();
@@ -71,6 +76,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     ResponseEntity<Object> handleTypeMismatch(MethodArgumentTypeMismatchException ex, HttpServletRequest request) {
         return build(HttpStatus.BAD_REQUEST, VALIDATION_FAILED, request.getRequestURI(),
+                // ASSUMPTION: A29
                 List.of(new ApiError.FieldError(ex.getName(), "Invalid value")));
     }
 
@@ -102,23 +108,27 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(OptimisticLockingFailureException.class)
     ResponseEntity<Object> handleOptimisticLock(OptimisticLockingFailureException ex, HttpServletRequest request) {
+        // ASSUMPTION: A27
         return build(HttpStatus.CONFLICT, "Current version of data in database has changed since user initiated update process.",
                 request.getRequestURI(), List.of());
     }
 
     @ExceptionHandler(AccessDeniedException.class)
     ResponseEntity<Object> handleAccessDenied(AccessDeniedException ex, HttpServletRequest request) {
+        // ASSUMPTION: A31
         return build(HttpStatus.FORBIDDEN, "Access denied", request.getRequestURI(), List.of());
     }
 
     @ExceptionHandler(AuthenticationException.class)
     ResponseEntity<Object> handleAuthentication(AuthenticationException ex, HttpServletRequest request) {
+        // ASSUMPTION: A31
         return build(HttpStatus.UNAUTHORIZED, "Authentication required", request.getRequestURI(), List.of());
     }
 
     @ExceptionHandler(Exception.class)
     ResponseEntity<Object> handleUnexpected(Exception ex, HttpServletRequest request) {
         log.error("Unhandled exception for {} {}", request.getMethod(), request.getRequestURI(), ex);
+        // ASSUMPTION: A29
         return build(HttpStatus.INTERNAL_SERVER_ERROR, "Unexpected error", request.getRequestURI(), List.of());
     }
 
@@ -143,6 +153,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @Override
     protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException ex,
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        // ASSUMPTION: A29
         return build(HttpStatus.BAD_REQUEST, "Malformed JSON request", path(request), List.of());
     }
 
@@ -150,6 +161,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @Override
     protected ResponseEntity<Object> handleExceptionInternal(Exception ex, Object body, HttpHeaders headers,
             HttpStatusCode status, WebRequest request) {
+        // ASSUMPTION: A29
         String message = status.is5xxServerError() ? "Unexpected error" : ex.getMessage();
         if (ex instanceof org.springframework.web.ErrorResponse er && er.getBody().getDetail() != null
                 && !status.is5xxServerError()) {
@@ -180,6 +192,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                     ? List.of(new ApiError.FieldError(null, message)) : fields));
         }
         HttpStatus resolved = HttpStatus.resolve(status.value());
+        // ASSUMPTION: A29
         String error = resolved != null ? resolved.getReasonPhrase() : "Error";
         return ResponseEntity.status(status)
                 .body(new ApiError(clock.instant(), status.value(), error, message == null ? error : message, path, fields));

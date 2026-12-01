@@ -12,6 +12,7 @@ import org.hibernate.annotations.SourceType;
 import java.time.LocalDateTime;
 
 /** Table {@code task_history}. Replaces apex_approval.get_task_history. */
+// APEX: f101 P7 History region, export/f101/readable/application/pages/p00007.yaml:1650.
 @Entity
 @Table(name = "task_history")
 public class TaskHistory {

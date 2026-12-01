@@ -13,6 +13,8 @@ import jakarta.persistence.Table;
 import java.math.BigDecimal;
 
 /** Table {@code locations}. Standard HR plus latitude/longitude (D8). */
+// APEX: f101 P11 Locations map, export/f101/readable/application/pages/p00011.yaml:84.
+// APEX: f101 P14 Initialize form Location Form, export/f101/readable/application/pages/p00014.yaml:771.
 @Entity
 @Table(name = "locations")
 public class Location {

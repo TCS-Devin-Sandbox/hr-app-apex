@@ -25,6 +25,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Pages 15 (Requests) and 16 (Request Form). Every authenticated role may read and write every request (S2, S8). */
+// APEX: f101 P15 Requests report, export/f101/readable/application/pages/p00015.yaml:41.
+// APEX: f101 P16 Initialize Form, export/f101/readable/application/pages/p00016.yaml:844.
+// APEX: f101 P16 Process Form, export/f101/readable/application/pages/p00016.yaml:857.
+// APEX: f101 P16 Request Workflow process, export/f101/readable/application/pages/p00016.yaml:897.
+// APEX: f101 P19 History region, export/f101/readable/application/pages/p00019.yaml:999.
 @Service
 public class RequestService {
 
@@ -47,6 +52,7 @@ public class RequestService {
         this.jdbc = jdbc;
     }
 
+    // APEX: f101 P15 Requests report, export/f101/readable/application/pages/p00015.yaml:41.
     @Transactional(readOnly = true)
     public PageResponse<RequestDto> list(PageQuery query, List<String> status, Integer employeeId, String reason,
             LocalDate startDateFrom, LocalDate startDateTo, LocalDate endDateFrom, LocalDate endDateTo) {
@@ -67,12 +73,15 @@ public class RequestService {
         return PageResponse.of(requests.findAll(spec, query.toPageable(SORT)), RequestDto::from);
     }
 
+    // APEX: f101 P16 Initialize Form, export/f101/readable/application/pages/p00016.yaml:844.
     @Transactional(readOnly = true)
     public RequestDto get(Long id) {
         return RequestDto.from(find(id));
     }
 
     /** "Save Only" (INSERT) or "Submit Request" (INSERT-BEFORE-SUBMIT) on a new request. */
+    // APEX: f101 P16 Process Form, export/f101/readable/application/pages/p00016.yaml:857.
+    // APEX: f101 P16 Request Workflow process, export/f101/readable/application/pages/p00016.yaml:897.
     @Transactional
     public RequestDto create(RequestInput input, boolean submit, AuthenticatedUser user) {
         Request request = new Request();
@@ -88,6 +97,8 @@ public class RequestService {
     }
 
     /** "Save Only" (UPDATE) or "Submit Request" (UPDATE-BEFORE-SUBMIT); offered only while the request is Draft (W9). */
+    // APEX: f101 P16 Process Form, export/f101/readable/application/pages/p00016.yaml:857.
+    // APEX: f101 P16 Request Workflow process, export/f101/readable/application/pages/p00016.yaml:897.
     @Transactional
     public RequestDto update(Long id, RequestInput input, boolean submit, AuthenticatedUser user) {
         Request request = lock(id);
@@ -103,6 +114,7 @@ public class RequestService {
         return dto(request);
     }
 
+    // APEX: f101 P19 History region, export/f101/readable/application/pages/p00019.yaml:999.
     @Transactional(readOnly = true)
     public List<WorkflowService.HistoryEntry> history(Long id) {
         find(id);
@@ -110,6 +122,7 @@ public class RequestService {
     }
 
     /** Delete is offered in every status; the workflow instance and the task stay (quirk 2, W10). */
+    // APEX: f101 P16 Process Form, export/f101/readable/application/pages/p00016.yaml:857.
     @Transactional
     public void delete(Long id, String rowVersion) {
         Request request = lock(id);
@@ -118,6 +131,7 @@ public class RequestService {
         requests.flush();
     }
 
+    // APEX: f101 P16 Process Form, export/f101/readable/application/pages/p00016.yaml:857.
     private static void apply(Request request, RequestInput input) {
         request.setEmployeeId(input.employeeId());
         request.setReason(input.reason());
@@ -134,6 +148,7 @@ public class RequestService {
     }
 
     /** "Lock row" of the form's DML process. */
+    // APEX: f101 P16 Process Form, export/f101/readable/application/pages/p00016.yaml:857.
     private Request lock(Long id) {
         jdbc.queryForList("select request_id from requests where request_id = ? for update", Long.class, id);
         return find(id);

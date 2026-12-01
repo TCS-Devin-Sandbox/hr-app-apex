@@ -37,6 +37,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Workflow console, pages 18 and 19: {@code apex_workflow.get_workflows('ADMIN_WORKFLOWS')} = all instances, ADMIN only (W12). */
+// APEX: f101 P18 My Workflows - Report, export/f101/readable/application/pages/p00018.yaml:586.
+// APEX: f101 P19 Subject region, export/f101/readable/application/pages/p00019.yaml:43.
+// APEX: f101 P19 Activity Audit region, export/f101/readable/application/pages/p00019.yaml:540.
+// APEX: f101 P19 Update Variable process, export/f101/readable/application/pages/p00019.yaml:2081.
+// APEX: f101 P19 Suspend process, export/f101/readable/application/pages/p00019.yaml:2114.
+// APEX: f101 P19 Resume process, export/f101/readable/application/pages/p00019.yaml:2140.
+// APEX: f101 P19 Terminate process, export/f101/readable/application/pages/p00019.yaml:2166.
+// APEX: f101 P19 Retry process, export/f101/readable/application/pages/p00019.yaml:2192.
 @Service
 public class WorkflowConsoleService {
 
@@ -67,6 +75,10 @@ public class WorkflowConsoleService {
     }
 
     /** Replacement of {@code apex_workflow.is_allowed} for an ADMIN (W7). */
+    // APEX: f101 P19 Suspend process, export/f101/readable/application/pages/p00019.yaml:2114.
+    // APEX: f101 P19 Resume process, export/f101/readable/application/pages/p00019.yaml:2140.
+    // APEX: f101 P19 Terminate process, export/f101/readable/application/pages/p00019.yaml:2166.
+    // APEX: f101 P19 Retry process, export/f101/readable/application/pages/p00019.yaml:2192.
     public static Set<WorkflowOperation> allowed(String state) {
         return switch (state == null ? "" : state) {
             case RequestWorkflowEngine.STATE_ACTIVE ->
@@ -79,6 +91,7 @@ public class WorkflowConsoleService {
         };
     }
 
+    // APEX: f101 P18 My Workflows - Report, export/f101/readable/application/pages/p00018.yaml:586.
     @Transactional(readOnly = true)
     public PageResponse<WorkflowDto> list(PageQuery query, List<String> state, List<String> initiator,
             List<String> type, Long requestId, LocalDateTime createdFrom, LocalDateTime createdTo) {
@@ -91,6 +104,7 @@ public class WorkflowConsoleService {
         return PageResponse.of(instances.findAll(spec, query.toPageable(SORT)), WorkflowDto::from);
     }
 
+    // APEX: f101 P19 Subject region, export/f101/readable/application/pages/p00019.yaml:43.
     @Transactional(readOnly = true)
     public WorkflowDetailDto get(Long id) {
         WorkflowInstance workflow = find(id);
@@ -107,6 +121,7 @@ public class WorkflowConsoleService {
     }
 
     /** Region "Activity Audit" (SQL C of page 19). */
+    // APEX: f101 P19 Activity Audit region, export/f101/readable/application/pages/p00019.yaml:540.
     @Transactional(readOnly = true)
     public List<AuditDto> activityAudit(Long id, Long activityId) {
         find(id);
@@ -117,12 +132,14 @@ public class WorkflowConsoleService {
     }
 
     /** While suspended, task actions are refused (W7). */
+    // APEX: f101 P19 Suspend process, export/f101/readable/application/pages/p00019.yaml:2114.
     @Transactional
     public WorkflowActionResult suspend(Long id, AuthenticatedUser user) {
         WorkflowInstance workflow = lock(id, WorkflowOperation.SUSPEND);
         return change(workflow, RequestWorkflowEngine.STATE_SUSPENDED, "SUSPEND", "Workflow suspended", user);
     }
 
+    // APEX: f101 P19 Resume process, export/f101/readable/application/pages/p00019.yaml:2140.
     @Transactional
     public WorkflowActionResult resume(Long id, AuthenticatedUser user) {
         WorkflowInstance workflow = lock(id, WorkflowOperation.RESUME);
@@ -130,6 +147,7 @@ public class WorkflowConsoleService {
     }
 
     /** Instance TERMINATED, its waiting activity TERMINATED, its open task CANCELLED; the request status is not changed (W7). */
+    // APEX: f101 P19 Terminate process, export/f101/readable/application/pages/p00019.yaml:2166.
     @Transactional
     public WorkflowActionResult terminate(Long id, AuthenticatedUser user) {
         WorkflowInstance workflow = lock(id, WorkflowOperation.TERMINATE);
@@ -161,6 +179,7 @@ public class WorkflowConsoleService {
      * rolls back on error, so it never stores FAULTED itself; for such a row the faulted activity
      * goes back to WAITING with retry_count + 1 and the instance to ACTIVE.
      */
+    // APEX: f101 P19 Retry process, export/f101/readable/application/pages/p00019.yaml:2192.
     @Transactional
     public WorkflowActionResult retry(Long id, AuthenticatedUser user) {
         WorkflowInstance workflow = lock(id, WorkflowOperation.RETRY);
@@ -176,6 +195,7 @@ public class WorkflowConsoleService {
     }
 
     /** {@code apex_workflow.update_variables}: variables only (TASK_OUTCOME), not parameters. */
+    // APEX: f101 P19 Update Variable process, export/f101/readable/application/pages/p00019.yaml:2081.
     @Transactional
     public VariableDto updateVariable(Long id, String staticId, String value, AuthenticatedUser user) {
         WorkflowInstance workflow = lock(id, null);
@@ -204,8 +224,13 @@ public class WorkflowConsoleService {
         return new WorkflowActionResult(message, WorkflowDto.from(workflow));
     }
 
+    // APEX: f101 P19 Suspend process, export/f101/readable/application/pages/p00019.yaml:2114.
+    // APEX: f101 P19 Resume process, export/f101/readable/application/pages/p00019.yaml:2140.
+    // APEX: f101 P19 Terminate process, export/f101/readable/application/pages/p00019.yaml:2166.
+    // APEX: f101 P19 Retry process, export/f101/readable/application/pages/p00019.yaml:2192.
     private static void requireAllowed(WorkflowInstance workflow, WorkflowOperation operation) {
         if (!allowed(workflow.getState()).contains(operation)) {
+            // ASSUMPTION: A24
             throw new ConflictException("Operation " + operation + " is not allowed for workflow "
                     + workflow.getWorkflowId() + " in state " + workflow.getState());
         }

@@ -15,6 +15,9 @@ import java.util.Map;
  * Navigation menu of {@code lists.yaml} and the permission matrix of DISCOVERY 5.3 as data for
  * the frontend. The API enforces the same rules; this descriptor only drives what the UI shows.
  */
+// APEX: f101 Navigation Menu, export/f101/readable/application/shared_components/lists.yaml:2.
+// APEX: f101 Navigation Bar, export/f101/readable/application/shared_components/lists.yaml:351.
+// APEX: f101 Admin Auth Scheme, export/f101/readable/application/shared_components/authorizations.yaml:2.
 @Service
 public class NavigationService {
 
@@ -41,6 +44,8 @@ public class NavigationService {
                     item("tasks", "Tasks", "fa-tasks", "/tasks", 21, List.of("/tasks"), Role.MANAGER),
                     item("workflows", "Workflows", "fa-workflow", "/workflows", 18, List.of("/workflows"), Role.ADMIN)));
 
+    // APEX: f101 Navigation Menu, export/f101/readable/application/shared_components/lists.yaml:2.
+    // APEX: f101 Navigation Bar, export/f101/readable/application/shared_components/lists.yaml:351.
     public Me describe(AuthenticatedUser user) {
         List<Role> effective = Arrays.stream(Role.values()).filter(r -> user.role().includes(r)).toList();
         return new Me(user.userId(), user.username(), user.role(), effective, null,
@@ -48,16 +53,19 @@ public class NavigationService {
     }
 
     /** Menu entries the role may see; a hidden parent hides its children. */
+    // APEX: f101 Navigation Menu, export/f101/readable/application/shared_components/lists.yaml:2.
     public List<NavItem> navigationFor(Role role) {
         return filter(MENU, role);
     }
 
+    // APEX: f101 Admin Auth Scheme, export/f101/readable/application/shared_components/authorizations.yaml:2.
     public Map<String, Boolean> permissionsFor(Role role) {
         Map<String, Boolean> granted = new LinkedHashMap<>();
         PERMISSIONS.forEach((key, required) -> granted.put(key, role.includes(required)));
         return granted;
     }
 
+    // APEX: f101 Navigation Menu, export/f101/readable/application/shared_components/lists.yaml:2.
     private static List<NavItem> filter(List<NavItem> items, Role role) {
         return items.stream()
                 .filter(i -> role.includes(i.requiredRole()))
@@ -66,11 +74,13 @@ public class NavigationService {
                 .toList();
     }
 
+    // APEX: f101 Navigation Menu, export/f101/readable/application/shared_components/lists.yaml:2.
     private static NavItem item(String id, String label, String icon, String path, int apexPage, List<String> activePaths,
                                 Role requiredRole, NavItem... children) {
         return new NavItem(id, label, icon, path, apexPage, activePaths, requiredRole, List.of(children));
     }
 
+    // APEX: f101 Admin Auth Scheme, export/f101/readable/application/shared_components/authorizations.yaml:2.
     private static Map<String, Role> permissions() {
         Map<String, Role> p = new LinkedHashMap<>();
         // HR data and requests: read and write for every logged-in user, as in the legacy app (S2)

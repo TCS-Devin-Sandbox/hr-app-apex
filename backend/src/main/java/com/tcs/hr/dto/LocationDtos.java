@@ -16,6 +16,8 @@ import java.util.List;
 import java.util.Map;
 
 /** DTOs of Locations (page 11) and the Location Form (page 14). */
+// APEX: f101 P11 Locations map, export/f101/readable/application/pages/p00011.yaml:84.
+// APEX: f101 P14 Initialize form Location Form, export/f101/readable/application/pages/p00014.yaml:771.
 public final class LocationDtos {
 
     private LocationDtos() {
@@ -48,11 +50,13 @@ public final class LocationDtos {
                               String stateProvince, String countryId, String countryName, BigDecimal latitude,
                               BigDecimal longitude, String rowVersion) {
 
+        // APEX: f101 P14 Initialize form Location Form, export/f101/readable/application/pages/p00014.yaml:771.
         public static LocationDto of(Location l, String countryName) {
             return new LocationDto(l.getLocationId(), l.getStreetAddress(), l.getPostalCode(), l.getCity(),
                     l.getStateProvince(), l.getCountryId(), countryName, l.getLatitude(), l.getLongitude(), rowVersion(l));
         }
 
+        // APEX: f101 P14 Location Form prevent-lost-updates, export/f101/readable/application/pages/p00014.yaml:794.
         public static String rowVersion(Location l) {
             return RowVersion.of(l.getLocationId(), l.getStreetAddress(), l.getPostalCode(), l.getCity(),
                     l.getStateProvince(), l.getCountryId(), l.getLatitude(), l.getLongitude());

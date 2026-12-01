@@ -11,6 +11,8 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 /** Table {@code departments}. Standard HR. */
+// APEX: f101 P6 Search Results cards, export/f101/readable/application/pages/p00006.yaml:84.
+// APEX: f101 P13 Initialize form Department Form, export/f101/readable/application/pages/p00013.yaml:541.
 @Entity
 @Table(name = "departments")
 public class Department {

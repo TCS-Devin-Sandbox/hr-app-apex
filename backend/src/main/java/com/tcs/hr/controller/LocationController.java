@@ -28,8 +28,11 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.Map;
 
+// APEX: f101 P11 Locations map, export/f101/readable/application/pages/p00011.yaml:84.
+// APEX: f101 P11 Search facets, export/f101/readable/application/pages/p00011.yaml:215.
+// APEX: f101 P14 Initialize form Location Form, export/f101/readable/application/pages/p00014.yaml:771.
+// APEX: f101 P14 Process form Location Form, export/f101/readable/application/pages/p00014.yaml:784.
 @RestController
-// APEX: export/f101/readable/application/pages/p00011.yaml:3 and p00014.yaml:3
 @RequestMapping("/api/locations")
 @Tag(name = "Locations")
 public class LocationController {
@@ -40,6 +43,7 @@ public class LocationController {
         this.service = service;
     }
 
+    // APEX: f101 P11 Locations map, export/f101/readable/application/pages/p00011.yaml:84.
     @GetMapping
     @Operation(summary = "Map points (page 11): search, facets, sort, paging")
     public PageResponse<LocationPoint> points(@ParameterObject PageQuery query,
@@ -47,6 +51,7 @@ public class LocationController {
         return service.points(query, filter);
     }
 
+    // APEX: f101 P11 Search facets, export/f101/readable/application/pages/p00011.yaml:215.
     @GetMapping("/facets")
     @Operation(summary = "Facet entries with counts for the current search and selections (page 11)")
     public Map<String, List<Facets.FacetValue>> facets(@RequestParam(required = false) String search,
@@ -54,6 +59,7 @@ public class LocationController {
         return service.facets(search, filter);
     }
 
+    // APEX: f101 P14 Process form Location Form, export/f101/readable/application/pages/p00014.yaml:784.
     @PostMapping
     @PreAuthorize("hasRole(\'EMPLOYEE\')")
     @ResponseStatus(HttpStatus.CREATED)
@@ -62,12 +68,14 @@ public class LocationController {
         return service.create(request);
     }
 
+    // APEX: f101 P14 Initialize form Location Form, export/f101/readable/application/pages/p00014.yaml:771.
     @GetMapping("/{id}")
     @Operation(summary = "One location (page 14 form)")
     public LocationDto get(@PathVariable Integer id) {
         return service.get(id);
     }
 
+    // APEX: f101 P14 Process form Location Form, export/f101/readable/application/pages/p00014.yaml:784.
     @PutMapping("/{id}")
     @PreAuthorize("hasRole(\'EMPLOYEE\')")
     @Operation(summary = "Update a location (page 14 SAVE); 409 when rowVersion is stale")
@@ -75,6 +83,7 @@ public class LocationController {
         return service.update(id, request);
     }
 
+    // APEX: f101 P14 Process form Location Form, export/f101/readable/application/pages/p00014.yaml:784.
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole(\'EMPLOYEE\')")
     @ResponseStatus(HttpStatus.NO_CONTENT)

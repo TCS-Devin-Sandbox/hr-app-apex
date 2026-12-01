@@ -9,6 +9,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 /** Table {@code countries}. Standard HR, read-only in the application. */
+// APEX: f101 COUNTRIES shared LOV, export/f101/readable/application/shared_components/lovs.yaml:55.
 @Entity
 @Table(name = "countries")
 public class Country {

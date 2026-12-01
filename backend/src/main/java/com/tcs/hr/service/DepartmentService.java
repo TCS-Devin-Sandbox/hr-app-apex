@@ -24,6 +24,10 @@ import java.util.List;
 import java.util.Map;
 
 /** Departments: faceted cards of page 6 and the form of page 13. All authenticated roles may write. */
+// APEX: f101 P6 Search Results cards, export/f101/readable/application/pages/p00006.yaml:84.
+// APEX: f101 P6 Search facets, export/f101/readable/application/pages/p00006.yaml:206.
+// APEX: f101 P13 Initialize form Department Form, export/f101/readable/application/pages/p00013.yaml:541.
+// APEX: f101 P13 Process form Department Form, export/f101/readable/application/pages/p00013.yaml:554.
 @Service
 @Transactional
 public class DepartmentService {
@@ -71,6 +75,7 @@ public class DepartmentService {
         this.jdbc = jdbc;
     }
 
+    // APEX: f101 P6 Search Results cards, export/f101/readable/application/pages/p00006.yaml:84.
     @Transactional(readOnly = true)
     public PageResponse<DepartmentCard> cards(PageQuery query, DepartmentFacetFilter filter) {
         MapSqlParameterSource params = new MapSqlParameterSource();
@@ -84,6 +89,7 @@ public class DepartmentService {
                         rs.getString("body"), rs.getString("secondary_body")));
     }
 
+    // APEX: f101 P6 Search facets, export/f101/readable/application/pages/p00006.yaml:206.
     @Transactional(readOnly = true)
     public Map<String, List<Facets.FacetValue>> facets(String search, DepartmentFacetFilter filter) {
         MapSqlParameterSource params = new MapSqlParameterSource();
@@ -91,17 +97,20 @@ public class DepartmentService {
         return FACETS.counts(jdbc, CARDS, searchWhere, params, filter.selected());
     }
 
+    // APEX: f101 P13 Initialize form Department Form, export/f101/readable/application/pages/p00013.yaml:541.
     @Transactional(readOnly = true)
     public DepartmentDto get(Integer id) {
         return dto(find(id));
     }
 
+    // APEX: f101 P13 Process form Department Form, export/f101/readable/application/pages/p00013.yaml:554.
     public DepartmentDto create(DepartmentRequest request) {
         Department d = new Department();
         apply(d, request);
         return dto(repository.saveAndFlush(d));
     }
 
+    // APEX: f101 P13 Process form Department Form, export/f101/readable/application/pages/p00013.yaml:554.
     public DepartmentDto update(Integer id, DepartmentRequest request) {
         Department d = find(id);
         RowVersion.check(request.rowVersion(), DepartmentDto.rowVersion(d));
@@ -109,6 +118,7 @@ public class DepartmentService {
         return dto(repository.saveAndFlush(d));
     }
 
+    // APEX: f101 P13 Process form Department Form, export/f101/readable/application/pages/p00013.yaml:554.
     public void delete(Integer id, String rowVersion) {
         Department d = find(id);
         RowVersion.check(rowVersion, DepartmentDto.rowVersion(d));
@@ -125,6 +135,7 @@ public class DepartmentService {
                 .employeeName(d.getManagerId()));
     }
 
+    // APEX: f101 P13 Process form Department Form, export/f101/readable/application/pages/p00013.yaml:554.
     private static void apply(Department d, DepartmentRequest r) {
         d.setDepartmentName(r.departmentName());
         d.setManagerId(r.managerId());

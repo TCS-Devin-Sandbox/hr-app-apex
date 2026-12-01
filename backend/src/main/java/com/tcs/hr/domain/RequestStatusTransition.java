@@ -11,6 +11,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 /** APEX: f101 Request Workflow v1.3, export/f101/readable/application/shared_components/workflows.yaml:450–819. */
+// APEX: f101 Request Workflow v1.3, export/f101/readable/application/shared_components/workflows.yaml:450.
 @Entity
 @Table(name = "request_transitions")
 public class RequestStatusTransition {

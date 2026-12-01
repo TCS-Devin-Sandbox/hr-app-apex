@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Locale;
 
 /** Loads login accounts from app_users. User names are case-insensitive and stored upper case (S7). */
+// APEX: f101 Oracle APEX Accounts, export/f101/readable/application/shared_components/authentications.yaml:20.
 @Service
 public class AppUserDetailsService implements UserDetailsService {
 
@@ -25,10 +26,12 @@ public class AppUserDetailsService implements UserDetailsService {
         return username == null ? "" : username.trim().toUpperCase(Locale.ROOT);
     }
 
+    // APEX: f101 P9999 Login process, export/f101/readable/application/pages/p09999.yaml:281.
     @Override
     @Transactional(readOnly = true)
     public UserDetails loadUserByUsername(String username) {
         AppUser user = users.findByUsername(normalize(username))
+                // ASSUMPTION: A31
                 .orElseThrow(() -> new UsernameNotFoundException("Unknown user"));
         return User.withUsername(user.getUsername())
                 .password(user.getPasswordHash())

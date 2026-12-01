@@ -16,6 +16,7 @@ import java.time.LocalDate;
  * first name, department and salary are required here although the table allows NULL. Text is
  * not trimmed; an empty string is NULL (Oracle). No format check on the email (item subtype Text).
  */
+// APEX: f101 P3 Process form Employee Form, export/f101/readable/application/pages/p00003.yaml:975.
 public record EmployeeRequest(
         // ASSUMPTION: A20. P3 requires first name, salary and department; P22 does not.
         // ASSUMPTION: A21 (APEX built-in APEX.PAGE_ITEM_IS_REQUIRED default; not in export)

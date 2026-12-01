@@ -22,6 +22,10 @@ import java.util.Optional;
 import java.util.Set;
 
 /** Employee Hierarchy (page 4) and the regions of Employee Details (page 5). */
+// APEX: f101 P4 Hierarchy tree, export/f101/readable/application/pages/p00004.yaml:84.
+// APEX: f101 P5 Hierarchy region, export/f101/readable/application/pages/p00005.yaml:1268.
+// APEX: f101 P5 Department region, export/f101/readable/application/pages/p00005.yaml:876.
+// APEX: f101 P5 Job History region, export/f101/readable/application/pages/p00005.yaml:607.
 @Service
 @Transactional(readOnly = true)
 public class EmployeeDetailsService {
@@ -39,6 +43,7 @@ public class EmployeeDetailsService {
      * {@code start with manager_id is null connect by prior employee_id = manager_id order siblings
      * by employee_name}: employees not reachable from a root do not appear.
      */
+    // APEX: f101 P4 Hierarchy tree, export/f101/readable/application/pages/p00004.yaml:84.
     public List<HierarchyNode> hierarchy() {
         Map<Integer, List<Emp>> byManager = new HashMap<>();
         for (Emp e : employees().values()) {
@@ -48,6 +53,7 @@ public class EmployeeDetailsService {
         return children(null, 1, byManager);
     }
 
+    // APEX: f101 P4 Hierarchy tree, export/f101/readable/application/pages/p00004.yaml:84.
     private List<HierarchyNode> children(Integer managerId, int level, Map<Integer, List<Emp>> byManager) {
         List<HierarchyNode> nodes = new ArrayList<>();
         for (Emp e : byManager.getOrDefault(managerId, List.of())) {
@@ -59,6 +65,7 @@ public class EmployeeDetailsService {
     }
 
     /** {@code start with employee_id = :id connect by employee_id = prior manager_id}, top first. */
+    // APEX: f101 P5 Hierarchy region, export/f101/readable/application/pages/p00005.yaml:1268.
     public List<ChainNode> managementChain(Integer employeeId) {
         requireEmployee(employeeId);
         Map<Integer, Emp> all = employees();
@@ -78,6 +85,7 @@ public class EmployeeDetailsService {
     }
 
     /** Inner joins: empty when the department, its location, country or region is missing. */
+    // APEX: f101 P5 Department region, export/f101/readable/application/pages/p00005.yaml:876.
     public Optional<EmployeeDepartment> department(Integer employeeId) {
         requireEmployee(employeeId);
         return jdbc.query("""
@@ -100,6 +108,7 @@ public class EmployeeDetailsService {
     }
 
     /** Inner join on departments: history rows without a department are not listed. */
+    // APEX: f101 P5 Job History region, export/f101/readable/application/pages/p00005.yaml:607.
     public List<JobHistoryRow> jobHistory(Integer employeeId) {
         requireEmployee(employeeId);
         return jdbc.query("""

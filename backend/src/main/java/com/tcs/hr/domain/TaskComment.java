@@ -12,6 +12,7 @@ import org.hibernate.annotations.SourceType;
 import java.time.LocalDateTime;
 
 /** Table {@code task_comments}. Replaces APEX_TASK_COMMENTS. */
+// APEX: f101 P7 Comments region, export/f101/readable/application/pages/p00007.yaml:1108.
 @Entity
 @Table(name = "task_comments")
 public class TaskComment {

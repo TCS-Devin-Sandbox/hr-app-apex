@@ -25,6 +25,10 @@ import java.util.List;
 import java.util.Map;
 
 /** Locations: faceted map of page 11 and the form of page 14. All authenticated roles may write. */
+// APEX: f101 P11 Locations map, export/f101/readable/application/pages/p00011.yaml:84.
+// APEX: f101 P11 Search facets, export/f101/readable/application/pages/p00011.yaml:215.
+// APEX: f101 P14 Initialize form Location Form, export/f101/readable/application/pages/p00014.yaml:771.
+// APEX: f101 P14 Process form Location Form, export/f101/readable/application/pages/p00014.yaml:784.
 @Service
 @Transactional
 public class LocationService {
@@ -65,6 +69,7 @@ public class LocationService {
         this.jdbc = jdbc;
     }
 
+    // APEX: f101 P11 Locations map, export/f101/readable/application/pages/p00011.yaml:84.
     @Transactional(readOnly = true)
     public PageResponse<LocationPoint> points(PageQuery query, LocationFacetFilter filter) {
         MapSqlParameterSource params = new MapSqlParameterSource();
@@ -78,6 +83,7 @@ public class LocationService {
                         Jdbc.decimal(rs, "longitude"), rs.getString("tooltip")));
     }
 
+    // APEX: f101 P11 Search facets, export/f101/readable/application/pages/p00011.yaml:215.
     @Transactional(readOnly = true)
     public Map<String, List<Facets.FacetValue>> facets(String search, LocationFacetFilter filter) {
         MapSqlParameterSource params = new MapSqlParameterSource();
@@ -85,17 +91,20 @@ public class LocationService {
         return FACETS.counts(jdbc, POINTS, searchWhere, params, filter.selected());
     }
 
+    // APEX: f101 P14 Initialize form Location Form, export/f101/readable/application/pages/p00014.yaml:771.
     @Transactional(readOnly = true)
     public LocationDto get(Integer id) {
         return dto(find(id));
     }
 
+    // APEX: f101 P14 Process form Location Form, export/f101/readable/application/pages/p00014.yaml:784.
     public LocationDto create(LocationRequest request) {
         Location l = new Location();
         apply(l, request);
         return dto(repository.saveAndFlush(l));
     }
 
+    // APEX: f101 P14 Process form Location Form, export/f101/readable/application/pages/p00014.yaml:784.
     public LocationDto update(Integer id, LocationRequest request) {
         Location l = find(id);
         RowVersion.check(request.rowVersion(), LocationDto.rowVersion(l));
@@ -103,6 +112,7 @@ public class LocationService {
         return dto(repository.saveAndFlush(l));
     }
 
+    // APEX: f101 P14 Process form Location Form, export/f101/readable/application/pages/p00014.yaml:784.
     public void delete(Integer id, String rowVersion) {
         Location l = find(id);
         RowVersion.check(rowVersion, LocationDto.rowVersion(l));
@@ -120,6 +130,7 @@ public class LocationService {
         return LocationDto.of(l, countryName);
     }
 
+    // APEX: f101 P14 Process form Location Form, export/f101/readable/application/pages/p00014.yaml:784.
     private static void apply(Location l, LocationRequest r) {
         l.setStreetAddress(r.streetAddress());
         l.setPostalCode(r.postalCode());

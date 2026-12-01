@@ -69,7 +69,10 @@
         "P10.page"
       ],
       "javaTargets": [
-        "backend/src/main/java/com/tcs/hr/controller/DashboardController.java"
+        "backend/src/main/java/com/tcs/hr/controller/DashboardController.java",
+        "backend/src/main/java/com/tcs/hr/service/DashboardService.java",
+        "backend/src/main/java/com/tcs/hr/dto/DashboardDtos.java",
+        "backend/src/main/java/com/tcs/hr/support/DbClock.java"
       ],
       "angularTargets": [],
       "unresolved": [],
@@ -112,11 +115,19 @@
         "LOV.jobs"
       ],
       "javaTargets": [
-        "backend/src/main/java/com/tcs/hr/controller/EmployeeController.java"
+        "backend/src/main/java/com/tcs/hr/controller/EmployeeController.java",
+        "backend/src/main/java/com/tcs/hr/service/EmployeeService.java",
+        "backend/src/main/java/com/tcs/hr/domain/Employee.java",
+        "backend/src/main/java/com/tcs/hr/repository/EmployeeRepository.java",
+        "backend/src/main/java/com/tcs/hr/dto/EmployeeDto.java",
+        "backend/src/main/java/com/tcs/hr/dto/EmployeeFilter.java",
+        "backend/src/main/java/com/tcs/hr/service/EmployeeLabels.java"
       ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": [],
+      "openQuestions": [
+        "A29"
+      ],
       "tests": [
         "backend/src/test/java/com/tcs/hr/controller/EmployeeIT.java"
       ]
@@ -195,7 +206,10 @@
       ],
       "javaTargets": [
         "backend/src/main/java/com/tcs/hr/controller/EmployeeController.java",
-        "backend/src/main/java/com/tcs/hr/dto/EmployeeRequest.java"
+        "backend/src/main/java/com/tcs/hr/dto/EmployeeRequest.java",
+        "backend/src/main/java/com/tcs/hr/service/EmployeeService.java",
+        "backend/src/main/java/com/tcs/hr/domain/Employee.java",
+        "backend/src/main/java/com/tcs/hr/dto/EmployeeDto.java"
       ],
       "angularTargets": [],
       "unresolved": [],
@@ -236,12 +250,17 @@
       ],
       "javaTargets": [
         "backend/src/main/java/com/tcs/hr/controller/EmployeeController.java",
-        "backend/src/main/java/com/tcs/hr/dto/EmployeeRequest.java"
+        "backend/src/main/java/com/tcs/hr/dto/EmployeeRequest.java",
+        "backend/src/main/java/com/tcs/hr/service/EmployeeService.java",
+        "backend/src/main/java/com/tcs/hr/dto/EmployeeValues.java",
+        "backend/src/main/java/com/tcs/hr/support/RowVersion.java",
+        "backend/src/main/java/com/tcs/hr/exception/ApexMessages.java"
       ],
       "angularTargets": [],
       "unresolved": [],
       "openQuestions": [
-        "A20"
+        "A20",
+        "A27"
       ],
       "tests": [
         "backend/src/test/java/com/tcs/hr/controller/EmployeeIT.java",
@@ -309,7 +328,11 @@
         "P5.page"
       ],
       "javaTargets": [
-        "backend/src/main/java/com/tcs/hr/controller/EmployeeController.java"
+        "backend/src/main/java/com/tcs/hr/controller/EmployeeController.java",
+        "backend/src/main/java/com/tcs/hr/service/EmployeeDetailsService.java",
+        "backend/src/main/java/com/tcs/hr/domain/EmpHierarchyView.java",
+        "backend/src/main/java/com/tcs/hr/repository/EmpHierarchyViewRepository.java",
+        "backend/src/main/java/com/tcs/hr/dto/EmployeeDetailsDtos.java"
       ],
       "angularTargets": [],
       "unresolved": [
@@ -353,7 +376,13 @@
         "LOV.departments"
       ],
       "javaTargets": [
-        "backend/src/main/java/com/tcs/hr/controller/EmployeeController.java"
+        "backend/src/main/java/com/tcs/hr/controller/EmployeeController.java",
+        "backend/src/main/java/com/tcs/hr/service/EmployeeDetailsService.java",
+        "backend/src/main/java/com/tcs/hr/domain/EmpHierarchyView.java",
+        "backend/src/main/java/com/tcs/hr/dto/EmployeeDetailsDtos.java",
+        "backend/src/main/java/com/tcs/hr/domain/JobHistory.java",
+        "backend/src/main/java/com/tcs/hr/repository/JobHistoryRepository.java",
+        "backend/src/main/java/com/tcs/hr/service/OracleDates.java"
       ],
       "angularTargets": [],
       "unresolved": [],
@@ -428,7 +457,15 @@
         "P13.page"
       ],
       "javaTargets": [
-        "backend/src/main/java/com/tcs/hr/controller/DepartmentController.java"
+        "backend/src/main/java/com/tcs/hr/controller/DepartmentController.java",
+        "backend/src/main/java/com/tcs/hr/service/DepartmentService.java",
+        "backend/src/main/java/com/tcs/hr/domain/Department.java",
+        "backend/src/main/java/com/tcs/hr/repository/DepartmentRepository.java",
+        "backend/src/main/java/com/tcs/hr/dto/DepartmentDtos.java",
+        "backend/src/main/java/com/tcs/hr/domain/Region.java",
+        "backend/src/main/java/com/tcs/hr/repository/RegionRepository.java",
+        "backend/src/main/java/com/tcs/hr/service/LovService.java",
+        "backend/src/main/java/com/tcs/hr/controller/LookupController.java"
       ],
       "angularTargets": [],
       "unresolved": [],
@@ -466,7 +503,19 @@
         "TASK.request-approval"
       ],
       "javaTargets": [
-        "backend/src/main/java/com/tcs/hr/controller/TaskController.java"
+        "backend/src/main/java/com/tcs/hr/controller/TaskController.java",
+        "backend/src/main/java/com/tcs/hr/service/TaskService.java",
+        "backend/src/main/java/com/tcs/hr/domain/Task.java",
+        "backend/src/main/java/com/tcs/hr/repository/TaskRepository.java",
+        "backend/src/main/java/com/tcs/hr/dto/TaskDtos.java",
+        "backend/src/main/java/com/tcs/hr/domain/TaskParameter.java",
+        "backend/src/main/java/com/tcs/hr/repository/TaskParameterRepository.java",
+        "backend/src/main/java/com/tcs/hr/domain/TaskComment.java",
+        "backend/src/main/java/com/tcs/hr/repository/TaskCommentRepository.java",
+        "backend/src/main/java/com/tcs/hr/domain/TaskHistory.java",
+        "backend/src/main/java/com/tcs/hr/repository/TaskHistoryRepository.java",
+        "backend/src/main/java/com/tcs/hr/workflow/TaskPolicy.java",
+        "backend/src/main/java/com/tcs/hr/workflow/TaskOperation.java"
       ],
       "angularTargets": [],
       "unresolved": [],
@@ -558,7 +607,8 @@
         "P7.page"
       ],
       "javaTargets": [
-        "backend/src/main/java/com/tcs/hr/controller/TaskController.java"
+        "backend/src/main/java/com/tcs/hr/controller/TaskController.java",
+        "backend/src/main/java/com/tcs/hr/exception/GlobalExceptionHandler.java"
       ],
       "angularTargets": [],
       "unresolved": [],
@@ -568,7 +618,8 @@
         "A12",
         "A13",
         "A17",
-        "A20"
+        "A20",
+        "A22"
       ],
       "tests": [
         "backend/src/test/java/com/tcs/hr/controller/TaskIT.java",
@@ -604,7 +655,8 @@
         "P7.page"
       ],
       "javaTargets": [
-        "backend/src/main/java/com/tcs/hr/controller/TaskController.java"
+        "backend/src/main/java/com/tcs/hr/controller/TaskController.java",
+        "backend/src/main/java/com/tcs/hr/exception/GlobalExceptionHandler.java"
       ],
       "angularTargets": [],
       "unresolved": [],
@@ -614,7 +666,8 @@
         "A12",
         "A13",
         "A17",
-        "A20"
+        "A20",
+        "A22"
       ],
       "tests": [
         "backend/src/test/java/com/tcs/hr/controller/TaskIT.java",
@@ -706,7 +759,8 @@
         "A12",
         "A13",
         "A17",
-        "A20"
+        "A20",
+        "A22"
       ],
       "tests": [
         "backend/src/test/java/com/tcs/hr/controller/TaskIT.java",
@@ -935,7 +989,8 @@
         "A2",
         "A10",
         "A12",
-        "A20"
+        "A20",
+        "A22"
       ],
       "tests": [
         "backend/src/test/java/com/tcs/hr/controller/TaskIT.java"
@@ -980,7 +1035,8 @@
         "A2",
         "A10",
         "A12",
-        "A20"
+        "A20",
+        "A22"
       ],
       "tests": [
         "backend/src/test/java/com/tcs/hr/controller/TaskIT.java"
@@ -1109,7 +1165,8 @@
         "A2",
         "A10",
         "A12",
-        "A20"
+        "A20",
+        "A23"
       ],
       "tests": [
         "backend/src/test/java/com/tcs/hr/controller/TaskIT.java"
@@ -1246,7 +1303,14 @@
         "P8.page"
       ],
       "javaTargets": [
-        "backend/src/main/java/com/tcs/hr/controller/JobController.java"
+        "backend/src/main/java/com/tcs/hr/controller/JobController.java",
+        "backend/src/main/java/com/tcs/hr/service/JobService.java",
+        "backend/src/main/java/com/tcs/hr/domain/Job.java",
+        "backend/src/main/java/com/tcs/hr/repository/JobRepository.java",
+        "backend/src/main/java/com/tcs/hr/domain/JobDetailsView.java",
+        "backend/src/main/java/com/tcs/hr/repository/JobDetailsViewRepository.java",
+        "backend/src/main/java/com/tcs/hr/dto/JobDtos.java",
+        "backend/src/main/java/com/tcs/hr/domain/JobHistory.java"
       ],
       "angularTargets": [],
       "unresolved": [
@@ -1274,7 +1338,9 @@
       "status": "generated",
       "deps": [],
       "javaTargets": [
-        "backend/src/main/java/com/tcs/hr/controller/ChartsController.java"
+        "backend/src/main/java/com/tcs/hr/controller/ChartsController.java",
+        "backend/src/main/java/com/tcs/hr/service/DashboardService.java",
+        "backend/src/main/java/com/tcs/hr/dto/DashboardDtos.java"
       ],
       "angularTargets": [],
       "unresolved": [],
@@ -1301,7 +1367,11 @@
         "LOV.departments"
       ],
       "javaTargets": [
-        "backend/src/main/java/com/tcs/hr/controller/DashboardController.java"
+        "backend/src/main/java/com/tcs/hr/controller/DashboardController.java",
+        "backend/src/main/java/com/tcs/hr/service/DrillDownService.java",
+        "backend/src/main/java/com/tcs/hr/dto/DrillDownEmployee.java",
+        "backend/src/main/java/com/tcs/hr/domain/Employee.java",
+        "backend/src/main/java/com/tcs/hr/service/EmployeeService.java"
       ],
       "angularTargets": [],
       "unresolved": [],
@@ -1338,7 +1408,11 @@
         "P14.page"
       ],
       "javaTargets": [
-        "backend/src/main/java/com/tcs/hr/controller/LocationController.java"
+        "backend/src/main/java/com/tcs/hr/controller/LocationController.java",
+        "backend/src/main/java/com/tcs/hr/service/LocationService.java",
+        "backend/src/main/java/com/tcs/hr/domain/Location.java",
+        "backend/src/main/java/com/tcs/hr/repository/LocationRepository.java",
+        "backend/src/main/java/com/tcs/hr/dto/LocationDtos.java"
       ],
       "angularTargets": [],
       "unresolved": [],
@@ -1418,7 +1492,9 @@
       ],
       "javaTargets": [
         "backend/src/main/java/com/tcs/hr/controller/DepartmentController.java",
-        "backend/src/main/java/com/tcs/hr/dto/DepartmentDtos.java"
+        "backend/src/main/java/com/tcs/hr/dto/DepartmentDtos.java",
+        "backend/src/main/java/com/tcs/hr/service/DepartmentService.java",
+        "backend/src/main/java/com/tcs/hr/domain/Department.java"
       ],
       "angularTargets": [],
       "unresolved": [],
@@ -1459,12 +1535,16 @@
       ],
       "javaTargets": [
         "backend/src/main/java/com/tcs/hr/controller/DepartmentController.java",
-        "backend/src/main/java/com/tcs/hr/dto/DepartmentDtos.java"
+        "backend/src/main/java/com/tcs/hr/dto/DepartmentDtos.java",
+        "backend/src/main/java/com/tcs/hr/service/DepartmentService.java",
+        "backend/src/main/java/com/tcs/hr/support/RowVersion.java",
+        "backend/src/main/java/com/tcs/hr/exception/ApexMessages.java"
       ],
       "angularTargets": [],
       "unresolved": [],
       "openQuestions": [
-        "A21"
+        "A21",
+        "A27"
       ],
       "tests": [
         "backend/src/test/java/com/tcs/hr/controller/DepartmentIT.java"
@@ -1573,7 +1653,9 @@
       ],
       "javaTargets": [
         "backend/src/main/java/com/tcs/hr/controller/LocationController.java",
-        "backend/src/main/java/com/tcs/hr/dto/LocationDtos.java"
+        "backend/src/main/java/com/tcs/hr/dto/LocationDtos.java",
+        "backend/src/main/java/com/tcs/hr/service/LocationService.java",
+        "backend/src/main/java/com/tcs/hr/domain/Location.java"
       ],
       "angularTargets": [],
       "unresolved": [],
@@ -1614,12 +1696,16 @@
       ],
       "javaTargets": [
         "backend/src/main/java/com/tcs/hr/controller/LocationController.java",
-        "backend/src/main/java/com/tcs/hr/dto/LocationDtos.java"
+        "backend/src/main/java/com/tcs/hr/dto/LocationDtos.java",
+        "backend/src/main/java/com/tcs/hr/service/LocationService.java",
+        "backend/src/main/java/com/tcs/hr/support/RowVersion.java",
+        "backend/src/main/java/com/tcs/hr/exception/ApexMessages.java"
       ],
       "angularTargets": [],
       "unresolved": [],
       "openQuestions": [
-        "A21"
+        "A21",
+        "A27"
       ],
       "tests": [
         "backend/src/test/java/com/tcs/hr/controller/LocationIT.java"
@@ -1687,7 +1773,11 @@
         "LOV.employees"
       ],
       "javaTargets": [
-        "backend/src/main/java/com/tcs/hr/controller/RequestController.java"
+        "backend/src/main/java/com/tcs/hr/controller/RequestController.java",
+        "backend/src/main/java/com/tcs/hr/service/RequestService.java",
+        "backend/src/main/java/com/tcs/hr/domain/Request.java",
+        "backend/src/main/java/com/tcs/hr/repository/RequestRepository.java",
+        "backend/src/main/java/com/tcs/hr/dto/RequestDto.java"
       ],
       "angularTargets": [],
       "unresolved": [],
@@ -1728,7 +1818,9 @@
       "javaTargets": [
         "backend/src/main/java/com/tcs/hr/controller/RequestController.java",
         "backend/src/main/java/com/tcs/hr/dto/RequestInput.java",
-        "backend/src/main/java/com/tcs/hr/workflow/WorkflowService.java"
+        "backend/src/main/java/com/tcs/hr/workflow/WorkflowService.java",
+        "backend/src/main/java/com/tcs/hr/domain/RequestStatus.java",
+        "backend/src/main/java/com/tcs/hr/service/LovService.java"
       ],
       "angularTargets": [],
       "unresolved": [],
@@ -1738,7 +1830,8 @@
         "A16",
         "A8",
         "A20",
-        "A21"
+        "A21",
+        "A26"
       ],
       "tests": [
         "backend/src/test/java/com/tcs/hr/controller/RequestIT.java"
@@ -1775,7 +1868,10 @@
       "javaTargets": [
         "backend/src/main/java/com/tcs/hr/controller/RequestController.java",
         "backend/src/main/java/com/tcs/hr/dto/RequestInput.java",
-        "backend/src/main/java/com/tcs/hr/workflow/WorkflowService.java"
+        "backend/src/main/java/com/tcs/hr/workflow/WorkflowService.java",
+        "backend/src/main/java/com/tcs/hr/service/RequestService.java",
+        "backend/src/main/java/com/tcs/hr/domain/Request.java",
+        "backend/src/main/java/com/tcs/hr/dto/RequestDto.java"
       ],
       "angularTargets": [],
       "unresolved": [],
@@ -1820,7 +1916,11 @@
       "javaTargets": [
         "backend/src/main/java/com/tcs/hr/controller/RequestController.java",
         "backend/src/main/java/com/tcs/hr/dto/RequestInput.java",
-        "backend/src/main/java/com/tcs/hr/workflow/WorkflowService.java"
+        "backend/src/main/java/com/tcs/hr/workflow/WorkflowService.java",
+        "backend/src/main/java/com/tcs/hr/service/RequestService.java",
+        "backend/src/main/java/com/tcs/hr/workflow/TransitionTable.java",
+        "backend/src/main/java/com/tcs/hr/support/RowVersion.java",
+        "backend/src/main/java/com/tcs/hr/exception/ApexMessages.java"
       ],
       "angularTargets": [],
       "unresolved": [],
@@ -1828,7 +1928,9 @@
         "A4",
         "A8",
         "A20",
-        "A21"
+        "A21",
+        "A27",
+        "A28"
       ],
       "tests": [
         "backend/src/test/java/com/tcs/hr/controller/RequestIT.java"
@@ -1899,7 +2001,10 @@
       "javaTargets": [
         "backend/src/main/java/com/tcs/hr/controller/RequestController.java",
         "backend/src/main/java/com/tcs/hr/dto/RequestInput.java",
-        "backend/src/main/java/com/tcs/hr/workflow/WorkflowService.java"
+        "backend/src/main/java/com/tcs/hr/workflow/WorkflowService.java",
+        "backend/src/main/java/com/tcs/hr/service/RequestService.java",
+        "backend/src/main/java/com/tcs/hr/workflow/RequestWorkflowEngine.java",
+        "backend/src/main/java/com/tcs/hr/workflow/WorkflowRules.java"
       ],
       "angularTargets": [],
       "unresolved": [],
@@ -1907,7 +2012,9 @@
         "A8",
         "A4",
         "A20",
-        "A21"
+        "A21",
+        "A25",
+        "A28"
       ],
       "tests": [
         "backend/src/test/java/com/tcs/hr/controller/RequestIT.java"
@@ -1939,11 +2046,16 @@
       "status": "generated",
       "deps": [],
       "javaTargets": [
-        "backend/src/main/java/com/tcs/hr/controller/CalendarController.java"
+        "backend/src/main/java/com/tcs/hr/controller/CalendarController.java",
+        "backend/src/main/java/com/tcs/hr/service/CalendarService.java",
+        "backend/src/main/java/com/tcs/hr/dto/CalendarEvent.java",
+        "backend/src/main/java/com/tcs/hr/domain/Request.java"
       ],
       "angularTargets": [],
       "unresolved": [],
-      "openQuestions": [],
+      "openQuestions": [
+        "A29"
+      ],
       "tests": [
         "backend/src/test/java/com/tcs/hr/controller/CalendarIT.java"
       ]
@@ -1980,7 +2092,11 @@
         "AUTHZ.admin-auth-scheme"
       ],
       "javaTargets": [
-        "backend/src/main/java/com/tcs/hr/controller/WorkflowController.java"
+        "backend/src/main/java/com/tcs/hr/controller/WorkflowController.java",
+        "backend/src/main/java/com/tcs/hr/workflow/WorkflowConsoleService.java",
+        "backend/src/main/java/com/tcs/hr/domain/WorkflowInstance.java",
+        "backend/src/main/java/com/tcs/hr/repository/WorkflowInstanceRepository.java",
+        "backend/src/main/java/com/tcs/hr/dto/WorkflowDtos.java"
       ],
       "angularTargets": [],
       "unresolved": [],
@@ -2021,7 +2137,20 @@
         "WF.request-workflow"
       ],
       "javaTargets": [
-        "backend/src/main/java/com/tcs/hr/controller/WorkflowController.java"
+        "backend/src/main/java/com/tcs/hr/controller/WorkflowController.java",
+        "backend/src/main/java/com/tcs/hr/workflow/WorkflowConsoleService.java",
+        "backend/src/main/java/com/tcs/hr/dto/WorkflowDtos.java",
+        "backend/src/main/java/com/tcs/hr/domain/WorkflowInstance.java",
+        "backend/src/main/java/com/tcs/hr/domain/WorkflowActivity.java",
+        "backend/src/main/java/com/tcs/hr/repository/WorkflowActivityRepository.java",
+        "backend/src/main/java/com/tcs/hr/domain/WorkflowAudit.java",
+        "backend/src/main/java/com/tcs/hr/repository/WorkflowAuditRepository.java",
+        "backend/src/main/java/com/tcs/hr/workflow/RequestWorkflowEngine.java",
+        "backend/src/main/java/com/tcs/hr/domain/WorkflowVariable.java",
+        "backend/src/main/java/com/tcs/hr/repository/WorkflowVariableRepository.java",
+        "backend/src/main/java/com/tcs/hr/workflow/WorkflowService.java",
+        "backend/src/main/java/com/tcs/hr/service/RequestService.java",
+        "backend/src/main/java/com/tcs/hr/controller/RequestController.java"
       ],
       "angularTargets": [],
       "unresolved": [],
@@ -2063,14 +2192,16 @@
         "P19.page"
       ],
       "javaTargets": [
-        "backend/src/main/java/com/tcs/hr/controller/WorkflowController.java"
+        "backend/src/main/java/com/tcs/hr/controller/WorkflowController.java",
+        "backend/src/main/java/com/tcs/hr/workflow/WorkflowConsoleService.java"
       ],
       "angularTargets": [],
       "unresolved": [],
       "openQuestions": [
         "A2",
         "A12",
-        "A13"
+        "A13",
+        "A24"
       ],
       "tests": [
         "backend/src/test/java/com/tcs/hr/controller/WorkflowIT.java"
@@ -2105,14 +2236,16 @@
         "P19.page"
       ],
       "javaTargets": [
-        "backend/src/main/java/com/tcs/hr/controller/WorkflowController.java"
+        "backend/src/main/java/com/tcs/hr/controller/WorkflowController.java",
+        "backend/src/main/java/com/tcs/hr/workflow/WorkflowConsoleService.java"
       ],
       "angularTargets": [],
       "unresolved": [],
       "openQuestions": [
         "A2",
         "A12",
-        "A13"
+        "A13",
+        "A24"
       ],
       "tests": [
         "backend/src/test/java/com/tcs/hr/controller/WorkflowIT.java"
@@ -2147,14 +2280,16 @@
         "P19.page"
       ],
       "javaTargets": [
-        "backend/src/main/java/com/tcs/hr/controller/WorkflowController.java"
+        "backend/src/main/java/com/tcs/hr/controller/WorkflowController.java",
+        "backend/src/main/java/com/tcs/hr/workflow/WorkflowConsoleService.java"
       ],
       "angularTargets": [],
       "unresolved": [],
       "openQuestions": [
         "A2",
         "A12",
-        "A13"
+        "A13",
+        "A24"
       ],
       "tests": [
         "backend/src/test/java/com/tcs/hr/controller/WorkflowIT.java"
@@ -2189,14 +2324,16 @@
         "P19.page"
       ],
       "javaTargets": [
-        "backend/src/main/java/com/tcs/hr/controller/WorkflowController.java"
+        "backend/src/main/java/com/tcs/hr/controller/WorkflowController.java",
+        "backend/src/main/java/com/tcs/hr/workflow/WorkflowConsoleService.java"
       ],
       "angularTargets": [],
       "unresolved": [],
       "openQuestions": [
         "A2",
         "A12",
-        "A13"
+        "A13",
+        "A24"
       ],
       "tests": [
         "backend/src/test/java/com/tcs/hr/controller/WorkflowIT.java"
@@ -2231,14 +2368,16 @@
         "P19.page"
       ],
       "javaTargets": [
-        "backend/src/main/java/com/tcs/hr/controller/WorkflowController.java"
+        "backend/src/main/java/com/tcs/hr/controller/WorkflowController.java",
+        "backend/src/main/java/com/tcs/hr/workflow/WorkflowConsoleService.java"
       ],
       "angularTargets": [],
       "unresolved": [],
       "openQuestions": [
         "A2",
         "A12",
-        "A13"
+        "A13",
+        "A24"
       ],
       "tests": [
         "backend/src/test/java/com/tcs/hr/controller/WorkflowIT.java"
@@ -2312,7 +2451,9 @@
       ],
       "javaTargets": [
         "backend/src/main/java/com/tcs/hr/controller/TaskController.java",
-        "backend/src/main/java/com/tcs/hr/service/TaskService.java"
+        "backend/src/main/java/com/tcs/hr/service/TaskService.java",
+        "backend/src/main/java/com/tcs/hr/domain/Task.java",
+        "backend/src/main/java/com/tcs/hr/dto/TaskDtos.java"
       ],
       "angularTargets": [],
       "unresolved": [],
@@ -2347,7 +2488,8 @@
       ],
       "javaTargets": [
         "backend/src/main/java/com/tcs/hr/controller/EmployeeController.java",
-        "backend/src/main/java/com/tcs/hr/dto/EmployeeGridRow.java"
+        "backend/src/main/java/com/tcs/hr/dto/EmployeeGridRow.java",
+        "backend/src/main/java/com/tcs/hr/service/EmployeeService.java"
       ],
       "angularTargets": [],
       "unresolved": [],
@@ -2382,14 +2524,23 @@
       ],
       "javaTargets": [
         "backend/src/main/java/com/tcs/hr/controller/EmployeeController.java",
-        "backend/src/main/java/com/tcs/hr/dto/EmployeeGridRow.java"
+        "backend/src/main/java/com/tcs/hr/dto/EmployeeGridRow.java",
+        "backend/src/main/java/com/tcs/hr/service/EmployeeService.java",
+        "backend/src/main/java/com/tcs/hr/dto/EmployeeBatchRequest.java",
+        "backend/src/main/java/com/tcs/hr/dto/EmployeeBatchResponse.java",
+        "backend/src/main/java/com/tcs/hr/dto/EmployeeDto.java",
+        "backend/src/main/java/com/tcs/hr/domain/Employee.java",
+        "backend/src/main/java/com/tcs/hr/support/RowVersion.java",
+        "backend/src/main/java/com/tcs/hr/exception/ApexMessages.java"
       ],
       "angularTargets": [],
       "unresolved": [],
       "openQuestions": [
         "A19",
         "A20",
-        "A21"
+        "A21",
+        "A27",
+        "A29"
       ],
       "tests": [
         "backend/src/test/java/com/tcs/hr/controller/EmployeeBatchIT.java",
@@ -2465,12 +2616,17 @@
         "P9999.page"
       ],
       "javaTargets": [
-        "backend/src/main/java/com/tcs/hr/controller/AuthController.java"
+        "backend/src/main/java/com/tcs/hr/controller/AuthController.java",
+        "backend/src/main/java/com/tcs/hr/service/AuthService.java",
+        "backend/src/main/java/com/tcs/hr/dto/LoginRequest.java",
+        "backend/src/main/java/com/tcs/hr/dto/LoginResponse.java",
+        "backend/src/main/java/com/tcs/hr/dto/UserInfo.java"
       ],
       "angularTargets": [],
       "unresolved": [],
       "openQuestions": [
-        "A2"
+        "A2",
+        "A30"
       ],
       "tests": [
         "backend/src/test/java/com/tcs/hr/controller/AuthIT.java"
@@ -2668,7 +2824,14 @@
       ],
       "javaTargets": [
         "backend/src/main/java/com/tcs/hr/workflow/WorkflowService.java",
-        "backend/src/main/java/com/tcs/hr/workflow/TransitionTable.java"
+        "backend/src/main/java/com/tcs/hr/workflow/TransitionTable.java",
+        "backend/src/main/java/com/tcs/hr/workflow/RequestWorkflowEngine.java",
+        "backend/src/main/java/com/tcs/hr/domain/RequestStatus.java",
+        "backend/src/main/java/com/tcs/hr/domain/RequestStatusTransition.java",
+        "backend/src/main/java/com/tcs/hr/repository/RequestStatusTransitionRepository.java",
+        "backend/src/main/java/com/tcs/hr/domain/WorkflowInstance.java",
+        "backend/src/main/java/com/tcs/hr/workflow/WorkflowRules.java",
+        "backend/src/main/java/com/tcs/hr/domain/WorkflowActivity.java"
       ],
       "angularTargets": [],
       "unresolved": [],
@@ -2676,7 +2839,8 @@
         "A8",
         "A17",
         "A1",
-        "A20"
+        "A20",
+        "A28"
       ],
       "tests": [
         "backend/src/test/java/com/tcs/hr/controller/RequestIT.java",
@@ -2762,7 +2926,14 @@
       ],
       "javaTargets": [
         "backend/src/main/java/com/tcs/hr/workflow/WorkflowService.java",
-        "backend/src/main/java/com/tcs/hr/workflow/TransitionTable.java"
+        "backend/src/main/java/com/tcs/hr/workflow/TransitionTable.java",
+        "backend/src/main/java/com/tcs/hr/workflow/RequestWorkflowEngine.java",
+        "backend/src/main/java/com/tcs/hr/domain/TaskParameter.java",
+        "backend/src/main/java/com/tcs/hr/domain/Task.java",
+        "backend/src/main/java/com/tcs/hr/workflow/TaskPolicy.java",
+        "backend/src/main/java/com/tcs/hr/service/TaskService.java",
+        "backend/src/main/java/com/tcs/hr/security/Role.java",
+        "backend/src/main/java/com/tcs/hr/security/SeedPasswordOverride.java"
       ],
       "angularTargets": [],
       "unresolved": [],
@@ -2827,12 +2998,16 @@
       "status": "generated",
       "deps": [],
       "javaTargets": [
-        "backend/src/main/java/com/tcs/hr/security/SecurityConfig.java"
+        "backend/src/main/java/com/tcs/hr/security/SecurityConfig.java",
+        "backend/src/main/java/com/tcs/hr/service/NavigationService.java",
+        "backend/src/main/java/com/tcs/hr/security/Role.java",
+        "backend/src/main/java/com/tcs/hr/security/SeedPasswordOverride.java"
       ],
       "angularTargets": [],
       "unresolved": [],
       "openQuestions": [
-        "A2"
+        "A2",
+        "A31"
       ],
       "tests": [
         "backend/src/test/java/com/tcs/hr/security/SecurityWiringIT.java"
@@ -2854,12 +3029,15 @@
       "status": "generated",
       "deps": [],
       "javaTargets": [
-        "backend/src/main/java/com/tcs/hr/security/SecurityConfig.java"
+        "backend/src/main/java/com/tcs/hr/security/SecurityConfig.java",
+        "backend/src/main/java/com/tcs/hr/security/Role.java",
+        "backend/src/main/java/com/tcs/hr/security/SeedPasswordOverride.java"
       ],
       "angularTargets": [],
       "unresolved": [],
       "openQuestions": [
-        "A2"
+        "A2",
+        "A31"
       ],
       "tests": [
         "backend/src/test/java/com/tcs/hr/security/SecurityWiringIT.java"
@@ -2908,14 +3086,18 @@
       "deps": [],
       "javaTargets": [
         "backend/src/main/java/com/tcs/hr/controller/AuthController.java",
-        "backend/src/main/java/com/tcs/hr/security/SecurityConfig.java"
+        "backend/src/main/java/com/tcs/hr/security/SecurityConfig.java",
+        "backend/src/main/java/com/tcs/hr/domain/AppUser.java",
+        "backend/src/main/java/com/tcs/hr/repository/AppUserRepository.java",
+        "backend/src/main/java/com/tcs/hr/security/AppUserDetailsService.java"
       ],
       "angularTargets": [],
       "unresolved": [],
       "openQuestions": [
         "A2",
         "A7",
-        "A6"
+        "A6",
+        "A31"
       ],
       "tests": [
         "backend/src/test/java/com/tcs/hr/controller/AuthIT.java",
@@ -2968,7 +3150,10 @@
       "status": "generated",
       "deps": [],
       "javaTargets": [
-        "backend/src/main/java/com/tcs/hr/controller/LookupController.java"
+        "backend/src/main/java/com/tcs/hr/controller/LookupController.java",
+        "backend/src/main/java/com/tcs/hr/service/LovService.java",
+        "backend/src/main/java/com/tcs/hr/dto/LovItem.java",
+        "backend/src/main/java/com/tcs/hr/service/EmployeeLabels.java"
       ],
       "angularTargets": [],
       "unresolved": [],
@@ -2995,7 +3180,8 @@
       "status": "generated",
       "deps": [],
       "javaTargets": [
-        "backend/src/main/java/com/tcs/hr/controller/LookupController.java"
+        "backend/src/main/java/com/tcs/hr/controller/LookupController.java",
+        "backend/src/main/java/com/tcs/hr/service/LovService.java"
       ],
       "angularTargets": [],
       "unresolved": [],
@@ -3022,7 +3208,10 @@
       "status": "generated",
       "deps": [],
       "javaTargets": [
-        "backend/src/main/java/com/tcs/hr/controller/LookupController.java"
+        "backend/src/main/java/com/tcs/hr/controller/LookupController.java",
+        "backend/src/main/java/com/tcs/hr/domain/Country.java",
+        "backend/src/main/java/com/tcs/hr/repository/CountryRepository.java",
+        "backend/src/main/java/com/tcs/hr/service/LovService.java"
       ],
       "angularTargets": [],
       "unresolved": [],
@@ -3049,7 +3238,8 @@
       "status": "generated",
       "deps": [],
       "javaTargets": [
-        "backend/src/main/java/com/tcs/hr/controller/LookupController.java"
+        "backend/src/main/java/com/tcs/hr/controller/LookupController.java",
+        "backend/src/main/java/com/tcs/hr/service/LovService.java"
       ],
       "angularTargets": [],
       "unresolved": [],
@@ -3076,7 +3266,9 @@
       "status": "generated",
       "deps": [],
       "javaTargets": [
-        "backend/src/main/java/com/tcs/hr/controller/LookupController.java"
+        "backend/src/main/java/com/tcs/hr/controller/LookupController.java",
+        "backend/src/main/java/com/tcs/hr/service/LovService.java",
+        "backend/src/main/java/com/tcs/hr/service/EmployeeLabels.java"
       ],
       "angularTargets": [],
       "unresolved": [],
@@ -3103,7 +3295,9 @@
       "status": "generated",
       "deps": [],
       "javaTargets": [
-        "backend/src/main/java/com/tcs/hr/controller/LookupController.java"
+        "backend/src/main/java/com/tcs/hr/controller/LookupController.java",
+        "backend/src/main/java/com/tcs/hr/service/LovService.java",
+        "backend/src/main/java/com/tcs/hr/service/EmployeeLabels.java"
       ],
       "angularTargets": [],
       "unresolved": [],
@@ -3319,7 +3513,9 @@
       "status": "generated",
       "deps": [],
       "javaTargets": [
-        "backend/src/main/java/com/tcs/hr/controller/MeController.java"
+        "backend/src/main/java/com/tcs/hr/controller/MeController.java",
+        "backend/src/main/java/com/tcs/hr/service/NavigationService.java",
+        "backend/src/main/java/com/tcs/hr/dto/MeDtos.java"
       ],
       "angularTargets": [],
       "unresolved": [],
@@ -3344,7 +3540,10 @@
       "status": "generated",
       "deps": [],
       "javaTargets": [
-        "backend/src/main/java/com/tcs/hr/controller/MeController.java"
+        "backend/src/main/java/com/tcs/hr/controller/MeController.java",
+        "backend/src/main/java/com/tcs/hr/service/NavigationService.java",
+        "backend/src/main/java/com/tcs/hr/dto/MeDtos.java",
+        "backend/src/main/java/com/tcs/hr/controller/AuthController.java"
       ],
       "angularTargets": [],
       "unresolved": [],

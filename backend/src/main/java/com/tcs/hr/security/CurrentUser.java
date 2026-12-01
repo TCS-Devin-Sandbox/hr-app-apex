@@ -24,6 +24,7 @@ public final class CurrentUser {
     }
 
     public static AuthenticatedUser require() {
+        // ASSUMPTION: A31
         return find().orElseThrow(() -> new AuthenticationCredentialsNotFoundException("Not authenticated"));
     }
 

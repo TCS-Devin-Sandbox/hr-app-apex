@@ -18,8 +18,8 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /** Lists of values and the read-only COUNTRIES / REGIONS lookups. */
+// APEX: f101 P6 Region facet, export/f101/readable/application/pages/p00006.yaml:257.
 @RestController
-// APEX: export/f101/readable/application/shared_components/lovs.yaml:2
 @RequestMapping("/api")
 @Tag(name = "Lookups")
 public class LookupController {
@@ -54,6 +54,7 @@ public class LookupController {
     }
 
     // APEX: f101 P6 Region facet, export/f101/readable/application/pages/p00006.yaml:257–269.
+    // APEX: f101 P6 Region facet, export/f101/readable/application/pages/p00006.yaml:257.
     @GetMapping("/regions")
     @Operation(summary = "Regions")
     public PageResponse<RegionDto> regions(@ParameterObject PageQuery query) {

@@ -17,6 +17,10 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /** Display values of the LOV columns of employee rows, loaded with one query per LOV. */
+// APEX: f101 P2 Employees report, export/f101/readable/application/pages/p00002.yaml:41.
+// APEX: f101 MANAGERS shared LOV, export/f101/readable/application/shared_components/lovs.yaml:2.
+// APEX: f101 JOBS shared LOV, export/f101/readable/application/shared_components/lovs.yaml:100.
+// APEX: f101 DEPARTMENTS shared LOV, export/f101/readable/application/shared_components/lovs.yaml:120.
 public final class EmployeeLabels {
 
     private final Map<String, String> jobs = new HashMap<>();
@@ -26,15 +30,18 @@ public final class EmployeeLabels {
     private EmployeeLabels() {
     }
 
+    // APEX: f101 P2 Employees report, export/f101/readable/application/pages/p00002.yaml:41.
     public String jobTitle(String jobId) {
         return jobId == null ? null : jobs.get(jobId);
     }
 
+    // APEX: f101 P2 Employees report, export/f101/readable/application/pages/p00002.yaml:41.
     public String departmentName(Integer departmentId) {
         return departmentId == null ? null : departments.get(departmentId);
     }
 
     /** LOV MANAGERS: {@code first_name || ' ' || last_name}. */
+    // APEX: f101 MANAGERS shared LOV, export/f101/readable/application/shared_components/lovs.yaml:2.
     public String employeeName(Integer employeeId) {
         return employeeId == null ? null : employees.get(employeeId);
     }
@@ -52,6 +59,7 @@ public final class EmployeeLabels {
             this.employeeRepository = employeeRepository;
         }
 
+        // APEX: f101 P2 Employees report, export/f101/readable/application/pages/p00002.yaml:41.
         public EmployeeLabels forEmployees(Collection<Employee> rows) {
             EmployeeLabels labels = forManagers(ids(rows, Employee::getManagerId));
             for (Job job : jobRepository.findAllById(ids(rows, Employee::getJobId))) {

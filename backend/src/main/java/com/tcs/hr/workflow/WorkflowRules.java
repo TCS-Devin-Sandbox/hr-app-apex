@@ -4,6 +4,10 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 
 /** Constants and conditions of workflow "Request Workflow", f101 version 1.3 (DISCOVERY 4). */
+// APEX: f101 P16 Request Subject parameter, export/f101/readable/application/pages/p00016.yaml:925.
+// APEX: f101 Request Workflow v1.3 activities (Start through End), export/f101/readable/application/shared_components/workflows.yaml:459.
+// APEX: f101 Request Workflow v1.3 More than 1 day ? switch, export/f101/readable/application/shared_components/workflows.yaml:519.
+// APEX: f101 Request Workflow v1.3 Approved ? switch, export/f101/readable/application/shared_components/workflows.yaml:691.
 public final class WorkflowRules {
 
     public static final String OUTCOME_APPROVED = "APPROVED";
@@ -52,6 +56,7 @@ public final class WorkflowRules {
     }
 
     /** Inclusive calendar days, {@code trunc(end_date) - trunc(start_date) + 1}; zero or negative when end is before start. */
+    // APEX: f101 Request Workflow v1.3 More than 1 day ? switch, export/f101/readable/application/shared_components/workflows.yaml:519.
     public static long inclusiveDays(LocalDate start, LocalDate end) {
         return ChronoUnit.DAYS.between(start, end) + 1;
     }
@@ -60,16 +65,19 @@ public final class WorkflowRules {
      * Switch "More than 1 day ?": {@code HAVING SUM(trunc(end_date) - trunc(start_date) + 1) > 1}.
      * False (automatic approval) for one day and for an end date before the start date (quirk 1, W3).
      */
+    // APEX: f101 Request Workflow v1.3 More than 1 day ? switch, export/f101/readable/application/shared_components/workflows.yaml:519.
     public static boolean moreThanOneDay(LocalDate start, LocalDate end) {
         return inclusiveDays(start, end) > 1;
     }
 
     /** Switch "Approved ?": anything other than APPROVED rejects (W5). */
+    // APEX: f101 Request Workflow v1.3 Approved ? switch, export/f101/readable/application/shared_components/workflows.yaml:691.
     public static boolean isApproved(String taskOutcome) {
         return OUTCOME_APPROVED.equals(taskOutcome);
     }
 
     /** Workflow parameter REQUEST_SUBJECT of page 16; a NULL first name concatenates as empty, as in Oracle. */
+    // APEX: f101 P16 Request Subject parameter, export/f101/readable/application/pages/p00016.yaml:925.
     public static String subject(Long requestId, String reason, String firstName, String lastName) {
         return "[" + requestId + "] " + reason + " requested by " + (firstName == null ? "" : firstName) + " "
                 + (lastName == null ? "" : lastName);

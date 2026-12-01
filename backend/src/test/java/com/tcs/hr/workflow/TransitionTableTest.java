@@ -105,7 +105,7 @@ class TransitionTableTest {
                 if (expected.deniedDays() > 0) {
                     Request denied = request(expected.from(), expected.deniedDays());
                     assertThatThrownBy(() -> move(workflow, expected, denied, role, expected.deniedOutcome()))
-                            .isInstanceOf(ConflictException.class).hasMessage(expected.guard());
+                            .isInstanceOf(ConflictException.class).hasMessage(deniedMessage(expected.guard()));
                     assertThat(denied.getStatus()).isEqualTo(expected.from().dbValue());
                 }
             }
@@ -113,6 +113,17 @@ class TransitionTableTest {
                     expected.trigger() == Trigger.USER ? Trigger.TASK : Trigger.USER, "TEST", role, null, null))
                     .isInstanceOf(ConflictException.class);
         }
+    }
+
+    // ASSUMPTION: A28
+    private static String deniedMessage(String guard) {
+        return switch (guard) {
+            case "SHORT_REQUEST" -> "The request must span at most one day.";
+            case "LONG_REQUEST" -> "The request must span more than one day.";
+            case "APPROVED_OUTCOME" -> "The task outcome must be approved.";
+            case "REJECTED_OUTCOME" -> "The task outcome must be present and must not be approved.";
+            default -> throw new AssertionError(guard);
+        };
     }
 
     private static Request request(RequestStatus from, int days) {

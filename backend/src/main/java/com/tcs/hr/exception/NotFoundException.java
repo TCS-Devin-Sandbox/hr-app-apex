@@ -10,6 +10,7 @@ public class NotFoundException extends ApiException {
     }
 
     public static NotFoundException of(String resource, Object id) {
+        // ASSUMPTION: A29
         return new NotFoundException(resource + " " + id + " not found");
     }
 }

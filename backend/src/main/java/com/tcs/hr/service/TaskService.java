@@ -52,6 +52,8 @@ import org.springframework.transaction.annotation.Transactional;
  * Life cycle: UNASSIGNED -> (claim) ASSIGNED -> (approve / reject) COMPLETED; release returns to
  * UNASSIGNED; cancel ends as CANCELLED (DISCOVERY 4.4).
  */
+// APEX: f101 P7 Subject region, export/f101/readable/application/pages/p00007.yaml:43.
+// APEX: f101 Request Approval task definition, export/f101/readable/application/shared_components/task_definitions.yaml:2.
 @Service
 public class TaskService {
 
@@ -142,6 +144,7 @@ public class TaskService {
     }
 
     // ASSUMPTION: A12 (MY_TASKS participant scope; no role-wide bypass).
+    // APEX: f101 P21 My Tasks - Report (MY_TASKS context), export/f101/readable/application/pages/p00021.yaml:923.
     private Specification<Task> myTasks(AuthenticatedUser user) {
         String username = user.username().toUpperCase(Locale.ROOT);
         return (task, query, cb) -> {
@@ -166,11 +169,13 @@ public class TaskService {
     }
 
     // ASSUMPTION: A12 (same participant gate for task reads and operations).
+    // APEX: f101 P7 Subject region (SINGLE_TASK context), export/f101/readable/application/pages/p00007.yaml:43.
     private void requireParticipant(Task task, AuthenticatedUser user) {
         String username = user.username().toUpperCase(Locale.ROOT);
         if (!potentialOwner(task, username) && !username.equalsIgnoreCase(task.getActualOwner())
                 && !(username.equalsIgnoreCase(task.getInitiator())
                         && TaskPolicy.INFORMATION_REQUESTED.equals(task.getState()))) {
+            // ASSUMPTION: A31
             throw new AccessDeniedException("Access denied");
         }
     }
@@ -229,6 +234,7 @@ public class TaskService {
         require(task, user, TaskOperation.DELEGATE);
         String owner = newOwner.trim().toUpperCase();
         if (delegatesOf(task).stream().noneMatch(d -> d.value().equals(owner))) {
+            // ASSUMPTION: A22
             throw BadRequestException.field("newOwner", owner + " is not a potential owner of this task");
         }
         assign(task, owner);
@@ -281,6 +287,7 @@ public class TaskService {
     public TaskActionResult submitInformation(Long id, String message, AuthenticatedUser user) {
         Task task = lock(id);
         if (!user.username().equalsIgnoreCase(task.getInitiator())) {
+            // ASSUMPTION: A31
             throw new AccessDeniedException("Access denied");
         }
         requireOperation(task, user, TaskOperation.SUBMIT_INFORMATION);
@@ -306,10 +313,12 @@ public class TaskService {
         require(task, user, operation);
         String name = participant == null ? "" : participant.strip().toUpperCase(Locale.ROOT);
         if (invite && users.findByUsername(name).filter(a -> a.isEnabled() && a.getRole().includes(Role.MANAGER)).isEmpty()) {
+            // ASSUMPTION: A22
             throw new ConflictException("Unknown or ineligible approver: " + name);
         }
         if (invite ? potentialOwner(task, name)
                 : !potentialOwner(task, name) || name.equalsIgnoreCase(task.getActualOwner())) {
+            // ASSUMPTION: A22
             throw new ConflictException(invite ? "Already a potential owner: " + name : "Not a removable potential owner: " + name);
         }
         task.getPotentialOwnerOverrides().put(name, invite);
@@ -323,6 +332,7 @@ public class TaskService {
     public TaskActionResult updateParameter(Long id, String parameter, String value, AuthenticatedUser user) {
         Task task = lock(id);
         require(task, user, TaskOperation.UPDATE_PARAMETER);
+        // ASSUMPTION: A23
         TaskParameter row = (parameter == null ? java.util.Optional.<TaskParameter>empty()
                 : parameters.findById(new TaskParameter.Key(id, parameter)))
                 .filter(TaskParameter::isUpdatable)
@@ -342,6 +352,7 @@ public class TaskService {
         return CommentDto.from(comment);
     }
 
+    // APEX: f101 P7 Add Comment action, export/f101/readable/application/pages/p00007.yaml:3914.
     private TaskComment storeComment(Task task, String text, AuthenticatedUser user) {
         TaskComment comment = new TaskComment();
         comment.setTaskId(task.getTaskId());
@@ -350,6 +361,7 @@ public class TaskService {
         return comments.saveAndFlush(comment);
     }
 
+    // APEX: f101 P7 Approve / Reject processes, export/f101/readable/application/pages/p00007.yaml:4113.
     private TaskActionResult complete(Long id, AuthenticatedUser user, TaskOperation operation, String outcome,
             String message) {
         Task task = lock(id);
@@ -371,6 +383,7 @@ public class TaskService {
         task.setState(TaskPolicy.ASSIGNED);
     }
 
+    // APEX: f101 P7 Delegate LOV, export/f101/readable/application/pages/p00007.yaml:2021.
     private List<DelegateDto> delegatesOf(Task task) {
         return users.findAll(Specs.<AppUser>in("role", List.of(Role.ADMIN, Role.MANAGER))
                         .and(Specs.eq("enabled", true)), Sort.by("username")).stream()
@@ -380,6 +393,7 @@ public class TaskService {
                 .map(name -> new DelegateDto(name, name)).toList();
     }
 
+    // APEX: f101 P7 Invite / Remove Participant processes, export/f101/readable/application/pages/p00007.yaml:4326.
     private boolean potentialOwner(Task task, String username) {
         return task.getPotentialOwnerOverrides().getOrDefault(username, DEFAULT_POTENTIAL_OWNERS.contains(username));
     }
@@ -390,25 +404,30 @@ public class TaskService {
         requireOperation(task, user, operation);
     }
 
+    // APEX: f101 P7 APEX_APPROVAL.IS_ALLOWED button conditions, export/f101/readable/application/pages/p00007.yaml:2907.
     private void requireOperation(Task task, AuthenticatedUser user, TaskOperation operation) {
         if (!allowed(task, user).contains(operation)) {
+            // ASSUMPTION: A22
             String owner = task.getActualOwner() == null ? "" : ", owner " + task.getActualOwner();
             throw new ConflictException("Operation " + operation + " is not allowed for " + user.username()
                     + " on task " + task.getTaskId() + " (state " + task.getState() + owner + ")");
         }
     }
 
+    // APEX: f101 P7 APEX_APPROVAL.IS_ALLOWED button conditions, export/f101/readable/application/pages/p00007.yaml:2907.
     private Set<TaskOperation> allowed(Task task, AuthenticatedUser user) {
         String workflowState = task.getWorkflowId() == null ? null
                 : instances.findById(task.getWorkflowId()).map(WorkflowInstance::getState).orElse(null);
         return allowed(task, user, workflowState);
     }
 
+    // APEX: f101 P7 APEX_APPROVAL.IS_ALLOWED button conditions, export/f101/readable/application/pages/p00007.yaml:2907.
     private Set<TaskOperation> allowed(Task task, AuthenticatedUser user, String workflowState) {
         return TaskPolicy.allowed(user.role(), user.username(), task.getState(), task.getActualOwner(), workflowState,
                 task.getInitiator(), potentialOwner(task, user.username()));
     }
 
+    // APEX: f101 P7 History region, export/f101/readable/application/pages/p00007.yaml:1650.
     private void event(Task task, String type, String message, AuthenticatedUser user) {
         TaskHistory row = new TaskHistory();
         row.setTaskId(task.getTaskId());

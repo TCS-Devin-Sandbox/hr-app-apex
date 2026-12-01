@@ -16,8 +16,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Map;
 
 /**
- * APEX: f101 ACL roles and Request Approval participants,
- * export/f101/readable/application/shared_components/acl_roles.yaml:1 and task_definitions.yaml:97–150.
+ * APEX: f101 Admin Role and User Role, export/f101/readable/application/shared_components/acl_roles.yaml:2.
+ * APEX: f101 Request Approval participants, export/f101/readable/application/shared_components/task_definitions.yaml:97.
  */
 @Component
 @Profile("dev")
@@ -43,6 +43,7 @@ public class SeedPasswordOverride implements ApplicationRunner {
         this.encoder = encoder;
     }
 
+    // APEX: f101 Request Approval participants, export/f101/readable/application/shared_components/task_definitions.yaml:97.
     @Override
     @Transactional
     public void run(ApplicationArguments args) {

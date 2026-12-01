@@ -4,6 +4,15 @@ import java.math.BigDecimal;
 import java.util.List;
 
 /** Response records of the Home dashboard (page 1) and the Charts page (page 9). */
+// APEX: f101 P1 KPI Cards region, export/f101/readable/application/pages/p00001.yaml:797.
+// APEX: f101 P1 Employees Distribution by Department region, export/f101/readable/application/pages/p00001.yaml:41.
+// APEX: f101 P1 Employees Distribution by Job Title region, export/f101/readable/application/pages/p00001.yaml:678.
+// APEX: f101 P1 Employees by Hire Date region, export/f101/readable/application/pages/p00001.yaml:1073.
+// APEX: f101 P1 Salary Growth Over the Years by Department region, export/f101/readable/application/pages/p00001.yaml:158.
+// APEX: f101 P1 Salary Distribution by Department region, export/f101/readable/application/pages/p00001.yaml:910.
+// APEX: f101 P9 Percentage of Employees by Job Title region, export/f101/readable/application/pages/p00009.yaml:84.
+// APEX: f101 P9 Average Salary by Job Title region, export/f101/readable/application/pages/p00009.yaml:195.
+// APEX: f101 P9 Salary Range for Each Job region, export/f101/readable/application/pages/p00009.yaml:359.
 public final class DashboardDtos {
 
     private DashboardDtos() {

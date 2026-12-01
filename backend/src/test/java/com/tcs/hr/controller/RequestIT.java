@@ -289,18 +289,39 @@ class RequestIT extends AbstractIntegrationTest {
 
     @Test
     void updateOfANonDraftRequestIsRefusedInEveryStatus() throws Exception {
+        Map<Long, String> fixtureStatuses = Map.of(2L, "Approved", 3L, "Under Review", 4L, "Approved", 5L, "Rejected");
         for (long id : new long[] {2, 3, 4, 5}) {
-            String before = statusOf(id);
+            String before = fixtureStatuses.get(id);
             for (String submit : new String[] {"false", "true"}) {
+                // ASSUMPTION: A28
+                String expected = "No request transition from " + before
+                        + ("true".equals(submit) ? " to Submitted on WORKFLOW." : " to Draft on USER.");
                 send(put("/api/requests/" + id + "?submit=" + submit).with(asAdmin()),
                         versioned(id, 103, "Vacation", "2030-06-01", "2030-06-01"))
                         .andExpect(status().isConflict())
-                        .andExpect(result -> jsonPath("$.message").value(result.getResolvedException().getMessage())
-                                .match(result));
+                        .andExpect(jsonPath("$.message").value(expected));
             }
             assertThat(statusOf(id)).isEqualTo(before);
         }
         assertThat(jdbc.queryForObject("select count(*) from workflow_instances", Integer.class)).isEqualTo(5);
+    }
+
+    @Test
+    void guardFailureReturnsTheRaisedErrorAndLeavesTheRequestUnchanged() throws Exception {
+        String updateGuard = "update request_transitions set guard = ?"
+                + " where from_status = 'Draft' and to_status = 'Draft' and trigger_type = 'USER'";
+        assertThat(jdbc.update(updateGuard, "SHORT_REQUEST")).isEqualTo(1);
+        try {
+            send(put("/api/requests/1").with(asAdmin()),
+                    versioned(1, 103, "Vacation", "2030-06-01", "2030-06-05"))
+                    .andExpect(status().isConflict())
+                    // ASSUMPTION: A28
+                    .andExpect(jsonPath("$.message").value("The request must span at most one day."));
+            assertThat(statusOf(1)).isEqualTo("Draft");
+            assertThat(jdbc.queryForObject("select count(*) from request_transition_history", Integer.class)).isZero();
+        } finally {
+            jdbc.update(updateGuard, "SAVE");
+        }
     }
 
     @Test

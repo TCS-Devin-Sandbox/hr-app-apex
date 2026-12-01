@@ -32,6 +32,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/requests")
 // APEX: f101 P15 Requests and P16 Request Form, export/f101/readable/application/pages/p00015.yaml:3 and p00016.yaml:599–813.
 // ASSUMPTION: A2, A7. EMPLOYEE is minimum authenticated role.
+// APEX: f101 P15 Requests report, export/f101/readable/application/pages/p00015.yaml:41.
+// APEX: f101 P16 Initialize Form, export/f101/readable/application/pages/p00016.yaml:844.
+// APEX: f101 P16 Process Form, export/f101/readable/application/pages/p00016.yaml:857.
+// APEX: f101 P16 Request Workflow process, export/f101/readable/application/pages/p00016.yaml:897.
+// APEX: f101 P19 History region, export/f101/readable/application/pages/p00019.yaml:999.
 @Tag(name = "Requests", description = "Leave requests: pages 15 and 16")
 public class RequestController {
 
@@ -41,6 +46,7 @@ public class RequestController {
         this.service = service;
     }
 
+    // APEX: f101 P15 Requests report, export/f101/readable/application/pages/p00015.yaml:41.
     @GetMapping
     @Operation(summary = "All requests (no owner filter), default sort requestId desc")
     public PageResponse<RequestDto> list(@ParameterObject PageQuery query,
@@ -54,17 +60,21 @@ public class RequestController {
         return service.list(query, status, employeeId, reason, startDateFrom, startDateTo, endDateFrom, endDateTo);
     }
 
+    // APEX: f101 P16 Initialize Form, export/f101/readable/application/pages/p00016.yaml:844.
     @GetMapping("/{id}")
     public RequestDto get(@PathVariable Long id) {
         return service.get(id);
     }
 
+    // APEX: f101 P19 History region, export/f101/readable/application/pages/p00019.yaml:999.
     @GetMapping("/{id}/history")
     @PreAuthorize("hasRole('EMPLOYEE')")
     public List<WorkflowService.HistoryEntry> history(@PathVariable Long id) {
         return service.history(id);
     }
 
+    // APEX: f101 P16 Process Form, export/f101/readable/application/pages/p00016.yaml:857.
+    // APEX: f101 P16 Request Workflow process, export/f101/readable/application/pages/p00016.yaml:897.
     @PostMapping
     @PreAuthorize("hasRole('EMPLOYEE')")
     @ResponseStatus(HttpStatus.CREATED)
@@ -74,6 +84,8 @@ public class RequestController {
         return service.create(input, submit, user);
     }
 
+    // APEX: f101 P16 Process Form, export/f101/readable/application/pages/p00016.yaml:857.
+    // APEX: f101 P16 Request Workflow process, export/f101/readable/application/pages/p00016.yaml:897.
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('EMPLOYEE')")
     @Operation(summary = "Save or submit a Draft request; 409 when it is not Draft or the rowVersion is stale")
@@ -82,6 +94,7 @@ public class RequestController {
         return service.update(id, input, submit, user);
     }
 
+    // APEX: f101 P16 Process Form, export/f101/readable/application/pages/p00016.yaml:857.
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('EMPLOYEE')")
     @ResponseStatus(HttpStatus.NO_CONTENT)

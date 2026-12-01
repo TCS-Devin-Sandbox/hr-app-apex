@@ -35,8 +35,15 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+// APEX: f101 P2 Employees report, export/f101/readable/application/pages/p00002.yaml:41.
+// APEX: f101 P3 Initialize form Employee Form, export/f101/readable/application/pages/p00003.yaml:962.
+// APEX: f101 P3 Process form Employee Form, export/f101/readable/application/pages/p00003.yaml:975.
+// APEX: f101 P4 Hierarchy tree, export/f101/readable/application/pages/p00004.yaml:84.
+// APEX: f101 P5 Hierarchy region, export/f101/readable/application/pages/p00005.yaml:1268.
+// APEX: f101 P5 Department region, export/f101/readable/application/pages/p00005.yaml:876.
+// APEX: f101 P5 Job History region, export/f101/readable/application/pages/p00005.yaml:607.
+// APEX: f101 P22 Quick Edit - Save Interactive Grid Data, export/f101/readable/application/pages/p00022.yaml:839.
 @RestController
-// APEX: export/f101/readable/application/pages/p00002.yaml:3 and p00022.yaml:839
 @RequestMapping("/api/employees")
 @Tag(name = "Employees")
 public class EmployeeController {
@@ -49,12 +56,14 @@ public class EmployeeController {
         this.details = details;
     }
 
+    // APEX: f101 P2 Employees report, export/f101/readable/application/pages/p00002.yaml:41.
     @GetMapping
     @Operation(summary = "Employees report (pages 2, 10, 22): search, column filters, sort, paging")
     public PageResponse<EmployeeDto> list(@ParameterObject PageQuery query, @ParameterObject EmployeeFilter filter) {
         return service.list(query, filter);
     }
 
+    // APEX: f101 P3 Process form Employee Form, export/f101/readable/application/pages/p00003.yaml:975.
     @PostMapping
     @PreAuthorize("hasRole(\'EMPLOYEE\')")
     @ResponseStatus(HttpStatus.CREATED)
@@ -63,12 +72,14 @@ public class EmployeeController {
         return service.create(request);
     }
 
+    // APEX: f101 P3 Initialize form Employee Form, export/f101/readable/application/pages/p00003.yaml:962.
     @GetMapping("/{id}")
     @Operation(summary = "One employee (page 3 form, page 5 Details)")
     public EmployeeDto get(@PathVariable Integer id) {
         return service.get(id);
     }
 
+    // APEX: f101 P3 Process form Employee Form, export/f101/readable/application/pages/p00003.yaml:975.
     @PutMapping("/{id}")
     @PreAuthorize("hasRole(\'EMPLOYEE\')")
     @Operation(summary = "Update an employee (page 3 SAVE); 409 when rowVersion is stale")
@@ -76,6 +87,7 @@ public class EmployeeController {
         return service.update(id, request);
     }
 
+    // APEX: f101 P22 Quick Edit - Save Interactive Grid Data, export/f101/readable/application/pages/p00022.yaml:839.
     @PatchMapping("/{id}")
     @PreAuthorize("hasRole(\'EMPLOYEE\')")
     @Operation(summary = "Inline edit of one Quick Edit grid row (page 22 rules: trimmed text, laxer required columns)")
@@ -83,6 +95,7 @@ public class EmployeeController {
         return service.update(id, row);
     }
 
+    // APEX: f101 P3 Process form Employee Form, export/f101/readable/application/pages/p00003.yaml:975.
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole(\'EMPLOYEE\')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -91,6 +104,7 @@ public class EmployeeController {
         service.delete(id, rowVersion);
     }
 
+    // APEX: f101 P22 Quick Edit - Save Interactive Grid Data, export/f101/readable/application/pages/p00022.yaml:839.
     @PostMapping("/batch")
     @PreAuthorize("hasRole(\'EMPLOYEE\')")
     @Operation(summary = "Save the Quick Edit grid (page 22): created, updated and deleted rows in one transaction")
@@ -98,24 +112,28 @@ public class EmployeeController {
         return service.batch(request);
     }
 
+    // APEX: f101 P4 Hierarchy tree, export/f101/readable/application/pages/p00004.yaml:84.
     @GetMapping("/hierarchy")
     @Operation(summary = "Manager tree (page 4): roots have no manager, siblings ordered by name")
     public List<HierarchyNode> hierarchy() {
         return details.hierarchy();
     }
 
+    // APEX: f101 P5 Hierarchy region, export/f101/readable/application/pages/p00005.yaml:1268.
     @GetMapping("/{id}/hierarchy")
     @Operation(summary = "Management chain of an employee (page 5 Hierarchy), top manager first")
     public List<ChainNode> managementChain(@PathVariable Integer id) {
         return details.managementChain(id);
     }
 
+    // APEX: f101 P5 Department region, export/f101/readable/application/pages/p00005.yaml:876.
     @GetMapping("/{id}/department")
     @Operation(summary = "Department of an employee (page 5); 204 when the inner joins yield no row")
     public ResponseEntity<EmployeeDepartment> department(@PathVariable Integer id) {
         return details.department(id).map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.noContent().build());
     }
 
+    // APEX: f101 P5 Job History region, export/f101/readable/application/pages/p00005.yaml:607.
     @GetMapping("/{id}/job-history")
     @Operation(summary = "Job history of an employee (page 5), newest first")
     public List<JobHistoryRow> jobHistory(@PathVariable Integer id) {

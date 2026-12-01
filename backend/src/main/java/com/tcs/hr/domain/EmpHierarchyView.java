@@ -7,6 +7,8 @@ import jakarta.persistence.Table;
 import org.hibernate.annotations.Immutable;
 
 /** Table {@code emp_hierarchy_view}. Read-only view (D6). */
+// APEX: f101 P4 Hierarchy tree, export/f101/readable/application/pages/p00004.yaml:84.
+// APEX: f101 P5 Hierarchy region, export/f101/readable/application/pages/p00005.yaml:1268.
 @Entity
 @Table(name = "emp_hierarchy_view")
 @Immutable

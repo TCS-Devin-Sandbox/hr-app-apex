@@ -7,6 +7,8 @@ import java.util.Set;
 /**
  * Replacement of {@code apex_approval.is_allowed}; ADMIN is the business administrator (A2).
  */
+// APEX: f101 P7 task button authorization conditions, export/f101/readable/application/pages/p00007.yaml:2909.
+// APEX: f101 Request Approval task definition, export/f101/readable/application/shared_components/task_definitions.yaml:2.
 public final class TaskPolicy {
 
     public static final String UNASSIGNED = "UNASSIGNED";
@@ -18,6 +20,7 @@ public final class TaskPolicy {
     private TaskPolicy() {
     }
 
+    // APEX: f101 P7 task button authorization conditions, export/f101/readable/application/pages/p00007.yaml:2909.
     public static boolean isOpen(String taskState) {
         return UNASSIGNED.equals(taskState) || ASSIGNED.equals(taskState) || INFORMATION_REQUESTED.equals(taskState);
     }
@@ -26,11 +29,13 @@ public final class TaskPolicy {
      * @param workflowState state of the task's workflow instance, null when there is none; while
      *                      it is SUSPENDED every task action except commenting is refused (W7)
      */
+    // APEX: f101 P7 task button authorization conditions, export/f101/readable/application/pages/p00007.yaml:2909.
     public static Set<TaskOperation> allowed(Role role, String username, String taskState, String actualOwner,
             String workflowState) {
         return allowed(role, username, taskState, actualOwner, workflowState, null);
     }
 
+    // APEX: f101 P7 task button authorization conditions, export/f101/readable/application/pages/p00007.yaml:2909.
     public static Set<TaskOperation> allowed(Role role, String username, String taskState, String actualOwner,
             String workflowState, String initiator) {
         return allowed(role, username, taskState, actualOwner, workflowState, initiator, true);
@@ -38,6 +43,7 @@ public final class TaskPolicy {
 
     // APEX: P7 :2909, :2948, :2987, :3026, :3146; APEX_APPROVAL operation contracts.
     // ASSUMPTION: A2, A12. Use target business admin and task identities; suspend mutations with the workflow.
+    // APEX: f101 P7 task button authorization conditions, export/f101/readable/application/pages/p00007.yaml:2909.
     public static Set<TaskOperation> allowed(Role role, String username, String taskState, String actualOwner,
             String workflowState, String initiator, boolean potentialOwner) {
         Set<TaskOperation> ops = EnumSet.noneOf(TaskOperation.class);

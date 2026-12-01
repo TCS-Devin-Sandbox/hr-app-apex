@@ -18,7 +18,9 @@ request-level error). CRUD database integrity failures also return this 400 shap
 Other errors return `{timestamp,status,error,message,path,fieldErrors}`:
 401 missing/invalid authentication, 403 denied role, 404 missing record,
 409 stale version or workflow conflict. Illegal workflow transitions use the
-actual raised message (A20). Send the last returned `rowVersion` with edits
+actual raised message (A20); where the export supplies no literal, the proposed
+transition and guard formats are recorded under A28 in [DISCOVERY.md](../DISCOVERY.md).
+Send the last returned `rowVersion` with edits
 and deletes where specified.
 
 | Method | Path | Request | Response keys | Minimum access | APEX source / manifest unit |

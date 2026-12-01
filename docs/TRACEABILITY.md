@@ -2,6 +2,8 @@
 
 ✅ Backend implemented; ➖ frontend only; ⚠️ implemented with a deviation; ❌ not ported; — not independently verified.
 The f101 baseline and outstanding decisions are documented in DISCOVERY.md. A page target is not proof of coverage for every child construct.
+The migration manifest lists the ported Java classes; their `APEX:` comments locate the source.
+The migration checker requires these citations at the class level and on public methods in controllers, services, workflow and job classes.
 
 | Manifest unit | Source | Status | Behavior / deviation |
 |---|---|---|---|
@@ -18,8 +20,8 @@ The f101 baseline and outstanding decisions are documented in DISCOVERY.md. A pa
 | P6.page | export/f101/readable/application/pages/p00006.yaml:3 | ✅ | Backend behavior available; rendering stays in the frontend. |
 | P7.page | export/f101/readable/application/pages/p00007.yaml:3 | ✅ | Backend behavior available; rendering stays in the frontend. |
 | P7.claim | export/f101/readable/application/pages/p00007.yaml:4090 | ✅ | Backend behavior available; rendering stays in the frontend. |
-| P7.approve | export/f101/readable/application/pages/p00007.yaml:4113 | ✅ | Backend behavior available; rendering stays in the frontend. |
-| P7.reject | export/f101/readable/application/pages/p00007.yaml:4139 | ✅ | Backend behavior available; rendering stays in the frontend. |
+| P7.approve | export/f101/readable/application/pages/p00007.yaml:4113 | ⚠️ | Passes through errors (A20); target task and transition diagnostics are proposed (A22, A28). |
+| P7.reject | export/f101/readable/application/pages/p00007.yaml:4139 | ⚠️ | Passes through errors (A20); target task and transition diagnostics are proposed (A22, A28). |
 | P7.release | export/f101/readable/application/pages/p00007.yaml:4165 | ✅ | Backend behavior available; rendering stays in the frontend. |
 | P7.delegate | export/f101/readable/application/pages/p00007.yaml:4191 | ✅ | Backend behavior available; rendering stays in the frontend. |
 | P7.change-priority | export/f101/readable/application/pages/p00007.yaml:4218 | ✅ | Backend behavior available; rendering stays in the frontend. |

@@ -7,6 +7,7 @@ import jakarta.persistence.Table;
 import java.math.BigDecimal;
 
 /** Table {@code jobs}. Standard HR, read-only in the application. */
+// APEX: f101 P8 Job Titles grid, export/f101/readable/application/pages/p00008.yaml:621.
 @Entity
 @Table(name = "jobs")
 public class Job {

@@ -25,6 +25,15 @@ import java.util.Map;
  * The region queries of APEX pages 1 (Home) and 9 (Charts), ported to PostgreSQL. Hard-coded
  * values (departments, year 2014, count > 2) are kept as they are (DISCOVERY T7, quirks 6 and 18).
  */
+// APEX: f101 P1 KPI Cards region, export/f101/readable/application/pages/p00001.yaml:797.
+// APEX: f101 P1 Employees Distribution by Department region, export/f101/readable/application/pages/p00001.yaml:41.
+// APEX: f101 P1 Employees Distribution by Job Title region, export/f101/readable/application/pages/p00001.yaml:678.
+// APEX: f101 P1 Employees by Hire Date region, export/f101/readable/application/pages/p00001.yaml:1073.
+// APEX: f101 P1 Salary Growth Over the Years by Department region, export/f101/readable/application/pages/p00001.yaml:158.
+// APEX: f101 P1 Salary Distribution by Department region, export/f101/readable/application/pages/p00001.yaml:910.
+// APEX: f101 P9 Percentage of Employees by Job Title region, export/f101/readable/application/pages/p00009.yaml:84.
+// APEX: f101 P9 Average Salary by Job Title region, export/f101/readable/application/pages/p00009.yaml:195.
+// APEX: f101 P9 Salary Range for Each Job region, export/f101/readable/application/pages/p00009.yaml:359.
 @Service
 @Transactional(readOnly = true)
 public class DashboardService {
@@ -140,26 +149,31 @@ public class DashboardService {
     }
 
     // APEX: f101 P1 KPI Cards, export/f101/readable/application/pages/p00001.yaml:797–845.
+    // APEX: f101 P1 KPI Cards region, export/f101/readable/application/pages/p00001.yaml:797.
     public List<KpiCard> kpis() {
         return jdbc.query(KPI_SQL, (rs, i) -> new KpiCard(rs.getString("title"), rs.getString("value"),
                 rs.getString("icon"), rs.getString("link")), Year.now(clock).getValue());
     }
 
+    // APEX: f101 P1 Employees Distribution by Department region, export/f101/readable/application/pages/p00001.yaml:41.
     public List<DepartmentCount> employeesByDepartment() {
         return jdbc.query(BY_DEPARTMENT_SQL, (rs, i) -> new DepartmentCount(rs.getInt("department_id"),
                 rs.getString("department_name"), rs.getLong("total_employees")));
     }
 
+    // APEX: f101 P1 Employees Distribution by Job Title region, export/f101/readable/application/pages/p00001.yaml:678.
     public List<JobCount> employeesByJob() {
         return jdbc.query(BY_JOB_SQL, (rs, i) -> new JobCount(rs.getString("job_id"), rs.getString("job_title"),
                 rs.getLong("total_employees")));
     }
 
+    // APEX: f101 P1 Employees by Hire Date region, export/f101/readable/application/pages/p00001.yaml:1073.
     public List<HireYearCount> employeesByHireYear() {
         return jdbc.query(BY_HIRE_YEAR_SQL, (rs, i) -> new HireYearCount(rs.getInt("year"), rs.getLong("total_employees")));
     }
 
     // APEX: f101 P1 Salary Growth Over the Years by Department, export/f101/readable/application/pages/p00001.yaml:249–590.
+    // APEX: f101 P1 Salary Growth Over the Years by Department region, export/f101/readable/application/pages/p00001.yaml:158.
     public List<SalaryGrowthSeries> salaryGrowth() {
         Map<Integer, String> names = new LinkedHashMap<>();
         Map<Integer, List<SalaryGrowthPoint>> points = new LinkedHashMap<>();
@@ -174,6 +188,7 @@ public class DashboardService {
     }
 
     /** Series in the legacy execution order; a department that does not exist yields no series (its query returns no rows). */
+    // APEX: f101 P1 Salary Growth Over the Years by Department region, export/f101/readable/application/pages/p00001.yaml:158.
     static List<SalaryGrowthSeries> groupSeries(Map<Integer, String> names, Map<Integer, List<SalaryGrowthPoint>> points) {
         List<SalaryGrowthSeries> series = new ArrayList<>();
         for (Integer departmentId : SALARY_GROWTH_DEPARTMENTS) {
@@ -184,22 +199,26 @@ public class DashboardService {
         return series;
     }
 
+    // APEX: f101 P1 Salary Distribution by Department region, export/f101/readable/application/pages/p00001.yaml:910.
     public List<SalaryDistribution> salaryDistribution() {
         return jdbc.query(SALARY_DISTRIBUTION_SQL, (rs, i) -> new SalaryDistribution(rs.getString("department_name"),
                 rs.getBigDecimal("min_salary"), rs.getBigDecimal("max_salary"),
                 rs.getBigDecimal("median_salary"), rs.getBigDecimal("average_salary")));
     }
 
+    // APEX: f101 P9 Percentage of Employees by Job Title region, export/f101/readable/application/pages/p00009.yaml:84.
     public List<JobEmployeeCount> chartEmployeesByJob() {
         return jdbc.query(CHART_EMPLOYEES_BY_JOB_SQL, (rs, i) -> new JobEmployeeCount(rs.getString("job_title"),
                 rs.getLong("employee_count")));
     }
 
+    // APEX: f101 P9 Average Salary by Job Title region, export/f101/readable/application/pages/p00009.yaml:195.
     public List<JobAverageSalary> chartAverageSalaryByJob() {
         return jdbc.query(CHART_AVERAGE_SALARY_SQL, (rs, i) -> new JobAverageSalary(rs.getString("job_title"),
                 rs.getBigDecimal("average_salary")));
     }
 
+    // APEX: f101 P9 Salary Range for Each Job region, export/f101/readable/application/pages/p00009.yaml:359.
     public List<JobSalaryRange> chartSalaryRangeByJob() {
         return jdbc.query(CHART_SALARY_RANGE_SQL, (rs, i) -> new JobSalaryRange(rs.getString("job_title"),
                 rs.getBigDecimal("min_salary"), rs.getBigDecimal("max_salary")));

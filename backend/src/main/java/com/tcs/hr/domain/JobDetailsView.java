@@ -9,6 +9,7 @@ import org.hibernate.annotations.Immutable;
 import java.math.BigDecimal;
 
 /** Table {@code job_details_view}. Read-only view (D7). */
+// APEX: f101 P8 Job Titles grid, export/f101/readable/application/pages/p00008.yaml:621.
 @Entity
 @Table(name = "job_details_view")
 @Immutable

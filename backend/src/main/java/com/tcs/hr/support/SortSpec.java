@@ -67,6 +67,7 @@ public final class SortSpec {
                 boolean asc = value.equalsIgnoreCase("asc");
                 if (asc || value.equalsIgnoreCase("desc")) {
                     if (orders.isEmpty()) {
+                        // ASSUMPTION: A29
                         throw BadRequestException.field("sort", "Sort direction without a property");
                     }
                     Sort.Order last = orders.remove(orders.size() - 1);
@@ -74,6 +75,7 @@ public final class SortSpec {
                 } else {
                     String target = properties.get(value);
                     if (target == null) {
+                        // ASSUMPTION: A29
                         throw BadRequestException.field("sort",
                                 "Unknown sort property '" + value + "'; allowed: " + String.join(", ", properties.keySet()));
                     }

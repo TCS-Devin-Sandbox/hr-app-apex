@@ -10,6 +10,8 @@ import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 
 /** Table {@code workflow_activities}. Replaces APEX_WORKFLOW_ACTIVITIES. */
+// APEX: f101 P19 Activities region, export/f101/readable/application/pages/p00019.yaml:209.
+// APEX: f101 Request Workflow v1.3 activities (Start through End), export/f101/readable/application/shared_components/workflows.yaml:459.
 @Entity
 @Table(name = "workflow_activities")
 public class WorkflowActivity {

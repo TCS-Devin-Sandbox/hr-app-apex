@@ -32,6 +32,10 @@ import java.util.List;
  * Role rules are NOT listed here: feature slices put {@code @PreAuthorize("hasRole('MANAGER')")}
  * (or 'ADMIN') on their controller or service methods, so this file never has to change.
  */
+// APEX: f101 Oracle APEX Accounts, export/f101/readable/application/shared_components/authentications.yaml:20.
+// APEX: f101 JWT authentication, export/f101/readable/application/shared_components/authentications.yaml:40.
+// APEX: f101 Admin Auth Scheme, export/f101/readable/application/shared_components/authorizations.yaml:2.
+// APEX: f101 User Auth Scheme, export/f101/readable/application/shared_components/authorizations.yaml:20.
 @Configuration
 @EnableMethodSecurity
 public class SecurityConfig {
@@ -60,6 +64,7 @@ public class SecurityConfig {
                         .requestMatchers(PUBLIC_DOCS).permitAll()
                         .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated())
+                // ASSUMPTION: A31
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint((request, response, ex) ->
                                 errors.write(request, response, HttpStatus.UNAUTHORIZED, "Authentication required"))

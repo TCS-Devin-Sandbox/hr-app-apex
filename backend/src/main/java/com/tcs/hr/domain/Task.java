@@ -20,6 +20,9 @@ import java.util.HashMap;
 import java.util.Map;
 
 /** Table {@code tasks}. Replaces APEX_TASKS / apex_approval.get_tasks. requestId has no foreign key. */
+// APEX: f101 P7 Subject region, export/f101/readable/application/pages/p00007.yaml:43.
+// APEX: f101 P21 My Tasks - Report, export/f101/readable/application/pages/p00021.yaml:923.
+// APEX: f101 Request Approval task definition, export/f101/readable/application/shared_components/task_definitions.yaml:2.
 @Entity
 @Table(name = "tasks")
 public class Task {

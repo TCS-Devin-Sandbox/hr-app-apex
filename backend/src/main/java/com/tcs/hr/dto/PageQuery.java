@@ -54,6 +54,7 @@ public class PageQuery {
     public int pageIndex() {
         int value = page == null ? 0 : page;
         if (value < 0) {
+            // ASSUMPTION: A29
             throw BadRequestException.field("page", "must be greater than or equal to 0");
         }
         return value;
@@ -62,6 +63,7 @@ public class PageQuery {
     public int pageSize() {
         int value = size == null ? DEFAULT_SIZE : size;
         if (value < 1 || value > MAX_SIZE) {
+            // ASSUMPTION: A29
             throw BadRequestException.field("size", "must be between 1 and " + MAX_SIZE);
         }
         return value;

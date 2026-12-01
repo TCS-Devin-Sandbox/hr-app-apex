@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
  * APEX: f101 workflow reset, sql/purge_tasks.sql:1–9. Engine rows are scoped to development
  * instances of application 101; requests are deleted independently and unconditionally.
  */
+// APEX: f101 workflow and task reset, sql/purge_tasks.sql:1.
 @Service
 public class PurgeService {
 
@@ -25,6 +26,7 @@ public class PurgeService {
     }
 
     /** @return deleted row count per table, in delete order */
+    // APEX: f101 workflow and task reset, sql/purge_tasks.sql:1.
     @Transactional
     public Map<String, Integer> purge() {
         Map<String, Integer> deleted = new LinkedHashMap<>();

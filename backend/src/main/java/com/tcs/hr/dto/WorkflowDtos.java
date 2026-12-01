@@ -11,6 +11,12 @@ import java.util.List;
 import java.util.Set;
 
 /** DTOs of pages 18 (Workflows) and 19 (Workflow Form). */
+// APEX: f101 P18 My Workflows - Report, export/f101/readable/application/pages/p00018.yaml:586.
+// APEX: f101 P19 Subject region, export/f101/readable/application/pages/p00019.yaml:43.
+// APEX: f101 P19 Activities region, export/f101/readable/application/pages/p00019.yaml:209.
+// APEX: f101 P19 Activity Audit region, export/f101/readable/application/pages/p00019.yaml:540.
+// APEX: f101 P19 Variables region, export/f101/readable/application/pages/p00019.yaml:686.
+// APEX: f101 P19 History region, export/f101/readable/application/pages/p00019.yaml:999.
 public final class WorkflowDtos {
 
     private WorkflowDtos() {
@@ -25,6 +31,7 @@ public final class WorkflowDtos {
             String initiator, String state, String stateLabel, Long requestId, LocalDateTime createdOn,
             LocalDateTime lastUpdatedOn, Set<WorkflowOperation> allowedOperations) {
 
+        // APEX: f101 P18 My Workflows - Report, export/f101/readable/application/pages/p00018.yaml:586.
         public static WorkflowDto from(WorkflowInstance w) {
             return new WorkflowDto(w.getWorkflowId(), w.getWorkflowDefName(), w.getWorkflowVersion(), w.getTitle(),
                     w.getInitiator(), w.getState(), TaskDtos.initcap(w.getState()), w.getRequestId(), w.getCreatedOn(),
@@ -37,6 +44,7 @@ public final class WorkflowDtos {
             String errorMessage, LocalDateTime dueOn, int retryCount, LocalDateTime startTime, LocalDateTime endTime,
             String badgeText, String badgeState) {
 
+        // APEX: f101 P19 Activities region, export/f101/readable/application/pages/p00019.yaml:209.
         public static ActivityDto from(WorkflowActivity a) {
             String badge = switch (a.getState() == null ? "" : a.getState()) {
                 case "WAITING", "FAULTED" -> "danger";
@@ -51,6 +59,7 @@ public final class WorkflowDtos {
     }
 
     public record VariableDto(String staticId, String label, String dataType, String value) {
+        // APEX: f101 P19 Variables region, export/f101/readable/application/pages/p00019.yaml:686.
         public static VariableDto from(WorkflowVariable v) {
             return new VariableDto(v.getStaticId(), v.getLabel(), v.getDataType(), v.getValue());
         }
@@ -58,6 +67,7 @@ public final class WorkflowDtos {
 
     public record AuditDto(Long auditId, Long activityId, LocalDateTime createdOn, String createdBy, String action,
             String displayMsg) {
+        // APEX: f101 P19 Activity Audit region, export/f101/readable/application/pages/p00019.yaml:540.
         public static AuditDto from(WorkflowAudit a) {
             return new AuditDto(a.getAuditId(), a.getActivityId(), a.getCreatedOn(), a.getCreatedBy(), a.getAction(),
                     a.getDisplayMsg());

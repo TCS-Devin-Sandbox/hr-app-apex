@@ -11,6 +11,8 @@ import java.util.Map;
  * APEX: f101 Request Workflow v1.3, export/f101/readable/application/shared_components/workflows.yaml:450–819.
  * A null "from" means the request did not exist before.
  */
+// APEX: f101 P16 Process Form, export/f101/readable/application/pages/p00016.yaml:857.
+// APEX: f101 Request Workflow v1.3, export/f101/readable/application/shared_components/workflows.yaml:450.
 public final class TransitionTable {
 
     /** Who causes a transition (column trigger_type). */
@@ -31,6 +33,8 @@ public final class TransitionTable {
     private TransitionTable() {
     }
 
+    // APEX: f101 P16 Process Form, export/f101/readable/application/pages/p00016.yaml:857.
+    // APEX: f101 Request Workflow v1.3, export/f101/readable/application/shared_components/workflows.yaml:450.
     public static TransitionTable of(Collection<RequestStatusTransition> rows) {
         TransitionTable table = new TransitionTable();
         for (RequestStatusTransition row : rows) {
@@ -39,17 +43,23 @@ public final class TransitionTable {
         return table;
     }
 
+    // APEX: f101 P16 Process Form, export/f101/readable/application/pages/p00016.yaml:857.
+    // APEX: f101 Request Workflow v1.3, export/f101/readable/application/shared_components/workflows.yaml:450.
     public boolean isAllowed(RequestStatus from, RequestStatus to, Trigger trigger) {
         return allowed.containsKey(key(from, to, trigger));
     }
 
     /** HTTP 409 when the move is not a row of the table. */
+    // APEX: f101 P16 Process Form, export/f101/readable/application/pages/p00016.yaml:857.
+    // APEX: f101 Request Workflow v1.3, export/f101/readable/application/shared_components/workflows.yaml:450.
     public RequestStatusTransition require(RequestStatus from, RequestStatus to, Trigger trigger) {
         Key key = key(from, to, trigger);
         RequestStatusTransition rule = allowed.get(key);
         if (rule == null) {
             // ASSUMPTION: A20 (owner decision: pass-through like #SQLERRM_TEXT#)
-            throw new ConflictException(key.toString());
+            // ASSUMPTION: A28
+            throw new ConflictException("No request transition from " + (from == null ? "a new request" : from.dbValue())
+                    + " to " + to.dbValue() + " on " + trigger + ".");
         }
         return rule;
     }

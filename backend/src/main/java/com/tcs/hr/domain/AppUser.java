@@ -11,6 +11,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 /** Table {@code app_users}. Login account with exactly one role (S3, S7). username is stored upper case. */
+// APEX: f101 Oracle APEX Accounts, export/f101/readable/application/shared_components/authentications.yaml:20.
 @Entity
 @Table(name = "app_users")
 public class AppUser {

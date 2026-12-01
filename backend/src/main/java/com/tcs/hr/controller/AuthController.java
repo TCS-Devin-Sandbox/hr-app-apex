@@ -16,8 +16,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+// APEX: f101 P9999 Login process, export/f101/readable/application/pages/p09999.yaml:281.
 @RestController
-// APEX: export/f101/readable/application/pages/p09999.yaml:3
 @RequestMapping("/api/auth")
 @Tag(name = "Auth")
 public class AuthController {
@@ -28,6 +28,7 @@ public class AuthController {
         this.authService = authService;
     }
 
+    // APEX: f101 P9999 Login process, export/f101/readable/application/pages/p09999.yaml:281.
     @PostMapping("/login")
     @SecurityRequirements
     @Operation(summary = "Log in with user name and password (page 9999); returns a signed JWT")
@@ -35,6 +36,7 @@ public class AuthController {
         return authService.login(request);
     }
 
+    // APEX: f101 Navigation Bar session user, export/f101/readable/application/shared_components/lists.yaml:351.
     @GetMapping("/me")
     @Operation(summary = "Current user and role")
     public UserInfo me(@AuthenticationPrincipal AuthenticatedUser user) {

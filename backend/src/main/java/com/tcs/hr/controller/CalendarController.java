@@ -15,8 +15,8 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.LocalDate;
 import java.util.List;
 
+// APEX: f101 P17 Calendar region, export/f101/readable/application/pages/p00017.yaml:84.
 @RestController
-// APEX: export/f101/readable/application/pages/p00017.yaml:3
 @RequestMapping("/api/calendar")
 @Tag(name = "Calendar")
 public class CalendarController {
@@ -27,6 +27,7 @@ public class CalendarController {
         this.calendarService = calendarService;
     }
 
+    // APEX: f101 P17 Calendar region, export/f101/readable/application/pages/p00017.yaml:84.
     @GetMapping
     @Operation(summary = "Calendar events (page 17): Approved, Submitted and Under Review requests overlapping the date range")
     public List<CalendarEvent> events(

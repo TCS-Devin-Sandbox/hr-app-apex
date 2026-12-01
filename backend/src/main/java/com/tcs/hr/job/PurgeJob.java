@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
  * {@code hr.purge.cron} (PURGE_CRON), switch {@code hr.purge.enabled} (PURGE_ENABLED, default off).
  * APEX: f101 workflow reset, sql/purge_tasks.sql:1–9
  */
+// APEX: f101 workflow and task reset, sql/purge_tasks.sql:1.
 @Component
 public class PurgeJob {
 
@@ -28,6 +29,7 @@ public class PurgeJob {
 
     /** @return the deleted row counts, or an empty map when the job is disabled */
     // ASSUMPTION: A11. No schedule is present in the source.
+    // APEX: f101 workflow and task reset, sql/purge_tasks.sql:1.
     @Scheduled(cron = "${hr.purge.cron}")
     public Map<String, Integer> run() {
         if (!properties.enabled()) {

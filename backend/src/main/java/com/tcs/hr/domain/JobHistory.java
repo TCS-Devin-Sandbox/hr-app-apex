@@ -13,6 +13,8 @@ import java.io.Serializable;
 import java.time.LocalDate;
 
 /** Table {@code job_history}. Standard HR, seed-only and read-only (D10). */
+// APEX: f101 P5 Job History region, export/f101/readable/application/pages/p00005.yaml:607.
+// APEX: f101 P8 Past Employees grid, export/f101/readable/application/pages/p00008.yaml:1109.
 @Entity
 @Table(name = "job_history")
 @IdClass(JobHistory.Key.class)

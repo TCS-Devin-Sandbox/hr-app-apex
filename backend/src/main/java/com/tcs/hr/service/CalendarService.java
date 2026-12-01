@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Calendar feed (page 17): requests of all employees that are Approved, Submitted or Under Review. */
+// APEX: f101 P17 Calendar region, export/f101/readable/application/pages/p00017.yaml:84.
 @Service
 @Transactional(readOnly = true)
 public class CalendarService {
@@ -35,8 +36,10 @@ public class CalendarService {
      * Events that overlap [start, end] (both inclusive, both optional). A request whose end date
      * lies before its start date (possible, W3) is placed on its start date.
      */
+    // APEX: f101 P17 Calendar region, export/f101/readable/application/pages/p00017.yaml:84.
     public List<CalendarEvent> events(LocalDate start, LocalDate end) {
         if (start != null && end != null && end.isBefore(start)) {
+            // ASSUMPTION: A29
             throw BadRequestException.field("end", "must not be before start");
         }
         StringBuilder sql = new StringBuilder(CALENDAR_SQL);

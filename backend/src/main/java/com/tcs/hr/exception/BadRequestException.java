@@ -19,6 +19,7 @@ public class BadRequestException extends ApiException {
     }
 
     public static BadRequestException field(String field, String message) {
+        // ASSUMPTION: A29
         return new BadRequestException("Validation failed", List.of(new ApiError.FieldError(field, message)));
     }
 

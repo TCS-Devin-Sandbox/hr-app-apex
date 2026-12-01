@@ -18,6 +18,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /** Table {@code requests}. Leave request. status holds the exact strings of {@link com.tcs.hr.domain.RequestStatus}; no check on dates, reason or status (D3). created / updated are maintained by the database (D4). */
+// APEX: f101 P15 Requests report, export/f101/readable/application/pages/p00015.yaml:41.
+// APEX: f101 P16 Initialize Form, export/f101/readable/application/pages/p00016.yaml:844.
+// APEX: f101 P17 Calendar region, export/f101/readable/application/pages/p00017.yaml:84.
 @Entity
 @Table(name = "requests")
 public class Request {

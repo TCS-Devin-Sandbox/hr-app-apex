@@ -14,6 +14,10 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 /** Table {@code employees}. Standard HR. The identity is GENERATED ALWAYS: an explicit employee_id (Quick Edit, D5 / P1-2) needs a native INSERT ... OVERRIDING SYSTEM VALUE. */
+// APEX: f101 P2 Employees report, export/f101/readable/application/pages/p00002.yaml:41.
+// APEX: f101 P3 Initialize form Employee Form, export/f101/readable/application/pages/p00003.yaml:962.
+// APEX: f101 P10 Employee Drill Down report, export/f101/readable/application/pages/p00010.yaml:44.
+// APEX: f101 P22 Quick Edit - Save Interactive Grid Data, export/f101/readable/application/pages/p00022.yaml:839.
 @Entity
 @Table(name = "employees")
 public class Employee {

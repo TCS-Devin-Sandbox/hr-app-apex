@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.Map;
 
 /** Response records of {@code GET /api/me}. */
+// APEX: f101 Navigation Menu, export/f101/readable/application/shared_components/lists.yaml:2.
+// APEX: f101 Navigation Bar, export/f101/readable/application/shared_components/lists.yaml:351.
 public final class MeDtos {
 
     private MeDtos() {

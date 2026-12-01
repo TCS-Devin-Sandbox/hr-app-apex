@@ -15,6 +15,7 @@ import java.time.LocalDate;
  * The grid is laxer than the form: only
  * last name, job, hire date and email are required. Text columns are trimmed ("trim both").
  */
+// APEX: f101 P22 Quick Edit - Save Interactive Grid Data, export/f101/readable/application/pages/p00022.yaml:839.
 public record EmployeeGridRow(
         @Schema(description = "Created row: optional explicit id (D5); empty = generated. Updated row: the row to change")
         Integer employeeId,

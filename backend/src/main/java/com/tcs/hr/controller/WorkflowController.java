@@ -29,8 +29,15 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Workflow console; ADMIN only (DISCOVERY 5.3, S5, S6). */
+// APEX: f101 P18 My Workflows - Report, export/f101/readable/application/pages/p00018.yaml:586.
+// APEX: f101 P19 Subject region, export/f101/readable/application/pages/p00019.yaml:43.
+// APEX: f101 P19 Activity Audit region, export/f101/readable/application/pages/p00019.yaml:540.
+// APEX: f101 P19 Update Variable process, export/f101/readable/application/pages/p00019.yaml:2081.
+// APEX: f101 P19 Suspend process, export/f101/readable/application/pages/p00019.yaml:2114.
+// APEX: f101 P19 Resume process, export/f101/readable/application/pages/p00019.yaml:2140.
+// APEX: f101 P19 Terminate process, export/f101/readable/application/pages/p00019.yaml:2166.
+// APEX: f101 P19 Retry process, export/f101/readable/application/pages/p00019.yaml:2192.
 @RestController
-// APEX: export/f101/readable/application/pages/p00018.yaml:3 and p00019.yaml:3
 @RequestMapping("/api/workflows")
 @PreAuthorize("hasRole('ADMIN')")
 @Tag(name = "Workflows", description = "Workflow instances and audit: pages 18 and 19")
@@ -42,6 +49,7 @@ public class WorkflowController {
         this.service = service;
     }
 
+    // APEX: f101 P18 My Workflows - Report, export/f101/readable/application/pages/p00018.yaml:586.
     @GetMapping
     @Operation(summary = "All workflow instances; default sort lastUpdatedOn desc")
     public PageResponse<WorkflowDto> list(@ParameterObject PageQuery query,
@@ -54,37 +62,44 @@ public class WorkflowController {
         return service.list(query, state, initiator, type, requestId, createdFrom, createdTo);
     }
 
+    // APEX: f101 P19 Subject region, export/f101/readable/application/pages/p00019.yaml:43.
     @GetMapping("/{id}")
     @Operation(summary = "Instance with activities, variables, parameters and history")
     public WorkflowDetailDto get(@PathVariable Long id) {
         return service.get(id);
     }
 
+    // APEX: f101 P19 Activity Audit region, export/f101/readable/application/pages/p00019.yaml:540.
     @GetMapping("/{id}/activities/{activityId}/audit")
     public List<AuditDto> activityAudit(@PathVariable Long id, @PathVariable Long activityId) {
         return service.activityAudit(id, activityId);
     }
 
+    // APEX: f101 P19 Suspend process, export/f101/readable/application/pages/p00019.yaml:2114.
     @PostMapping("/{id}/suspend")
     public WorkflowActionResult suspend(@PathVariable Long id, @AuthenticationPrincipal AuthenticatedUser user) {
         return service.suspend(id, user);
     }
 
+    // APEX: f101 P19 Resume process, export/f101/readable/application/pages/p00019.yaml:2140.
     @PostMapping("/{id}/resume")
     public WorkflowActionResult resume(@PathVariable Long id, @AuthenticationPrincipal AuthenticatedUser user) {
         return service.resume(id, user);
     }
 
+    // APEX: f101 P19 Terminate process, export/f101/readable/application/pages/p00019.yaml:2166.
     @PostMapping("/{id}/terminate")
     public WorkflowActionResult terminate(@PathVariable Long id, @AuthenticationPrincipal AuthenticatedUser user) {
         return service.terminate(id, user);
     }
 
+    // APEX: f101 P19 Retry process, export/f101/readable/application/pages/p00019.yaml:2192.
     @PostMapping("/{id}/retry")
     public WorkflowActionResult retry(@PathVariable Long id, @AuthenticationPrincipal AuthenticatedUser user) {
         return service.retry(id, user);
     }
 
+    // APEX: f101 P19 Update Variable process, export/f101/readable/application/pages/p00019.yaml:2081.
     @PutMapping("/{id}/variables/{staticId}")
     public VariableDto updateVariable(@PathVariable Long id, @PathVariable String staticId,
             @Valid @RequestBody VariableInput input, @AuthenticationPrincipal AuthenticatedUser user) {

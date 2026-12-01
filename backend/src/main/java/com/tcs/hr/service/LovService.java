@@ -24,11 +24,21 @@ import java.util.function.Supplier;
  * Lists of values of {@code shared_components/lovs.yaml} and the inline/static LOVs (DISCOVERY
  * 12.4). SQL LOVs are sorted by display value, ascending, nulls last, in binary order as Oracle.
  */
+// APEX: f101 P6 Region facet, export/f101/readable/application/pages/p00006.yaml:257.
+// APEX: f101 MANAGERS shared LOV, export/f101/readable/application/shared_components/lovs.yaml:2.
+// APEX: f101 LOCATIONS shared LOV, export/f101/readable/application/shared_components/lovs.yaml:27.
+// APEX: f101 COUNTRIES shared LOV, export/f101/readable/application/shared_components/lovs.yaml:55.
+// APEX: f101 EMPLOYEES shared LOV, export/f101/readable/application/shared_components/lovs.yaml:75.
+// APEX: f101 JOBS shared LOV, export/f101/readable/application/shared_components/lovs.yaml:100.
+// APEX: f101 DEPARTMENTS shared LOV, export/f101/readable/application/shared_components/lovs.yaml:120.
 @Service
 @Transactional(readOnly = true)
 public class LovService {
 
+    // APEX: f101 COUNTRIES shared LOV, export/f101/readable/application/shared_components/lovs.yaml:55.
     public record CountryDto(String countryId, String countryName, Integer regionId, String regionName) {}
+
+    // APEX: f101 P6 Region facet, export/f101/readable/application/pages/p00006.yaml:257.
     public record RegionDto(Integer regionId, String regionName) {}
 
     private static final SortSpec COUNTRY_SORT = SortSpec.of("countryId", "countryName", "regionId")
@@ -99,10 +109,18 @@ public class LovService {
         lovs.put("workflow-states", () -> WORKFLOW_STATES);
     }
 
+    // APEX: f101 MANAGERS shared LOV, export/f101/readable/application/shared_components/lovs.yaml:2.
     public List<String> names() {
         return List.copyOf(lovs.keySet());
     }
 
+    // APEX: f101 MANAGERS shared LOV, export/f101/readable/application/shared_components/lovs.yaml:2.
+    // APEX: f101 LOCATIONS shared LOV, export/f101/readable/application/shared_components/lovs.yaml:27.
+    // APEX: f101 COUNTRIES shared LOV, export/f101/readable/application/shared_components/lovs.yaml:55.
+    // APEX: f101 EMPLOYEES shared LOV, export/f101/readable/application/shared_components/lovs.yaml:75.
+    // APEX: f101 JOBS shared LOV, export/f101/readable/application/shared_components/lovs.yaml:100.
+    // APEX: f101 DEPARTMENTS shared LOV, export/f101/readable/application/shared_components/lovs.yaml:120.
+    // APEX: f101 P16 P16_REASON static LOV, export/f101/readable/application/pages/p00016.yaml:375.
     public List<LovItem> get(String name) {
         Supplier<List<LovItem>> lov = lovs.get(name);
         if (lov == null) {
@@ -112,6 +130,7 @@ public class LovService {
     }
 
     // APEX: f101 COUNTRIES LOV, export/f101/readable/application/shared_components/lovs.yaml:55–67.
+    // APEX: f101 COUNTRIES shared LOV, export/f101/readable/application/shared_components/lovs.yaml:55.
     public PageResponse<CountryDto> countries(PageQuery query, Integer regionId) {
         Specification<Country> spec = Specs.<Country>eq("regionId", regionId)
                 .and(Specs.contains(query.searchText(), "countryId", "countryName", "region.regionName"));
@@ -121,6 +140,7 @@ public class LovService {
     }
 
     // APEX: f101 P6 Region facet, export/f101/readable/application/pages/p00006.yaml:257–269.
+    // APEX: f101 P6 Region facet, export/f101/readable/application/pages/p00006.yaml:257.
     public PageResponse<RegionDto> regions(PageQuery query) {
         Specification<Region> spec = Specs.contains(query.searchText(), "regionName");
         return PageResponse.of(regions.findAll(spec, query.toPageable(REGION_SORT)),

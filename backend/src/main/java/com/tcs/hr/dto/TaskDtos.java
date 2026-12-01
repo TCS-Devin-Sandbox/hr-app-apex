@@ -16,12 +16,15 @@ import java.util.List;
 import java.util.Set;
 
 /** DTOs of pages 21 (Tasks) and 7 (Task Details). */
+// APEX: f101 P7 Subject region, export/f101/readable/application/pages/p00007.yaml:43.
+// APEX: f101 P21 My Tasks - Report, export/f101/readable/application/pages/p00021.yaml:923.
 public final class TaskDtos {
 
     private TaskDtos() {
     }
 
     /** APEX 24.1 priority labels (W13). */
+    // APEX: f101 P7 Priority LOV, export/f101/readable/application/pages/p00007.yaml:2090.
     static String priorityLabel(int priority) {
         return switch (priority) {
             case 1 -> "Urgent";
@@ -48,6 +51,7 @@ public final class TaskDtos {
             LocalDateTime dueOn, String state, String stateLabel, String outcome, boolean completed,
             LocalDateTime createdOn, LocalDateTime lastUpdatedOn, Set<TaskOperation> allowedOperations) {
 
+        // APEX: f101 P21 My Tasks - Report, export/f101/readable/application/pages/p00021.yaml:923.
         public static TaskDto from(Task t, Set<TaskOperation> allowed) {
             return new TaskDto(t.getTaskId(), t.getWorkflowId(), t.getTaskDefName(), t.getTaskType(), t.getSubject(),
                     t.getRequestId(), t.getInitiator(), t.getActualOwner(), t.getPriority(),
@@ -59,6 +63,7 @@ public final class TaskDtos {
     }
 
     public record ParameterDto(String staticId, String label, String value) {
+        // APEX: f101 P7 Details region, export/f101/readable/application/pages/p00007.yaml:441.
         public static ParameterDto from(TaskParameter p) {
             return new ParameterDto(p.getParamStaticId(), p.getParamLabel(), p.getParamValue());
         }
@@ -69,6 +74,7 @@ public final class TaskDtos {
     }
 
     public record CommentDto(Long commentId, Long taskId, String text, String createdBy, LocalDateTime createdOn) {
+        // APEX: f101 P7 Comments region, export/f101/readable/application/pages/p00007.yaml:1108.
         public static CommentDto from(TaskComment c) {
             return new CommentDto(c.getCommentId(), c.getTaskId(), c.getText(), c.getCreatedBy(), c.getCreatedOn());
         }
@@ -76,6 +82,7 @@ public final class TaskDtos {
 
     public record HistoryDto(Long historyId, String eventType, LocalDateTime eventTimestamp, String eventCreator,
             String displayMsg) {
+        // APEX: f101 P7 History region, export/f101/readable/application/pages/p00007.yaml:1650.
         public static HistoryDto from(TaskHistory h) {
             return new HistoryDto(h.getHistoryId(), h.getEventType(), h.getEventTimestamp(), h.getEventCreator(),
                     h.getDisplayMsg());

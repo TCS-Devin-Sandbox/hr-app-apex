@@ -8,6 +8,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 /** Table {@code workflow_variables}. Replaces APEX_WORKFLOW_VARIABLES. Unique per (workflowId, staticId). */
+// APEX: f101 P19 Variables region, export/f101/readable/application/pages/p00019.yaml:686.
 @Entity
 @Table(name = "workflow_variables")
 public class WorkflowVariable {

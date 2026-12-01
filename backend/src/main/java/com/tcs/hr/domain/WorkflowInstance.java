@@ -13,6 +13,9 @@ import org.hibernate.annotations.UpdateTimestamp;
 import java.time.LocalDateTime;
 
 /** Table {@code workflow_instances}. Replaces apex_workflow.get_workflows (T4). requestId has no foreign key (W10). */
+// APEX: f101 P18 My Workflows - Report, export/f101/readable/application/pages/p00018.yaml:586.
+// APEX: f101 P19 Subject region, export/f101/readable/application/pages/p00019.yaml:43.
+// APEX: f101 Request Workflow v1.3, export/f101/readable/application/shared_components/workflows.yaml:450.
 @Entity
 @Table(name = "workflow_instances")
 public class WorkflowInstance {

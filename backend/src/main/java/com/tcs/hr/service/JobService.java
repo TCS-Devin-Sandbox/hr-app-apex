@@ -23,6 +23,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Job Titles (page 8): master grid on JOB_DETAILS_VIEW with two detail grids. Read-only. */
+// APEX: f101 P8 Job Titles grid, export/f101/readable/application/pages/p00008.yaml:621.
+// APEX: f101 P8 Current Employees grid, export/f101/readable/application/pages/p00008.yaml:81.
+// APEX: f101 P8 Past Employees grid, export/f101/readable/application/pages/p00008.yaml:1109.
 @Service
 @Transactional(readOnly = true)
 public class JobService {
@@ -56,12 +59,14 @@ public class JobService {
         this.jdbc = jdbc;
     }
 
+    // APEX: f101 P8 Job Titles grid, export/f101/readable/application/pages/p00008.yaml:621.
     public PageResponse<JobDto> list(PageQuery query) {
         Specification<JobDetailsView> spec = Specs.contains(query.searchText(), "jobTitle", "jobId",
                 "currentEmployees", "pastEmployees", "minSalary", "avgSalary", "maxSalary");
         return PageResponse.of(jobs.findAll(spec, query.toPageable(JOB_SORT)), JobDto::from);
     }
 
+    // APEX: f101 P8 Current Employees grid, export/f101/readable/application/pages/p00008.yaml:81.
     public PageResponse<CurrentEmployee> currentEmployees(String jobId, PageQuery query) {
         requireJob(jobId);
         Specification<Employee> spec = Specs.<Employee>eq("jobId", jobId)
@@ -72,6 +77,7 @@ public class JobService {
                         e.getJobId(), e.getSalary(), e.getHireDate()));
     }
 
+    // APEX: f101 P8 Past Employees grid, export/f101/readable/application/pages/p00008.yaml:1109.
     public PageResponse<PastEmployee> pastEmployees(String jobId, PageQuery query) {
         requireJob(jobId);
         MapSqlParameterSource params = new MapSqlParameterSource("jobId", jobId);
