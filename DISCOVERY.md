@@ -1824,14 +1824,15 @@ stateDiagram-v2
 
 ## 6. Database objects
 
-No DDL, sequences, triggers, packages or seed data exist anywhere in the repository (the
-`supporting_objects` contain only the `APP_NAME` substitution; `sql/` contains only
-`purge_tasks.sql`). Every application object below is **referenced but missing**.
+The Oracle export contains no application DDL, sequences, triggers, packages or seed data.
+The `supporting_objects` contain only the `APP_NAME` substitution and `sql/` contains
+`purge_tasks.sql`. Phase 1 reconstructs the application tables and views as
+proposed PostgreSQL DDL. See [schema decisions](docs/schema-decisions.md).
 
 ### 6.1 Objects referenced (generated)
 
 <!-- GEN:dbrefs -->
-| object | kind | referenced by (f101 page: component) | DDL in repository |
+| object | kind | referenced by (f101 page: component) | Oracle DDL in repository |
 |---|---|---|---|
 | EMPLOYEES | table | p1: Employee Distribution; p1: Shipping; p1: Sales; p1: IT; p1: Purchasing; p1: Finance; p1: KPI Cards; p1: Salary Distribution; p1: Employee; p2: Employees; p3: Employee Form; p5: Details; p5: Department; p5: Hierarchy; p5: Select First and Last Name; p8: Current Employees; p8: Past Employees; p9: Employees by Job Title; p9: Average Salary by Job Title; p10: Employee Drill Down; p16: Request Subject; p17: Calendar; p22: Quick Edit; lov: MANAGERS; lov: EMPLOYEES; workflow.version.activity: Manual Approval | **missing** |
 | DEPARTMENTS | table | p1: Employee Distribution; p1: Shipping; p1: Sales; p1: IT; p1: Purchasing; p1: Finance; p1: Salary Distribution; p5: Job History; p5: Department; p6: Search Results; p11: Locations; p13: Department Form; lov: DEPARTMENTS | **missing** |
@@ -1841,7 +1842,7 @@ No DDL, sequences, triggers, packages or seed data exist anywhere in the reposit
 | COUNTRIES | table | p5: Department; p6: Search Results; lov: COUNTRIES | **missing** |
 | REGIONS | table | p5: Department; p6: Search Results | **missing** |
 | REQUESTS | table | p15: Requests; p16: Request Form; p16: Request Subject; p17: Calendar; task-definition: Request Approval; workflow.version.activity: Request Submitted; workflow.version.activity: More than 1 day ?; workflow.version.activity: Request Under Review; workflow.version.activity: Manual Approval; workflow.version.activity: Request Approved; workflow.version.activity: Request Rejected | **missing** |
-| JOB_DETAILS_VIEW | view | p8: Job Titles | **referenced but missing — HARD STOP (A5)** |
+| JOB_DETAILS_VIEW | view | p8: Job Titles | **missing** |
 | EMP_HIERARCHY_VIEW | view | p4: Hierarchy | **missing** |
 | APEX_TASKS | APEX dictionary view (runtime) | p7: Comments; p7: P7_NEW_PRIORITY; p7: P7_NEW_DUE_DATE; p7: P7_ALL_COMMENTS; p7: P7_ALL_HISTORY | n/a (APEX engine) |
 | APEX_TASK_COMMENTS | APEX dictionary view (runtime) | p7: Comments | n/a (APEX engine) |
@@ -4188,9 +4189,9 @@ Each item names its source and the decision needed. Units that depend on one car
 
 - **A1** Which application is the migration baseline? f101 (24.1.7, 22 pages, workflow 1.3, 16 public pages) or f102 (24.1.0, 19 pages, workflow 1.1, login everywhere). Source `f101/readable/application/f101.yaml:1`, `f102/readable/application/f102.yaml:1`. Decision: baseline app; proposed default f101 with f102 differences documented.
 - **A2** Roles ADMIN, MANAGER, EMPLOYEE are not in the export; it has only `Admin Role`/`User Role` (`f101/readable/application/shared_components/acl_roles.yaml:1`) and named task users. Decision: mapping of target roles to these (e.g. ADMIN = Admin Role, EMPLOYEE = User Role, MANAGER = task potential owner) and what each may do. Phase 2 must not invent this.
-- **A3** No DDL for `EMPLOYEES`, `DEPARTMENTS`, `JOBS`, `JOB_HISTORY`, `LOCATIONS`, `COUNTRIES`, `REGIONS` (§6). The parsing schema is `HR` (`f101/readable/application/f101.yaml:53`); the repository identifies the Oracle HR sample schema (`README.md:3`). See `f101/readable/application/pages/p00003.yaml:54` and the joins at `f101/readable/application/pages/p00005.yaml:616` and `:885`. Decision: may Phase 1 reconstruct these tables from the standard sample schema and reconcile it against §6.2?
-- **A4** No DDL for `REQUESTS` (`f101/readable/application/pages/p00016.yaml:54`); that form shows `REQUEST_ID, EMPLOYEE_ID, START_DATE, END_DATE, REASON, STATUS, CREATED, UPDATED` (lines 170, 232, 294, 356, 420, 474, 531, 584). Decision: supply lengths, nullability, key generation and ownership of `CREATED`/`UPDATED`.
-- **A5** `JOB_DETAILS_VIEW` is the table/view source for the Job Titles grid, not an inline query (`f101/readable/application/pages/p00008.yaml:629–631`, `f102/readable/application/pages/p00008.yaml:628–630`; install scripts `f101/f101.sql:24210`, `f102/f102.sql:24130`). Both grids expose `JOB_ID`, `JOB_TITLE`, `CURRENT_EMPLOYEES`, `PAST_EMPLOYEES`, `MIN_SALARY`, `AVG_SALARY`, `MAX_SALARY` (f101:720,775,830,877,924,974,1024; f102:719,774,829,876,923,973,1023). `JOB_ID` and `JOB_TITLE` map to known `JOBS` columns. The separate P9 reports show `JOBS.MIN_SALARY`/`JOBS.MAX_SALARY` and `AVG(EMPLOYEES.SALARY)` (`f101/readable/application/pages/p00009.yaml:287–292` and `:451–453`), but do not establish the view's salary expressions. Neither employee count maps to a base column or a defined counting rule; joins, filters and aggregation are missing. **HARD STOP: cannot be reconstructed safely — needs view DDL or approval to defer the Job Titles grid.**
+- **A3** ASSUMPTION. Phase 1 reconstructs `EMPLOYEES`, `DEPARTMENTS`, `JOBS`, `JOB_HISTORY`, `LOCATIONS`, `COUNTRIES` and `REGIONS` from the evidenced columns (§6.2). The forms and joins inform types, required values and proposed keys (`f101/readable/application/pages/p00003.yaml:54,170–778` and `f101/readable/application/pages/p00005.yaml:616–629,885–901`). Decision requested on the keys, inferred relationships, requiredness and precision in the schema decisions.
+- **A4** ASSUMPTION. Phase 1 reconstructs the eight request fields exposed by `f101/readable/application/pages/p00016.yaml:54,170–585`. It proposes a bigint identity, required input fields, date-only leave periods, the form's Draft default, second-resolution timestamps, a creation default and nullable `UPDATED`. Decision requested on lengths, nullability, key generation and audit ownership.
+- **A5** ASSUMPTION. Phase 1 rebuilds `JOB_DETAILS_VIEW` from `jobs`, `employees` and `job_history` with the owner's authorization to propose rules. f101 and f102 name the source at `f101/readable/application/pages/p00008.yaml:629–631` and `f102/readable/application/pages/p00008.yaml:628–630`. The proposed rules use P8's detail queries (f101 lines 90–101,1118–1129), P9's average salary report (`f101/readable/application/pages/p00009.yaml:287–294`) and configured salary range (lines 451–453). Each of the five expressions requires approval in the Phase 1 PR.
 - **A6** `validate_token` (JWT sentry function, `f101/readable/application/shared_components/authentications.yaml:50`) has no source; the JWT scheme is not current. Decision: confirm it is not needed.
 - **A7** f101 marks 16 pages `Page Is Public` (including salary display; e.g. `f101/readable/application/pages/p00002.yaml:23`), while f102 requires login except on the login page (e.g. `f102/readable/application/pages/p00002.yaml:23`; §7). Decision: keep anonymous read access or require login.
 - **A8** Workflow version: f101 active 1.3 vs development 1.4; f102 active 1.1 with a different duration rule (§7). Source: `f101/readable/application/shared_components/workflows.yaml:41` and `:450`, `f102/readable/application/shared_components/workflows.yaml:41` and `:450`. Decision: which version's rule to port.
@@ -4203,8 +4204,11 @@ Each item names its source and the decision needed. Units that depend on one car
 - **A15** No end-before-start or overlap validation is defined by the export for the request form's date items (`f101/readable/application/pages/p00016.yaml:294`, `:356`). Decision: keep the absence of those validation rules or approve new ones.
 - **A16** P16 `DELETE` is guarded by `Must Not Be Public User` and a non-null request ID, not a status check; the exported delete processing does not remove workflow instances (`f101/readable/application/pages/p00016.yaml:702–742`, `:858–878`, `:897–919`). Decision: keep or restrict.
 - **A17** The workflow's Manual Approval activity says initiator can complete the task (`Yes`); the Request Approval task definition says `N`. Source: `f101/readable/application/shared_components/workflows.yaml:615` and `f102/readable/application/shared_components/workflows.yaml:614`; both task definitions at `f101/readable/application/shared_components/task_definitions.yaml:10` and `f102/readable/application/shared_components/task_definitions.yaml:10`. Decision: verify effective Oracle behavior and decide if request initiators can complete their own approval; do not port either value by assumption.
-- **A18** No DDL for `EMP_HIERARCHY_VIEW`; the tree query references it at `f101/readable/application/pages/p00004.yaml:104`. Decision: supply the DDL or approve deferral of the tree until equivalence is established.
+- **A18** ASSUMPTION. Phase 1 rebuilds `EMP_HIERARCHY_VIEW` with employee and manager IDs, the name expression and job title from `f101/readable/application/pages/p00005.yaml:1291–1302`. P4 supplies the traversal and sibling ordering (`f101/readable/application/pages/p00004.yaml:93–107`). Decision requested on the proposed view rules.
 - **A19** P22 is public, has authenticated grid row-operation guards, and has no separate authorization scheme on the salary-writing save process (`f101/readable/application/pages/p00022.yaml:23`, `:135–138`, `:592–624`, `:839–864`). Decision: confirm the intended Quick Edit write policy and require independently verified enforcement before porting it; the export alone does not prove how the APEX runtime enforces these guards.
+
+Phase 1 records the inherited working assumptions, their export sources and their
+approval questions in [schema decisions](docs/schema-decisions.md).
 
 ## 12. Risk tiers (generated)
 

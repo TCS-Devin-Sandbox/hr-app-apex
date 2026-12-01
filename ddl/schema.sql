@@ -1,418 +1,226 @@
--- =============================================================================
--- HR application - PostgreSQL 16 schema (Phase 1)
---
--- Port of the Oracle HR schema used by the APEX applications f101 / f102, plus
--- the tables that replace APEX-managed state (users, workflow, tasks).
--- Source of truth for every object: DISCOVERY.md section 6 (legacy columns)
--- and section 12.1 (target table list). Column-level type mapping and
--- assumptions: ddl/README.md.
---
--- Load order: schema.sql, then seed.sql. The script is written for a fresh
--- database and is safe to run again (IF NOT EXISTS / OR REPLACE everywhere);
--- it never drops or alters existing data.
---
--- Conventions
---   NUMBER(p)      -> integer (bigint for generated ids of new tables)
---   NUMBER(p,s)    -> numeric(p,s)
---   VARCHAR2(n)    -> varchar(n)          CHAR(2) -> char(2)
---   DATE           -> date, or timestamp where the legacy value carries a time
---   sequence(+trigger) -> GENERATED ALWAYS AS IDENTITY (named sequence kept)
---   SYSDATE        -> now()
--- =============================================================================
+-- PostgreSQL 14+ schema for APEX HR. Decisions and evidence are in docs/schema-decisions.md.
+-- ASSUMPTION: A1. f101 is the baseline. f102 differs in access and workflow behavior.
 
--- ---------------------------------------------------------------------------
--- 1. regions (standard HR, read-only in the application)
--- ---------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS regions (
-    region_id   integer     NOT NULL,
-    region_name varchar(25),
-    CONSTRAINT reg_id_pk PRIMARY KEY (region_id)
+-- RECONSTRUCTED: export/f101/readable/application/pages/p00005.yaml:894–901
+-- ASSUMPTION: A3. Column, key and relationship choices are proposed in docs/schema-decisions.md.
+CREATE TABLE regions (
+    region_id integer,
+    region_name varchar,
+    PRIMARY KEY (region_id)
 );
 
--- ---------------------------------------------------------------------------
--- 2. countries (standard HR, read-only)
--- ---------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS countries (
-    country_id   char(2)     NOT NULL,
-    country_name varchar(60),
-    region_id    integer,
-    CONSTRAINT country_c_id_pk PRIMARY KEY (country_id),
-    CONSTRAINT countr_reg_fk   FOREIGN KEY (region_id) REFERENCES regions (region_id)
+COMMENT ON TABLE regions IS 'APEX f101: export/f101/readable/application/pages/p00005.yaml:894–901';
+COMMENT ON COLUMN regions.region_id IS 'APEX f101: export/f101/readable/application/pages/p00005.yaml:901';
+COMMENT ON COLUMN regions.region_name IS 'APEX f101: export/f101/readable/application/pages/p00005.yaml:895';
+
+-- RECONSTRUCTED: export/f101/readable/application/shared_components/lovs.yaml:63–71
+-- ASSUMPTION: A3. Column, key and relationship choices are proposed in docs/schema-decisions.md.
+CREATE TABLE countries (
+    country_id varchar,
+    country_name varchar,
+    region_id integer,
+    PRIMARY KEY (country_id),
+    FOREIGN KEY (region_id) REFERENCES regions (region_id)
 );
 
--- ---------------------------------------------------------------------------
--- 3. locations (standard HR + latitude/longitude, DISCOVERY D8)
---    Oracle: LOCATIONS_SEQ start 3300 increment 100 maxvalue 9900
--- ---------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS locations (
-    location_id    integer GENERATED ALWAYS AS IDENTITY
-                   (SEQUENCE NAME locations_seq START WITH 3300 INCREMENT BY 100 MAXVALUE 9900),
+COMMENT ON TABLE countries IS 'APEX f101: export/f101/readable/application/shared_components/lovs.yaml:63–71';
+COMMENT ON COLUMN countries.country_id IS 'APEX f101: export/f101/readable/application/shared_components/lovs.yaml:70';
+COMMENT ON COLUMN countries.country_name IS 'APEX f101: export/f101/readable/application/shared_components/lovs.yaml:71';
+COMMENT ON COLUMN countries.region_id IS 'APEX f101: export/f101/readable/application/pages/p00005.yaml:901';
+
+-- RECONSTRUCTED: export/f101/readable/application/pages/p00014.yaml:54
+-- ASSUMPTION: A3. Column, key and relationship choices are proposed in docs/schema-decisions.md.
+CREATE TABLE locations (
+    location_id integer GENERATED ALWAYS AS IDENTITY,
     street_address varchar(40),
-    postal_code    varchar(12),
-    city           varchar(30) NOT NULL,
+    postal_code varchar(12),
+    city varchar(30) NOT NULL,
     state_province varchar(25),
-    country_id     char(2),
-    latitude       numeric(9,6),
-    longitude      numeric(9,6),
-    CONSTRAINT loc_id_pk   PRIMARY KEY (location_id),
-    CONSTRAINT loc_c_id_fk FOREIGN KEY (country_id) REFERENCES countries (country_id)
+    country_id varchar,
+    latitude numeric,
+    longitude numeric,
+    PRIMARY KEY (location_id),
+    FOREIGN KEY (country_id) REFERENCES countries (country_id)
 );
 
--- ---------------------------------------------------------------------------
--- 4. departments (standard HR)
---    Oracle: DEPARTMENTS_SEQ start 280 increment 10 maxvalue 9990
---    dept_mgr_fk (-> employees) is added after employees exists.
--- ---------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS departments (
-    department_id   integer GENERATED ALWAYS AS IDENTITY
-                    (SEQUENCE NAME departments_seq START WITH 280 INCREMENT BY 10 MAXVALUE 9990),
+COMMENT ON TABLE locations IS 'APEX f101: export/f101/readable/application/pages/p00014.yaml:54';
+COMMENT ON COLUMN locations.location_id IS 'APEX f101: export/f101/readable/application/pages/p00014.yaml:170–173';
+COMMENT ON COLUMN locations.street_address IS 'APEX f101: export/f101/readable/application/pages/p00014.yaml:220–229';
+COMMENT ON COLUMN locations.postal_code IS 'APEX f101: export/f101/readable/application/pages/p00014.yaml:280–289';
+COMMENT ON COLUMN locations.city IS 'APEX f101: export/f101/readable/application/pages/p00014.yaml:340–349';
+COMMENT ON COLUMN locations.state_province IS 'APEX f101: export/f101/readable/application/pages/p00014.yaml:400–409';
+COMMENT ON COLUMN locations.country_id IS 'APEX f101: export/f101/readable/application/pages/p00014.yaml:464–473';
+COMMENT ON COLUMN locations.latitude IS 'APEX f101: export/f101/readable/application/pages/p00014.yaml:521–530';
+COMMENT ON COLUMN locations.longitude IS 'APEX f101: export/f101/readable/application/pages/p00014.yaml:578–587';
+
+-- RECONSTRUCTED: export/f101/readable/application/pages/p00013.yaml:54
+-- ASSUMPTION: A3. Column, key and relationship choices are proposed in docs/schema-decisions.md.
+CREATE TABLE departments (
+    department_id integer GENERATED ALWAYS AS IDENTITY,
     department_name varchar(30) NOT NULL,
-    manager_id      integer,
-    location_id     integer,
-    CONSTRAINT dept_id_pk  PRIMARY KEY (department_id),
-    CONSTRAINT dept_loc_fk FOREIGN KEY (location_id) REFERENCES locations (location_id)
+    manager_id integer,
+    location_id integer,
+    PRIMARY KEY (department_id),
+    FOREIGN KEY (location_id) REFERENCES locations (location_id)
 );
 
--- ---------------------------------------------------------------------------
--- 5. jobs (standard HR, read-only)
--- ---------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS jobs (
-    job_id     varchar(10) NOT NULL,
-    job_title  varchar(35) NOT NULL,
-    min_salary integer,
-    max_salary integer,
-    CONSTRAINT job_id_pk PRIMARY KEY (job_id)
+COMMENT ON TABLE departments IS 'APEX f101: export/f101/readable/application/pages/p00013.yaml:54';
+COMMENT ON COLUMN departments.department_id IS 'APEX f101: export/f101/readable/application/pages/p00013.yaml:170–173';
+COMMENT ON COLUMN departments.department_name IS 'APEX f101: export/f101/readable/application/pages/p00013.yaml:220–229';
+COMMENT ON COLUMN departments.manager_id IS 'APEX f101: export/f101/readable/application/pages/p00013.yaml:284–293';
+COMMENT ON COLUMN departments.location_id IS 'APEX f101: export/f101/readable/application/pages/p00013.yaml:348–357';
+
+-- RECONSTRUCTED: export/f101/readable/application/shared_components/lovs.yaml:108–116
+-- ASSUMPTION: A3. Column, key and relationship choices are proposed in docs/schema-decisions.md.
+CREATE TABLE jobs (
+    job_id varchar(10),
+    job_title varchar(35) NOT NULL,
+    min_salary numeric,
+    max_salary numeric,
+    PRIMARY KEY (job_id)
 );
 
--- ---------------------------------------------------------------------------
--- 6. employees (standard HR)
---    Oracle: EMPLOYEES_SEQ start 207 increment 1
---    Quick Edit (page 22) may supply an explicit employee_id (D5): the backend
---    then has to insert with OVERRIDING SYSTEM VALUE.
--- ---------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS employees (
-    employee_id    integer GENERATED ALWAYS AS IDENTITY
-                   (SEQUENCE NAME employees_seq START WITH 207 INCREMENT BY 1),
-    first_name     varchar(20),
-    last_name      varchar(25) NOT NULL,
-    email          varchar(25) NOT NULL,
-    phone_number   varchar(20),
-    hire_date      date        NOT NULL,
-    job_id         varchar(10) NOT NULL,
-    salary         numeric(8,2),
-    commission_pct numeric(2,2),
-    manager_id     integer,
-    department_id  integer,
-    CONSTRAINT emp_emp_id_pk  PRIMARY KEY (employee_id),
-    CONSTRAINT emp_email_uk   UNIQUE (email),
-    CONSTRAINT emp_salary_min CHECK (salary > 0),
-    CONSTRAINT emp_dept_fk    FOREIGN KEY (department_id) REFERENCES departments (department_id),
-    CONSTRAINT emp_job_fk     FOREIGN KEY (job_id)        REFERENCES jobs (job_id),
-    CONSTRAINT emp_manager_fk FOREIGN KEY (manager_id)    REFERENCES employees (employee_id)
+COMMENT ON TABLE jobs IS 'APEX f101: export/f101/readable/application/shared_components/lovs.yaml:108–116';
+COMMENT ON COLUMN jobs.job_id IS 'APEX f101: export/f101/readable/application/pages/p00008.yaml:720–766';
+COMMENT ON COLUMN jobs.job_title IS 'APEX f101: export/f101/readable/application/pages/p00008.yaml:775–817';
+COMMENT ON COLUMN jobs.min_salary IS 'APEX f101: export/f101/readable/application/pages/p00009.yaml:452';
+COMMENT ON COLUMN jobs.max_salary IS 'APEX f101: export/f101/readable/application/pages/p00009.yaml:453';
+
+-- RECONSTRUCTED: export/f101/readable/application/pages/p00003.yaml:54
+-- ASSUMPTION: A3. Column, key and relationship choices are proposed in docs/schema-decisions.md.
+CREATE TABLE employees (
+    employee_id integer GENERATED ALWAYS AS IDENTITY,
+    first_name varchar(20) NOT NULL,
+    last_name varchar(25) NOT NULL,
+    email varchar(25) NOT NULL,
+    phone_number varchar(20),
+    hire_date date NOT NULL,
+    job_id varchar(10) NOT NULL,
+    salary numeric NOT NULL,
+    commission_pct numeric,
+    manager_id integer,
+    department_id integer NOT NULL,
+    PRIMARY KEY (employee_id),
+    FOREIGN KEY (job_id) REFERENCES jobs (job_id),
+    FOREIGN KEY (manager_id) REFERENCES employees (employee_id),
+    FOREIGN KEY (department_id) REFERENCES departments (department_id)
 );
 
--- departments.manager_id -> employees (circular reference, as in Oracle HR)
-DO $$
-BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_constraint
-                    WHERE conname = 'dept_mgr_fk' AND conrelid = 'departments'::regclass) THEN
-        ALTER TABLE departments
-            ADD CONSTRAINT dept_mgr_fk FOREIGN KEY (manager_id) REFERENCES employees (employee_id);
-    END IF;
-END
-$$;
+COMMENT ON TABLE employees IS 'APEX f101: export/f101/readable/application/pages/p00003.yaml:54';
+COMMENT ON COLUMN employees.employee_id IS 'APEX f101: export/f101/readable/application/pages/p00003.yaml:170–173';
+COMMENT ON COLUMN employees.first_name IS 'APEX f101: export/f101/readable/application/pages/p00003.yaml:220–229';
+COMMENT ON COLUMN employees.last_name IS 'APEX f101: export/f101/readable/application/pages/p00003.yaml:280–289';
+COMMENT ON COLUMN employees.email IS 'APEX f101: export/f101/readable/application/pages/p00003.yaml:340–349';
+COMMENT ON COLUMN employees.phone_number IS 'APEX f101: export/f101/readable/application/pages/p00003.yaml:400–409';
+COMMENT ON COLUMN employees.hire_date IS 'APEX f101: export/f101/readable/application/pages/p00003.yaml:435–471';
+COMMENT ON COLUMN employees.job_id IS 'APEX f101: export/f101/readable/application/pages/p00003.yaml:521–535, export/f101/readable/application/pages/p00008.yaml:720–766';
+COMMENT ON COLUMN employees.salary IS 'APEX f101: export/f101/readable/application/pages/p00003.yaml:580–593';
+COMMENT ON COLUMN employees.commission_pct IS 'APEX f101: export/f101/readable/application/pages/p00003.yaml:641–650';
+COMMENT ON COLUMN employees.manager_id IS 'APEX f101: export/f101/readable/application/pages/p00003.yaml:705–714';
+COMMENT ON COLUMN employees.department_id IS 'APEX f101: export/f101/readable/application/pages/p00003.yaml:764–778';
 
--- ---------------------------------------------------------------------------
--- 7. job_history (standard HR, seed-only / read-only, D10)
--- ---------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS job_history (
-    employee_id   integer     NOT NULL,
-    start_date    date        NOT NULL,
-    end_date      date        NOT NULL,
-    job_id        varchar(10) NOT NULL,
+-- RECONSTRUCTED: export/f101/readable/application/pages/p00005.yaml:616–629
+-- ASSUMPTION: A3. Column, key and relationship choices are proposed in docs/schema-decisions.md.
+CREATE TABLE job_history (
+    employee_id integer,
+    start_date date,
+    end_date date,
+    job_id varchar(10),
     department_id integer,
-    CONSTRAINT jhist_emp_id_st_date_pk PRIMARY KEY (employee_id, start_date),
-    CONSTRAINT jhist_date_interval     CHECK (end_date > start_date),
-    CONSTRAINT jhist_emp_fk  FOREIGN KEY (employee_id)   REFERENCES employees (employee_id),
-    CONSTRAINT jhist_job_fk  FOREIGN KEY (job_id)        REFERENCES jobs (job_id),
-    CONSTRAINT jhist_dept_fk FOREIGN KEY (department_id) REFERENCES departments (department_id)
+    FOREIGN KEY (employee_id) REFERENCES employees (employee_id),
+    FOREIGN KEY (job_id) REFERENCES jobs (job_id),
+    FOREIGN KEY (department_id) REFERENCES departments (department_id)
 );
 
--- ---------------------------------------------------------------------------
--- 8. requests (custom table, no legacy DDL: inferred, D3 / D4)
---    Deliberately NO check on end_date >= start_date, reason or status: the
---    legacy application has none and the auto-approval of a request whose end
---    date is before its start date must survive (quirk 1, W3).
---    created / updated: Oracle DATE with time, maintained by the database.
--- ---------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS requests (
-    request_id  bigint GENERATED ALWAYS AS IDENTITY
-                (SEQUENCE NAME requests_seq START WITH 1 INCREMENT BY 1),
-    employee_id integer     NOT NULL,
-    start_date  date        NOT NULL,
-    end_date    date        NOT NULL,
-    reason      varchar(50) NOT NULL,
-    status      varchar(20) NOT NULL DEFAULT 'Draft',
-    created     timestamp   NOT NULL DEFAULT now(),
-    updated     timestamp   NOT NULL DEFAULT now(),
-    CONSTRAINT requests_pk     PRIMARY KEY (request_id),
-    CONSTRAINT requests_emp_fk FOREIGN KEY (employee_id) REFERENCES employees (employee_id)
+COMMENT ON TABLE job_history IS 'APEX f101: export/f101/readable/application/pages/p00005.yaml:616–629';
+COMMENT ON COLUMN job_history.employee_id IS 'APEX f101: export/f101/readable/application/pages/p00005.yaml:629, export/f101/readable/application/pages/p00008.yaml:1129';
+COMMENT ON COLUMN job_history.start_date IS 'APEX f101: export/f101/readable/application/pages/p00005.yaml:620, export/f101/readable/application/pages/p00005.yaml:792';
+COMMENT ON COLUMN job_history.end_date IS 'APEX f101: export/f101/readable/application/pages/p00005.yaml:621, export/f101/readable/application/pages/p00005.yaml:827';
+COMMENT ON COLUMN job_history.job_id IS 'APEX f101: export/f101/readable/application/pages/p00005.yaml:627, export/f101/readable/application/pages/p00008.yaml:720–766';
+COMMENT ON COLUMN job_history.department_id IS 'APEX f101: export/f101/readable/application/pages/p00005.yaml:626';
+
+-- RECONSTRUCTED: export/f101/readable/application/pages/p00016.yaml:54
+-- ASSUMPTION: A4. Column, key and relationship choices are proposed in docs/schema-decisions.md.
+CREATE TABLE requests (
+    request_id bigint GENERATED ALWAYS AS IDENTITY,
+    employee_id integer NOT NULL,
+    start_date date NOT NULL,
+    end_date date NOT NULL,
+    reason varchar NOT NULL,
+    status varchar DEFAULT 'Draft',
+    created timestamp(0) without time zone DEFAULT CURRENT_TIMESTAMP(0),
+    updated timestamp(0) without time zone,
+    PRIMARY KEY (request_id),
+    FOREIGN KEY (employee_id) REFERENCES employees (employee_id)
 );
 
--- updated = time of every later update, including workflow status changes (D4)
-CREATE OR REPLACE FUNCTION requests_set_updated() RETURNS trigger
-LANGUAGE plpgsql AS $$
-BEGIN
-    NEW.updated := now();
-    RETURN NEW;
-END
-$$;
+COMMENT ON TABLE requests IS 'APEX f101: export/f101/readable/application/pages/p00016.yaml:54';
+COMMENT ON COLUMN requests.request_id IS 'APEX f101: export/f101/readable/application/pages/p00016.yaml:170–173';
+COMMENT ON COLUMN requests.employee_id IS 'APEX f101: export/f101/readable/application/pages/p00016.yaml:219–233';
+COMMENT ON COLUMN requests.start_date IS 'APEX f101: export/f101/readable/application/pages/p00016.yaml:259, export/f101/readable/application/pages/p00016.yaml:286–295';
+COMMENT ON COLUMN requests.end_date IS 'APEX f101: export/f101/readable/application/pages/p00016.yaml:321, export/f101/readable/application/pages/p00016.yaml:348–357';
+COMMENT ON COLUMN requests.reason IS 'APEX f101: export/f101/readable/application/pages/p00016.yaml:406–421';
+COMMENT ON COLUMN requests.status IS 'APEX f101: export/f101/readable/application/pages/p00016.yaml:474–481';
+COMMENT ON COLUMN requests.created IS 'APEX f101: export/f101/readable/application/pages/p00016.yaml:524–532';
+COMMENT ON COLUMN requests.updated IS 'APEX f101: export/f101/readable/application/pages/p00016.yaml:577–585';
 
-DROP TRIGGER IF EXISTS requests_biu_updated ON requests;
-CREATE TRIGGER requests_biu_updated
-    BEFORE UPDATE ON requests
-    FOR EACH ROW EXECUTE FUNCTION requests_set_updated();
+-- ASSUMPTION: A3. P13's MANAGERS LOV and P5 department report expose the relationship.
+-- export/f101/readable/application/pages/p00013.yaml:284–293, export/f101/readable/application/pages/p00005.yaml:889, export/f101/readable/application/shared_components/lovs.yaml:13–23
+ALTER TABLE departments
+    ADD FOREIGN KEY (manager_id) REFERENCES employees (employee_id);
 
--- ---------------------------------------------------------------------------
--- 9. emp_hierarchy_view (definition missing in the export, D6)
--- ---------------------------------------------------------------------------
-CREATE OR REPLACE VIEW emp_hierarchy_view AS
-SELECT e.employee_id,
-       e.first_name || ' ' || e.last_name AS employee_name,
-       e.manager_id,
-       j.job_title
-  FROM employees e
-  JOIN jobs j ON j.job_id = e.job_id;
-
--- ---------------------------------------------------------------------------
--- 10. job_details_view (definition missing in the export, D7)
---     min/avg/max_salary are aggregates of the current employees' salary.
--- ---------------------------------------------------------------------------
-CREATE OR REPLACE VIEW job_details_view AS
+-- RECONSTRUCTED: export/f101/readable/application/pages/p00008.yaml:629–631
+-- ASSUMPTION: A5. Retain every job, including jobs with no current or historical employees.
+CREATE VIEW job_details_view AS
 SELECT j.job_id,
        j.job_title,
-       (SELECT count(*) FROM employees e    WHERE e.job_id = j.job_id) AS current_employees,
-       (SELECT count(*) FROM job_history h  WHERE h.job_id = j.job_id) AS past_employees,
-       (SELECT min(e.salary) FROM employees e WHERE e.job_id = j.job_id) AS min_salary,
-       (SELECT avg(e.salary) FROM employees e WHERE e.job_id = j.job_id) AS avg_salary,
-       (SELECT max(e.salary) FROM employees e WHERE e.job_id = j.job_id) AS max_salary
-  FROM jobs j;
+       -- PROPOSED RULE (A5): Count employees whose current job ID matches the job -- needs approval
+       COALESCE(current_staff.employee_count, 0) AS current_employees,
+       -- PROPOSED RULE (A5): Count job history rows for the job, including repeat assignments -- needs approval
+       COALESCE(past_staff.assignment_count, 0) AS past_employees,
+       -- PROPOSED RULE (A5): Use the job's configured minimum salary as in the P9 Min chart -- needs approval
+       j.min_salary AS min_salary,
+       -- PROPOSED RULE (A5): Average salaries of current employees for the job, NULL when none -- needs approval
+       current_staff.average_salary AS avg_salary,
+       -- PROPOSED RULE (A5): Use the job's configured maximum salary as in the P9 Max chart -- needs approval
+       j.max_salary AS max_salary
+FROM jobs j
+LEFT JOIN (
+    SELECT job_id, count(*) AS employee_count, avg(salary) AS average_salary
+    FROM employees
+    GROUP BY job_id
+) current_staff ON current_staff.job_id = j.job_id
+LEFT JOIN (
+    SELECT job_id, count(*) AS assignment_count
+    FROM job_history
+    GROUP BY job_id
+) past_staff ON past_staff.job_id = j.job_id;
 
--- ---------------------------------------------------------------------------
--- 11. app_users (new; replaces APEX workspace accounts + ACL roles, S3 / S7)
---     One role per user. username is stored upper case (APEX user names are
---     case-insensitive). password_hash is a BCrypt hash.
--- ---------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS app_users (
-    user_id       bigint GENERATED ALWAYS AS IDENTITY,
-    username      varchar(100) NOT NULL,
-    password_hash varchar(100) NOT NULL,
-    role          varchar(20)  NOT NULL,
-    enabled       boolean      NOT NULL DEFAULT true,
-    CONSTRAINT app_users_pk          PRIMARY KEY (user_id),
-    CONSTRAINT app_users_username_uk UNIQUE (username),
-    CONSTRAINT app_users_username_ck CHECK (username = upper(username)),
-    CONSTRAINT app_users_role_ck     CHECK (role IN ('ADMIN', 'MANAGER', 'EMPLOYEE'))
-);
+COMMENT ON VIEW job_details_view IS 'APEX f101: export/f101/readable/application/pages/p00008.yaml:629–631';
+COMMENT ON COLUMN job_details_view.job_id IS 'APEX f101: export/f101/readable/application/pages/p00008.yaml:720';
+COMMENT ON COLUMN job_details_view.job_title IS 'APEX f101: export/f101/readable/application/pages/p00008.yaml:775';
+COMMENT ON COLUMN job_details_view.current_employees IS 'APEX f101: export/f101/readable/application/pages/p00008.yaml:830, export/f101/readable/application/pages/p00008.yaml:90–101';
+COMMENT ON COLUMN job_details_view.past_employees IS 'APEX f101: export/f101/readable/application/pages/p00008.yaml:877, export/f101/readable/application/pages/p00008.yaml:1118–1129';
+COMMENT ON COLUMN job_details_view.min_salary IS 'APEX f101: export/f101/readable/application/pages/p00008.yaml:924, export/f101/readable/application/pages/p00009.yaml:452';
+COMMENT ON COLUMN job_details_view.avg_salary IS 'APEX f101: export/f101/readable/application/pages/p00008.yaml:974, export/f101/readable/application/pages/p00009.yaml:287–294';
+COMMENT ON COLUMN job_details_view.max_salary IS 'APEX f101: export/f101/readable/application/pages/p00008.yaml:1024, export/f101/readable/application/pages/p00009.yaml:453';
 
--- ---------------------------------------------------------------------------
--- 12. request_status_transitions (new; reference data)
---     The allowed moves of requests.status, i.e. the state diagram of
---     DISCOVERY 4.2 as rows. from_status NULL = request does not exist yet.
---     It documents and drives the workflow; it is NOT enforced by a constraint
---     on requests (D3).
--- ---------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS request_status_transitions (
-    transition_id      bigint GENERATED ALWAYS AS IDENTITY,
-    from_status        varchar(20),
-    to_status          varchar(20)  NOT NULL,
-    trigger_type       varchar(20)  NOT NULL,
-    activity_static_id varchar(50),
-    condition_text     varchar(400),
-    CONSTRAINT request_status_transitions_pk PRIMARY KEY (transition_id),
-    CONSTRAINT request_status_transitions_uk
-        UNIQUE NULLS NOT DISTINCT (from_status, to_status, trigger_type),
-    CONSTRAINT request_status_transitions_trigger_ck
-        CHECK (trigger_type IN ('USER', 'WORKFLOW', 'TASK'))
-);
+-- RECONSTRUCTED: export/f101/readable/application/pages/p00004.yaml:93–107
+-- ASSUMPTION: A18. P4 owns traversal and sibling ordering.
+-- PROPOSED RULE (A18): One row per employee joined to the employee's job by job ID as in P5 -- needs approval
+CREATE VIEW emp_hierarchy_view AS
+SELECT e.employee_id,
+       -- PROPOSED RULE (A18): Build the name as first name, one space, and last name with Oracle null concatenation -- needs approval
+       concat(e.first_name, ' ', e.last_name) AS employee_name,
+       -- PROPOSED RULE (A18): Pass through manager ID, including NULL for roots -- needs approval
+       e.manager_id,
+       -- PROPOSED RULE (A18): Use the joined job title for the tree tooltip -- needs approval
+       j.job_title
+FROM employees e
+JOIN jobs j ON j.job_id = e.job_id;
 
--- ---------------------------------------------------------------------------
--- 13. workflow_instances (new; replaces apex_workflow.get_workflows, T4)
---     request_id has no foreign key on purpose: a request can be deleted in
---     any status and its workflow instance stays (W10).
--- ---------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS workflow_instances (
-    workflow_id       bigint GENERATED ALWAYS AS IDENTITY,
-    workflow_def_name varchar(100) NOT NULL DEFAULT 'Request Workflow',
-    workflow_version  varchar(20)  NOT NULL DEFAULT '1.3',
-    title             varchar(400),
-    initiator         varchar(100),
-    state             varchar(20)  NOT NULL DEFAULT 'ACTIVE',
-    request_id        bigint,
-    created_on        timestamp    NOT NULL DEFAULT now(),
-    last_updated_on   timestamp    NOT NULL DEFAULT now(),
-    CONSTRAINT workflow_instances_pk PRIMARY KEY (workflow_id),
-    CONSTRAINT workflow_instances_state_ck
-        CHECK (state IN ('ACTIVE', 'COMPLETED', 'SUSPENDED', 'TERMINATED', 'FAULTED'))
-);
-
--- ---------------------------------------------------------------------------
--- 14. workflow_activities (new; replaces APEX_WORKFLOW_ACTIVITIES)
--- ---------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS workflow_activities (
-    activity_id   bigint GENERATED ALWAYS AS IDENTITY,
-    workflow_id   bigint       NOT NULL,
-    static_id     varchar(50)  NOT NULL,
-    name          varchar(100) NOT NULL,
-    type          varchar(50)  NOT NULL,
-    state         varchar(20)  NOT NULL,
-    error_message varchar(4000),
-    start_time    timestamp,
-    end_time      timestamp,
-    retry_count   integer      NOT NULL DEFAULT 0,
-    due_on        timestamp,
-    CONSTRAINT workflow_activities_pk PRIMARY KEY (activity_id),
-    CONSTRAINT workflow_activities_wf_fk FOREIGN KEY (workflow_id)
-        REFERENCES workflow_instances (workflow_id) ON DELETE CASCADE,
-    CONSTRAINT workflow_activities_state_ck
-        CHECK (state IN ('WAITING', 'COMPLETED', 'TERMINATED', 'FAULTED'))
-);
-
--- ---------------------------------------------------------------------------
--- 15. workflow_variables (new; replaces APEX_WORKFLOW_VARIABLES)
--- ---------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS workflow_variables (
-    variable_id   bigint GENERATED ALWAYS AS IDENTITY,
-    workflow_id   bigint       NOT NULL,
-    static_id     varchar(50)  NOT NULL,
-    label         varchar(100),
-    variable_type varchar(20)  NOT NULL,
-    data_type     varchar(20),
-    value         varchar(4000),
-    CONSTRAINT workflow_variables_pk PRIMARY KEY (variable_id),
-    CONSTRAINT workflow_variables_uk UNIQUE (workflow_id, static_id),
-    CONSTRAINT workflow_variables_wf_fk FOREIGN KEY (workflow_id)
-        REFERENCES workflow_instances (workflow_id) ON DELETE CASCADE,
-    CONSTRAINT workflow_variables_type_ck CHECK (variable_type IN ('VARIABLE', 'PARAMETER'))
-);
-
--- ---------------------------------------------------------------------------
--- 16. workflow_audit (new; replaces APEX_WORKFLOW_AUDIT)
--- ---------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS workflow_audit (
-    audit_id    bigint GENERATED ALWAYS AS IDENTITY,
-    workflow_id bigint      NOT NULL,
-    activity_id bigint,
-    action      varchar(50) NOT NULL,
-    display_msg varchar(4000),
-    created_by  varchar(100),
-    created_on  timestamp   NOT NULL DEFAULT now(),
-    CONSTRAINT workflow_audit_pk PRIMARY KEY (audit_id),
-    CONSTRAINT workflow_audit_wf_fk FOREIGN KEY (workflow_id)
-        REFERENCES workflow_instances (workflow_id) ON DELETE CASCADE
-);
-
--- ---------------------------------------------------------------------------
--- 17. tasks (new; replaces APEX_TASKS / apex_approval.get_tasks)
---     request_id has no foreign key (W10). workflow_id has no ON DELETE
---     CASCADE: the purge deletes tasks explicitly.
--- ---------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS tasks (
-    task_id         bigint GENERATED ALWAYS AS IDENTITY,
-    workflow_id     bigint,
-    activity_id     bigint,
-    task_def_name   varchar(100) NOT NULL DEFAULT 'Request Approval',
-    task_type       varchar(20)  NOT NULL DEFAULT 'APPROVAL',
-    subject         varchar(400),
-    request_id      bigint,
-    initiator       varchar(100),
-    actual_owner    varchar(100),
-    priority        integer      NOT NULL DEFAULT 3,
-    due_on          timestamp,
-    state           varchar(20)  NOT NULL DEFAULT 'UNASSIGNED',
-    outcome         varchar(20),
-    created_on      timestamp    NOT NULL DEFAULT now(),
-    last_updated_on timestamp    NOT NULL DEFAULT now(),
-    CONSTRAINT tasks_pk PRIMARY KEY (task_id),
-    CONSTRAINT tasks_wf_fk FOREIGN KEY (workflow_id) REFERENCES workflow_instances (workflow_id),
-    CONSTRAINT tasks_priority_ck CHECK (priority BETWEEN 1 AND 5),
-    CONSTRAINT tasks_state_ck
-        CHECK (state IN ('UNASSIGNED', 'ASSIGNED', 'COMPLETED', 'CANCELLED')),
-    CONSTRAINT tasks_outcome_ck CHECK (outcome IN ('APPROVED', 'REJECTED'))
-);
-
--- ---------------------------------------------------------------------------
--- 18. task_parameters (new; replaces APEX_TASK_PARAMETERS)
--- ---------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS task_parameters (
-    task_id         bigint       NOT NULL,
-    param_static_id varchar(50)  NOT NULL,
-    param_label     varchar(100),
-    param_value     varchar(4000),
-    is_visible      boolean      NOT NULL DEFAULT true,
-    is_updatable    boolean      NOT NULL DEFAULT false,
-    CONSTRAINT task_parameters_pk PRIMARY KEY (task_id, param_static_id),
-    CONSTRAINT task_parameters_task_fk FOREIGN KEY (task_id)
-        REFERENCES tasks (task_id) ON DELETE CASCADE
-);
-
--- ---------------------------------------------------------------------------
--- 19. task_comments (new; replaces APEX_TASK_COMMENTS)
--- ---------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS task_comments (
-    comment_id bigint GENERATED ALWAYS AS IDENTITY,
-    task_id    bigint        NOT NULL,
-    text       varchar(4000) NOT NULL,
-    created_by varchar(100),
-    created_on timestamp     NOT NULL DEFAULT now(),
-    CONSTRAINT task_comments_pk PRIMARY KEY (comment_id),
-    CONSTRAINT task_comments_task_fk FOREIGN KEY (task_id)
-        REFERENCES tasks (task_id) ON DELETE CASCADE
-);
-
--- ---------------------------------------------------------------------------
--- 20. task_history (new; replaces apex_approval.get_task_history)
--- ---------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS task_history (
-    history_id      bigint GENERATED ALWAYS AS IDENTITY,
-    task_id         bigint      NOT NULL,
-    event_type      varchar(50) NOT NULL,
-    display_msg     varchar(4000),
-    event_creator   varchar(100),
-    event_timestamp timestamp   NOT NULL DEFAULT now(),
-    CONSTRAINT task_history_pk PRIMARY KEY (history_id),
-    CONSTRAINT task_history_task_fk FOREIGN KEY (task_id)
-        REFERENCES tasks (task_id) ON DELETE CASCADE
-);
-
--- ---------------------------------------------------------------------------
--- Indexes. The first block mirrors the standard HR indexes; the second covers
--- the foreign keys and filters of the new tables.
--- ---------------------------------------------------------------------------
-CREATE INDEX IF NOT EXISTS countr_reg_ix          ON countries (region_id);
-CREATE INDEX IF NOT EXISTS loc_city_ix            ON locations (city);
-CREATE INDEX IF NOT EXISTS loc_state_province_ix  ON locations (state_province);
-CREATE INDEX IF NOT EXISTS loc_country_ix         ON locations (country_id);
-CREATE INDEX IF NOT EXISTS dept_location_ix       ON departments (location_id);
-CREATE INDEX IF NOT EXISTS dept_manager_ix        ON departments (manager_id);
-CREATE INDEX IF NOT EXISTS emp_department_ix      ON employees (department_id);
-CREATE INDEX IF NOT EXISTS emp_job_ix             ON employees (job_id);
-CREATE INDEX IF NOT EXISTS emp_manager_ix         ON employees (manager_id);
-CREATE INDEX IF NOT EXISTS emp_name_ix            ON employees (last_name, first_name);
-CREATE INDEX IF NOT EXISTS jhist_job_ix           ON job_history (job_id);
-CREATE INDEX IF NOT EXISTS jhist_employee_ix      ON job_history (employee_id);
-CREATE INDEX IF NOT EXISTS jhist_department_ix    ON job_history (department_id);
-
-CREATE INDEX IF NOT EXISTS requests_employee_ix        ON requests (employee_id);
-CREATE INDEX IF NOT EXISTS requests_status_ix          ON requests (status);
-CREATE INDEX IF NOT EXISTS requests_dates_ix           ON requests (start_date, end_date);
-CREATE INDEX IF NOT EXISTS workflow_instances_req_ix   ON workflow_instances (request_id);
-CREATE INDEX IF NOT EXISTS workflow_instances_state_ix ON workflow_instances (state);
-CREATE INDEX IF NOT EXISTS workflow_activities_wf_ix   ON workflow_activities (workflow_id);
-CREATE INDEX IF NOT EXISTS workflow_audit_wf_ix        ON workflow_audit (workflow_id);
-CREATE INDEX IF NOT EXISTS tasks_workflow_ix           ON tasks (workflow_id);
-CREATE INDEX IF NOT EXISTS tasks_request_ix            ON tasks (request_id);
-CREATE INDEX IF NOT EXISTS tasks_state_ix              ON tasks (state);
-CREATE INDEX IF NOT EXISTS tasks_owner_ix              ON tasks (actual_owner);
-CREATE INDEX IF NOT EXISTS task_comments_task_ix       ON task_comments (task_id);
-CREATE INDEX IF NOT EXISTS task_history_task_ix        ON task_history (task_id);
+COMMENT ON VIEW emp_hierarchy_view IS 'APEX f101: export/f101/readable/application/pages/p00004.yaml:93–107';
+COMMENT ON COLUMN emp_hierarchy_view.employee_id IS 'APEX f101: export/f101/readable/application/pages/p00004.yaml:101, export/f101/readable/application/pages/p00005.yaml:1295';
+COMMENT ON COLUMN emp_hierarchy_view.employee_name IS 'APEX f101: export/f101/readable/application/pages/p00004.yaml:99, export/f101/readable/application/pages/p00005.yaml:1291–1294';
+COMMENT ON COLUMN emp_hierarchy_view.manager_id IS 'APEX f101: export/f101/readable/application/pages/p00004.yaml:105–106, export/f101/readable/application/pages/p00005.yaml:1296';
+COMMENT ON COLUMN emp_hierarchy_view.job_title IS 'APEX f101: export/f101/readable/application/pages/p00004.yaml:102, export/f101/readable/application/pages/p00005.yaml:1297–1302';

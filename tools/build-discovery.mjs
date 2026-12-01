@@ -277,9 +277,9 @@ G.tasks = ['f101', 'f102'].map((a) => R[a].filter((r) => r.kind === 'task-defini
   table(['parameter', 'static id', 'required', 'updatable', 'source'], R[a].filter((r) => r.kind === 'task-definition.parameter').map((p) => [p.name, attr(p, 'identification.static-id'), attr(p, 'value.required'), attr(p, 'advanced.updatable'), loc(p)]))).join('\n')).join('\n\n');
 
 // database objects
-G.dbrefs = table(['object', 'kind', 'referenced by (f101 page: component)', 'DDL in repository'], [...TABLES, ...APEXV].map((t) => {
+G.dbrefs = table(['object', 'kind', 'referenced by (f101 page: component)', 'Oracle DDL in repository'], [...TABLES, ...APEXV].map((t) => {
   const users = R.f101.filter((r) => !r.kind.startsWith('theme') && tablesOfAny(r, t)).map((r) => `${r.page !== '' ? `p${r.page}` : r.kind}: ${r.name}`);
-  return [t, t.startsWith('APEX_') ? 'APEX dictionary view (runtime)' : t.endsWith('_VIEW') ? 'view' : 'table', [...new Set(users)].join('; '), t === 'JOB_DETAILS_VIEW' ? '**referenced but missing — HARD STOP (A5)**' : t.startsWith('APEX_') ? 'n/a (APEX engine)' : '**missing**'];
+  return [t, t.startsWith('APEX_') ? 'APEX dictionary view (runtime)' : t.endsWith('_VIEW') ? 'view' : 'table', [...new Set(users)].join('; '), t.startsWith('APEX_') ? 'n/a (APEX engine)' : '**missing**'];
 }));
 function tablesOfAny(r, t) { const txt = [...r.code.map((c) => c.text), ...r.attrs.filter((x) => /table-name$/.test(x.key)).map((x) => x.value)].join('\n').replace(/'[^']*'/g, ''); return new RegExp(`\\b${t}\\b`, 'i').test(txt); }
 function queryColumns(code) {
