@@ -140,6 +140,20 @@
       "result": "SUMMARY.html is current and makes no external requests."
     }
   ],
+  "historicalChecks": [
+    {
+      "phase": "Phase 0 (PR #7, commit 6e03b39)",
+      "command": "Headless Chrome (Playwright) render of DISCOVERY.html from file://",
+      "exit": 0,
+      "result": "{\"counts\":{\"f101\":22,\"f102\":19},\"shown\":[\"Quick Edit\"],\"tocHits\":1,\"sticky\":\"sticky\",\"expanded\":true,\"diagrams\":3,\"tierThreeFlows\":47,\"noCalendarFormEdge\":true,\"hardStop\":false,\"gridDeferred\":true,\"consoleErrors\":0,\"externalRequests\":0}"
+    },
+    {
+      "phase": "Phase 3 (PR #5, commit 6819484)",
+      "command": "node ~/repos/hr-app-apex-live.mjs (Compose + Spring Boot + Angular live browser smoke + offline simulation)",
+      "exit": 0,
+      "result": "Signed in as HR_ADMIN, EMPLOYEE and ALICE; verified employee create/edit/filter/sort/pagination, request submit and manager approve (DB verified), offline simulation, and 10 screenshots under docs/screenshots/ (phase-3-01-admin.png through phase-3-10-request-approved.png); focused --review-fields run also exited 0 for P22 batch edit and P7 due-date set/clear."
+    }
+  ],
   "notRun": [
     {
       "check": "Live browser click-through of the Angular app (login per role, create/edit/list, workflow transition)",
@@ -192,7 +206,7 @@
     {
       "area": "Scheduled jobs",
       "status": "Partly",
-      "evidence": "PurgeJob is @Scheduled with a property cron, disabled by default, PurgeIT passes; schedule and scope have no source (A11)."
+      "evidence": "PurgeJob is @Scheduled with a property cron, disabled by default, PurgeIT passes; sql/purge_tasks.sql specifies f101 development workflow instances and deletion of every request, with no schedule specified (A11, A13)."
     },
     {
       "area": "Testing",
@@ -232,7 +246,7 @@
     },
     {
       "ids": "A11, A13",
-      "impact": "Purge deletes every request; its schedule, scope and engine-table equivalent need sign-off before enabling."
+      "impact": "sql/purge_tasks.sql deletes f101 development workflow instances and every request with no schedule specified; confirm production schedule, scope and engine-table equivalent before enabling."
     },
     {
       "ids": "A12",
@@ -316,7 +330,12 @@
       "ids": "A11, A13"
     },
     {
-      "oracle": "CONNECT BY hierarchical queries (P1, P4, P5)",
+      "oracle": "CONNECT BY year generator (P1 Salary Growth, p00001.yaml:268-276)",
+      "chosen": "PostgreSQL generate_series(?, ?) in DashboardService (SALARY_GROWTH_SQL).",
+      "ids": "A14"
+    },
+    {
+      "oracle": "CONNECT BY hierarchical queries (P4, P5)",
       "chosen": "In-memory traversal in EmployeeDetailsService (start with / connect by prior emulated, siblings ordered by name).",
       "ids": "A18"
     },
@@ -342,7 +361,7 @@
     },
     {
       "oracle": "#SQLERRM_TEXT# error substitution",
-      "chosen": "HTTP 409 passes the raised guard/DB error text through unchanged.",
+      "chosen": "HTTP 409 passes the raised ApiException/workflow-guard error text through unchanged (verified by RequestIT); database DataIntegrityViolationException is mapped by GlobalExceptionHandler to generic HTTP 400 ('Validation failed'), so DB-constraint 409 pass-through is not implemented.",
       "ids": "A20, A28"
     },
     {

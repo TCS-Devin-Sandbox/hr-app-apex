@@ -33,14 +33,14 @@ details summary{cursor:pointer;font-weight:600}
 
 <h2>1. Migration counts</h2>
 <table><thead><tr><th>Construct</th><th>f101</th><th>f102</th><th>Target</th></tr></thead><tbody>
-<tr><td>Pages</td><td>22</td><td>19</td><td>22 page units in the manifest; 27 Angular components</td></tr>
-<tr><td>Processes</td><td>41</td><td>40</td><td>41 process units</td></tr>
-<tr><td>Dynamic actions (actions)</td><td>35 (63)</td><td>35 (63)</td><td>Ported as Angular signal/form handlers on the owning page</td></tr>
+<tr><td>Pages</td><td>22</td><td>19</td><td>22 page units (21 backend generated, 1 pending; UI: 22 implemented); 27 Angular components</td></tr>
+<tr><td>Processes</td><td>41</td><td>40</td><td>41 process units (30 backend generated, 11 pending; UI: 40 implemented, 1 blocked)</td></tr>
+<tr><td>Dynamic actions (actions)</td><td>35 (63)</td><td>35 (63)</td><td>2/35 f101 DAs (9/63 actions) cited in Angular; 33 DAs (54 actions) mapped as page context only (e.g. P5 Expand Tree has no tree-expand handler in employee-details.ts, which renders a flat list)</td></tr>
 <tr><td>Validations</td><td>2</td><td>2</td><td>Reactive form validators plus backend checks</td></tr>
 <tr><td>Regions (columns)</td><td>83 (158)</td><td>75 (132)</td><td>Angular page templates</td></tr>
 <tr><td>Items / buttons</td><td>65 / 59</td><td>63 / 59</td><td>Reactive form controls and actions</td></tr>
-<tr><td>LOVs</td><td>70</td><td>64</td><td>13 LOV units; /api/lookups</td></tr>
-<tr><td>Workflows / versions</td><td>1 / 2</td><td>1 / 2</td><td>4 workflow-version units</td></tr>
+<tr><td>LOVs</td><td>70</td><td>64</td><td>13 LOV units (13 backend generated); GET /api/lovs, GET /api/lovs/{name}</td></tr>
+<tr><td>Workflows / versions</td><td>1 / 2</td><td>1 / 2</td><td>4 workflow-version units (1 backend generated, 3 pending)</td></tr>
 <tr><td>Workflow activities (states)</td><td>18</td><td>18</td><td>5 request statuses in the target</td></tr>
 <tr><td>Workflow connections (transitions)</td><td>20</td><td>20</td><td>8 seeded request_transitions rows</td></tr>
 <tr><td>Task definitions</td><td>1</td><td>1</td><td>TaskService + tasks tables (V2/V3)</td></tr>
@@ -153,16 +153,16 @@ details summary{cursor:pointer;font-weight:600}
 <table><thead><tr><th>APEX construct</th><th>Replacement</th><th>Where</th></tr></thead><tbody>
 <tr><td>Page (form, report, IG)</td><td>Angular standalone component + lazy route; Spring controller/service</td><td><code>frontend/src/app/app.routes.ts</code><br><code>backend/src/main/java/com/tcs/hr/controller/EmployeeController.java</code></td></tr>
 <tr><td>Page process (automatic row DML, PL/SQL)</td><td>@Transactional service methods via Spring Data JPA</td><td><code>backend/src/main/java/com/tcs/hr/service/EmployeeService.java</code><br><code>backend/src/main/java/com/tcs/hr/service/RequestService.java</code></td></tr>
-<tr><td>Dynamic action</td><td>Signals, computed state and form value listeners in the page component</td><td><code>frontend/src/app/pages/request-form.ts</code></td></tr>
+<tr><td>Dynamic action</td><td>Signals, computed state and form value listeners where cited (2/35 f101 DAs); remaining 33 DAs mapped as page context only (e.g. P5 Expand Tree renders a flat list)</td><td><code>frontend/src/app/pages/request-form.ts</code></td></tr>
 <tr><td>Validation / required item</td><td>Reactive form validators; Bean Validation and service checks</td><td><code>frontend/src/app/shared/rules.ts</code><br><code>backend/src/main/java/com/tcs/hr/exception/ApexMessages.java</code></td></tr>
-<tr><td>LOV (static/dynamic)</td><td>LookupController endpoints and typed LovItem DTOs</td><td><code>backend/src/main/java/com/tcs/hr/controller/LookupController.java</code></td></tr>
+<tr><td>LOV (static/dynamic)</td><td>LookupController (GET /api/lovs, GET /api/lovs/{name}) and typed LovItem DTOs</td><td><code>backend/src/main/java/com/tcs/hr/controller/LookupController.java</code></td></tr>
 <tr><td>Authentication scheme (APEX Accounts)</td><td>JWT login with app_users and BCrypt; in-memory token in Angular</td><td><code>backend/src/main/java/com/tcs/hr/controller/AuthController.java</code><br><code>frontend/src/app/core/session-policy.ts</code></td></tr>
 <tr><td>Authorization scheme / ACL roles</td><td>Role guards (Angular) and method/URL security (Spring)</td><td><code>backend/src/main/java/com/tcs/hr/security</code><br><code>frontend/src/app/core/session-policy.ts</code></td></tr>
 <tr><td>Workflow (APEX Workflow)</td><td>RequestWorkflowEngine + WorkflowService state machine; request_transitions table</td><td><code>backend/src/main/java/com/tcs/hr/workflow/RequestWorkflowEngine.java</code><br><code>backend/src/main/java/com/tcs/hr/workflow/WorkflowService.java</code></td></tr>
 <tr><td>Human task definition (APEX_APPROVAL)</td><td>TaskService and tasks/task_history/task_parameters tables</td><td><code>backend/src/main/java/com/tcs/hr/service/TaskService.java</code><br><code>backend/src/main/resources/db/migration/V3__task_operations.sql</code></td></tr>
 <tr><td>Tables (no DDL in export)</td><td>Reconstructed PostgreSQL DDL, Flyway V1 identical to ddl/schema.sql</td><td><code>ddl/schema.sql</code><br><code>backend/src/main/resources/db/migration/V1__init_schema.sql</code></td></tr>
 <tr><td>Views JOB_DETAILS_VIEW, EMP_HIERARCHY_VIEW</td><td>PROPOSED view DDL (A5/A18)</td><td><code>ddl/schema.sql</code><br><code>docs/schema-decisions.md</code></td></tr>
-<tr><td>CONNECT BY hierarchy</td><td>Java traversal in EmployeeDetailsService</td><td><code>backend/src/main/java/com/tcs/hr/service/EmployeeDetailsService.java</code></td></tr>
+<tr><td>CONNECT BY (P4/P5 hierarchy; P1 year series)</td><td>Java traversal in EmployeeDetailsService (P4/P5); PostgreSQL generate_series in DashboardService (P1)</td><td><code>backend/src/main/java/com/tcs/hr/service/EmployeeDetailsService.java</code><br><code>backend/src/main/java/com/tcs/hr/service/DashboardService.java</code></td></tr>
 <tr><td>JET charts, map, calendar regions</td><td>Plain HTML/SCSS renderers (A35)</td><td><code>frontend/src/app/pages/charts.ts</code><br><code>frontend/src/app/pages/calendar.ts</code><br><code>frontend/src/app/pages/locations.ts</code></td></tr>
 <tr><td>Universal Theme 42 / Redwood</td><td>SCSS design tokens</td><td><code>frontend/src/styles/_variables.scss</code></td></tr>
 <tr><td>sql/purge_tasks.sql</td><td>@Scheduled PurgeJob, property cron, disabled by default</td><td><code>backend/src/main/java/com/tcs/hr/job/PurgeJob.java</code></td></tr>
@@ -177,7 +177,7 @@ details summary{cursor:pointer;font-weight:600}
 <tr><td>Schema</td><td><span class="b b-open">Open</span></td><td>8 tables and 2 views are reconstructed and all rows in schema-decisions are 'proposed' (A3/A4/A5/A18/A20); compose load and Flyway V1==ddl check run green.</td></tr>
 <tr><td>Security</td><td><span class="b b-partly">Partly</span></td><td>JWT login and role gates proven by the IT suite and curl smoke per role; role/approver mapping A2/A10 and anonymous reads A7/A19 need a decision.</td></tr>
 <tr><td>Workflow</td><td><span class="b b-partly">Partly</span></td><td>Export: 1 workflow, 9 activities and 10 connections per version; target: 5 statuses, 8 seeded transitions tested in mvn verify; A8, A17, A28 open; Renew Task blocked (A12).</td></tr>
-<tr><td>Scheduled jobs</td><td><span class="b b-partly">Partly</span></td><td>PurgeJob is @Scheduled with a property cron, disabled by default, PurgeIT passes; schedule and scope have no source (A11).</td></tr>
+<tr><td>Scheduled jobs</td><td><span class="b b-partly">Partly</span></td><td>PurgeJob is @Scheduled with a property cron, disabled by default, PurgeIT passes; sql/purge_tasks.sql specifies f101 development workflow instances and deletion of every request, with no schedule specified (A11, A13).</td></tr>
 <tr><td>Testing</td><td><span class="b b-partly">Partly</span></td><td>57 unit + 188 integration + 34 Angular tests pass at this tip; no UI end-to-end suite and no parity run against APEX.</td></tr>
 <tr><td>Deployment</td><td><span class="b b-notbuilt">Not built</span></td><td>Only a local docker-compose database; no application image, CI pipeline or environment; cutover checklist in MIGRATION.md has unfilled owners.</td></tr>
 </tbody></table>
@@ -199,6 +199,11 @@ details summary{cursor:pointer;font-weight:600}
 <tr><td><code>docker compose down</code></td><td>0</td><td>Containers and network removed; named volume hr-app-apex_hr-db-data kept.</td></tr>
 <tr><td><code>node tools/build-summary.mjs --check</code></td><td>0</td><td>SUMMARY.html is current and makes no external requests.</td></tr>
 </tbody></table>
+<h3>Historical checks from earlier phases (not re-run in Phase 5)</h3>
+<table><thead><tr><th>Phase / PR</th><th>Command</th><th>Exit</th><th>Result</th></tr></thead><tbody>
+<tr><td>Phase 0 (PR #7, commit 6e03b39)</td><td><code>Headless Chrome (Playwright) render of DISCOVERY.html from file://</code></td><td>0</td><td>{&quot;counts&quot;:{&quot;f101&quot;:22,&quot;f102&quot;:19},&quot;shown&quot;:[&quot;Quick Edit&quot;],&quot;tocHits&quot;:1,&quot;sticky&quot;:&quot;sticky&quot;,&quot;expanded&quot;:true,&quot;diagrams&quot;:3,&quot;tierThreeFlows&quot;:47,&quot;noCalendarFormEdge&quot;:true,&quot;hardStop&quot;:false,&quot;gridDeferred&quot;:true,&quot;consoleErrors&quot;:0,&quot;externalRequests&quot;:0}</td></tr>
+<tr><td>Phase 3 (PR #5, commit 6819484)</td><td><code>node ~/repos/hr-app-apex-live.mjs (Compose + Spring Boot + Angular live browser smoke + offline simulation)</code></td><td>0</td><td>Signed in as HR_ADMIN, EMPLOYEE and ALICE; verified employee create/edit/filter/sort/pagination, request submit and manager approve (DB verified), offline simulation, and 10 screenshots under docs/screenshots/ (phase-3-01-admin.png through phase-3-10-request-approved.png); focused --review-fields run also exited 0 for P22 batch edit and P7 due-date set/clear.</td></tr>
+</tbody></table>
 <h3>Not run</h3>
 <table><thead><tr><th>Check</th><th>Reason</th></tr></thead><tbody>
 <tr><td>Live browser click-through of the Angular app (login per role, create/edit/list, workflow transition)</td><td>Phase 5 changes documentation only; the last live UI run and screenshots are Phase 3's (docs/screenshots/, tip 6819484). Not repeated here.</td></tr>
@@ -216,7 +221,7 @@ details summary{cursor:pointer;font-weight:600}
 <tr><td>4</td><td>A3, A4, A20</td><td>Reconstructed table keys, types, nullability and audit ownership; blocks data migration and cutover.</td></tr>
 <tr><td>5</td><td>A5, A18</td><td>PROPOSED JOB_DETAILS_VIEW and EMP_HIERARCHY_VIEW rules; the views' DDL is missing from the export.</td></tr>
 <tr><td>6</td><td>A8, A9, A17</td><td>Workflow version/duration rule, task outcome literals and whether an initiator can approve their own request.</td></tr>
-<tr><td>7</td><td>A11, A13</td><td>Purge deletes every request; its schedule, scope and engine-table equivalent need sign-off before enabling.</td></tr>
+<tr><td>7</td><td>A11, A13</td><td>sql/purge_tasks.sql deletes f101 development workflow instances and every request with no schedule specified; confirm production schedule, scope and engine-table equivalent before enabling.</td></tr>
 <tr><td>8</td><td>A12</td><td>Task/workflow engine operations ported without APEX runtime; Renew Task is blocked.</td></tr>
 <tr><td>9</td><td>A22-A31, A28</td><td>Proposed diagnostic and APEX-default message texts not present in the export.</td></tr>
 <tr><td>10</td><td>A32, A33, A34, A37</td><td>API extensions: token renewal, request capabilities, filter metadata, participant LOV.</td></tr>
@@ -242,12 +247,13 @@ details summary{cursor:pointer;font-weight:600}
 <table><thead><tr><th>Oracle / APEX</th><th>Replacement</th><th>IDs</th></tr></thead><tbody>
 <tr><td>APEX Workflow engine and APEX_APPROVAL human tasks (workflows.yaml, task_definitions.yaml)</td><td>RequestWorkflowEngine + WorkflowService state machine, request_transitions seed and runtime tables in Flyway V2/V3; no external engine (no parallel approvals or escalations in the YAML).</td><td>A12, A13</td></tr>
 <tr><td>apex_workflow.remove_development_instances (sql/purge_tasks.sql)</td><td>PurgeJob deletes workflow_instances where application_id = 101 and is_development, then all requests; disabled by default.</td><td>A11, A13</td></tr>
-<tr><td>CONNECT BY hierarchical queries (P1, P4, P5)</td><td>In-memory traversal in EmployeeDetailsService (start with / connect by prior emulated, siblings ordered by name).</td><td>A18</td></tr>
+<tr><td>CONNECT BY year generator (P1 Salary Growth, p00001.yaml:268-276)</td><td>PostgreSQL generate_series(?, ?) in DashboardService (SALARY_GROWTH_SQL).</td><td>A14</td></tr>
+<tr><td>CONNECT BY hierarchical queries (P4, P5)</td><td>In-memory traversal in EmployeeDetailsService (start with / connect by prior emulated, siblings ordered by name).</td><td>A18</td></tr>
 <tr><td>SYSDATE / session time</td><td>Injected Clock and DbClock (PostgreSQL now()/current_date).</td><td>A14</td></tr>
 <tr><td>MEDIAN aggregate</td><td>percentile_cont(0.5) WITHIN GROUP in DashboardService.</td><td></td></tr>
 <tr><td>APEX automatic row DML, Interactive Grid and lost-update checksums</td><td>Transactional services, batch endpoint, staged Quick Edit, rowVersion optimistic locking.</td><td>A27, A36</td></tr>
 <tr><td>Oracle APEX Accounts, session state and ACL roles</td><td>Spring Security with JWT (in-memory token in Angular) and app_users table.</td><td>A2, A32</td></tr>
-<tr><td>#SQLERRM_TEXT# error substitution</td><td>HTTP 409 passes the raised guard/DB error text through unchanged.</td><td>A20, A28</td></tr>
+<tr><td>#SQLERRM_TEXT# error substitution</td><td>HTTP 409 passes the raised ApiException/workflow-guard error text through unchanged (verified by RequestIT); database DataIntegrityViolationException is mapped by GlobalExceptionHandler to generic HTTP 400 ('Validation failed'), so DB-constraint 409 pass-through is not implemented.</td><td>A20, A28</td></tr>
 <tr><td>JET charts, map region, legacy calendar, workflow activity diagram</td><td>HTML bars, coordinate plot, month calendar, ordered activity list.</td><td>A35</td></tr>
 <tr><td>Universal Theme 42 / Redwood Light</td><td>SCSS design tokens in frontend/src/styles/_variables.scss.</td><td>A39</td></tr>
 <tr><td>Persistent-cookie username and DELETE_MSG substitution</td><td>Flag-gated local storage username (off by default); Oracle English default delete text.</td><td>A38</td></tr>

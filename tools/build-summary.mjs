@@ -56,20 +56,30 @@ const controllers = javaClasses.filter((p) => p.includes('/controller/')).length
 const beCount = (s) => be.units.filter((u) => u.status === s).length;
 const feCount = (s) => fe.units.filter((u) => u.status === s).length;
 const kindCount = (k) => be.units.filter((u) => u.kind === k).length;
+const kindStatus = (k, s) => be.units.filter((u) => u.kind === k && u.status === s).length;
+const beById = new Map(be.units.map((u) => [u.id, u]));
+const feKindStatus = (k, s) => fe.units.filter((u) => u.status === s && (u.backendUnits || []).some((b) => beById.get(b)?.kind === k)).length;
+const migLines = read('MIGRATION.md').split('\n');
+const daRows = migLines.filter((l) => l.includes('| dynamic-action:') && !l.includes('| Reference only |'));
+const daActRows = migLines.filter((l) => l.includes('| dynamic-action.action:') && !l.includes('| Reference only |'));
+const daCited = daRows.filter((l) => !l.includes('| Page context |')).length;
+const daCtx = daRows.filter((l) => l.includes('| Page context |')).length;
+const daActCited = daActRows.filter((l) => !l.includes('| Page context |')).length;
+const daActCtx = daActRows.filter((l) => l.includes('| Page context |')).length;
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const badge = (s, raw) => `<span class="b b-${s}">${esc(s)}</span>${raw && raw !== s ? ` <small>(${esc(raw)})</small>` : ''}`;
 const feDisplay = { implemented: 'generated', blocked: 'pending', reference: 'pending' };
 
 const counts = [
-  ['Pages', k101.page, k102.page, `${kindCount('page')} page units in the manifest; ${ngComponents} Angular components`],
-  ['Processes', k101.process, k102.process, `${kindCount('process')} process units`],
-  ['Dynamic actions (actions)', `${k101['dynamic-action']} (${k101['dynamic-action.action']})`, `${k102['dynamic-action']} (${k102['dynamic-action.action']})`, 'Ported as Angular signal/form handlers on the owning page'],
+  ['Pages', k101.page, k102.page, `${kindCount('page')} page units (${kindStatus('page', 'generated')} backend generated, ${kindStatus('page', 'pending')} pending; UI: ${feKindStatus('page', 'implemented')} implemented); ${ngComponents} Angular components`],
+  ['Processes', k101.process, k102.process, `${kindCount('process')} process units (${kindStatus('process', 'generated')} backend generated, ${kindStatus('process', 'pending')} pending; UI: ${feKindStatus('process', 'implemented')} implemented, ${feKindStatus('process', 'blocked')} blocked)`],
+  ['Dynamic actions (actions)', `${k101['dynamic-action']} (${k101['dynamic-action.action']})`, `${k102['dynamic-action']} (${k102['dynamic-action.action']})`, `${daCited}/${daRows.length} f101 DAs (${daActCited}/${daActRows.length} actions) cited in Angular; ${daCtx} DAs (${daActCtx} actions) mapped as page context only (e.g. P5 Expand Tree has no tree-expand handler in employee-details.ts, which renders a flat list)`],
   ['Validations', k101.validation, k102.validation, 'Reactive form validators plus backend checks'],
   ['Regions (columns)', `${k101.region} (${k101['region.column']})`, `${k102.region} (${k102['region.column']})`, 'Angular page templates'],
   ['Items / buttons', `${k101.item} / ${k101.button}`, `${k102.item} / ${k102.button}`, 'Reactive form controls and actions'],
-  ['LOVs', k101.lov, k102.lov, `${kindCount('lov')} LOV units; /api/lookups`],
-  ['Workflows / versions', `${k101.workflow} / ${k101['workflow.version']}`, `${k102.workflow} / ${k102['workflow.version']}`, `${kindCount('workflow-version')} workflow-version units`],
+  ['LOVs', k101.lov, k102.lov, `${kindCount('lov')} LOV units (${kindStatus('lov', 'generated')} backend generated); GET /api/lovs, GET /api/lovs/{name}`],
+  ['Workflows / versions', `${k101.workflow} / ${k101['workflow.version']}`, `${k102.workflow} / ${k102['workflow.version']}`, `${kindCount('workflow-version')} workflow-version units (${kindStatus('workflow-version', 'generated')} backend generated, ${kindStatus('workflow-version', 'pending')} pending)`],
   ['Workflow activities (states)', k101['workflow.version.activity'], k102['workflow.version.activity'], `${statuses.size} request statuses in the target`],
   ['Workflow connections (transitions)', k101['workflow.version.activity.connection'], k102['workflow.version.activity.connection'], `${transitions.length} seeded request_transitions rows`],
   ['Task definitions', k101['task-definition'], k102['task-definition'], 'TaskService + tasks tables (V2/V3)'],
@@ -82,16 +92,16 @@ const counts = [
 const matrix = [
   ['Page (form, report, IG)', 'Angular standalone component + lazy route; Spring controller/service', ['frontend/src/app/app.routes.ts', 'backend/src/main/java/com/tcs/hr/controller/EmployeeController.java']],
   ['Page process (automatic row DML, PL/SQL)', '@Transactional service methods via Spring Data JPA', ['backend/src/main/java/com/tcs/hr/service/EmployeeService.java', 'backend/src/main/java/com/tcs/hr/service/RequestService.java']],
-  ['Dynamic action', 'Signals, computed state and form value listeners in the page component', ['frontend/src/app/pages/request-form.ts']],
+  ['Dynamic action', `Signals, computed state and form value listeners where cited (${daCited}/${daRows.length} f101 DAs); remaining ${daCtx} DAs mapped as page context only (e.g. P5 Expand Tree renders a flat list)`, ['frontend/src/app/pages/request-form.ts']],
   ['Validation / required item', 'Reactive form validators; Bean Validation and service checks', ['frontend/src/app/shared/rules.ts', 'backend/src/main/java/com/tcs/hr/exception/ApexMessages.java']],
-  ['LOV (static/dynamic)', 'LookupController endpoints and typed LovItem DTOs', ['backend/src/main/java/com/tcs/hr/controller/LookupController.java']],
+  ['LOV (static/dynamic)', 'LookupController (GET /api/lovs, GET /api/lovs/{name}) and typed LovItem DTOs', ['backend/src/main/java/com/tcs/hr/controller/LookupController.java']],
   ['Authentication scheme (APEX Accounts)', 'JWT login with app_users and BCrypt; in-memory token in Angular', ['backend/src/main/java/com/tcs/hr/controller/AuthController.java', 'frontend/src/app/core/session-policy.ts']],
   ['Authorization scheme / ACL roles', 'Role guards (Angular) and method/URL security (Spring)', ['backend/src/main/java/com/tcs/hr/security', 'frontend/src/app/core/session-policy.ts']],
   ['Workflow (APEX Workflow)', 'RequestWorkflowEngine + WorkflowService state machine; request_transitions table', ['backend/src/main/java/com/tcs/hr/workflow/RequestWorkflowEngine.java', 'backend/src/main/java/com/tcs/hr/workflow/WorkflowService.java']],
   ['Human task definition (APEX_APPROVAL)', 'TaskService and tasks/task_history/task_parameters tables', ['backend/src/main/java/com/tcs/hr/service/TaskService.java', 'backend/src/main/resources/db/migration/V3__task_operations.sql']],
   ['Tables (no DDL in export)', 'Reconstructed PostgreSQL DDL, Flyway V1 identical to ddl/schema.sql', ['ddl/schema.sql', 'backend/src/main/resources/db/migration/V1__init_schema.sql']],
   ['Views JOB_DETAILS_VIEW, EMP_HIERARCHY_VIEW', 'PROPOSED view DDL (A5/A18)', ['ddl/schema.sql', 'docs/schema-decisions.md']],
-  ['CONNECT BY hierarchy', 'Java traversal in EmployeeDetailsService', ['backend/src/main/java/com/tcs/hr/service/EmployeeDetailsService.java']],
+  ['CONNECT BY (P4/P5 hierarchy; P1 year series)', 'Java traversal in EmployeeDetailsService (P4/P5); PostgreSQL generate_series in DashboardService (P1)', ['backend/src/main/java/com/tcs/hr/service/EmployeeDetailsService.java', 'backend/src/main/java/com/tcs/hr/service/DashboardService.java']],
   ['JET charts, map, calendar regions', 'Plain HTML/SCSS renderers (A35)', ['frontend/src/app/pages/charts.ts', 'frontend/src/app/pages/calendar.ts', 'frontend/src/app/pages/locations.ts']],
   ['Universal Theme 42 / Redwood', 'SCSS design tokens', ['frontend/src/styles/_variables.scss']],
   ['sql/purge_tasks.sql', '@Scheduled PurgeJob, property cron, disabled by default', ['backend/src/main/java/com/tcs/hr/job/PurgeJob.java']],
@@ -179,6 +189,10 @@ ${data.readiness.map((r) => `<tr><td>${esc(r.area)}</td><td><span class="b b-${r
 <h2>5. Checks</h2>
 <table><thead><tr><th>Command</th><th>Exit</th><th>Result</th></tr></thead><tbody>
 ${data.checks.map((c) => `<tr><td><code>${esc(c.command)}</code></td><td>${esc(c.exit)}</td><td>${esc(c.result)}</td></tr>`).join('\n')}
+</tbody></table>
+<h3>Historical checks from earlier phases (not re-run in Phase 5)</h3>
+<table><thead><tr><th>Phase / PR</th><th>Command</th><th>Exit</th><th>Result</th></tr></thead><tbody>
+${(data.historicalChecks || []).map((c) => `<tr><td>${esc(c.phase)}</td><td><code>${esc(c.command)}</code></td><td>${esc(c.exit)}</td><td>${esc(c.result)}</td></tr>`).join('\n')}
 </tbody></table>
 <h3>Not run</h3>
 <table><thead><tr><th>Check</th><th>Reason</th></tr></thead><tbody>
