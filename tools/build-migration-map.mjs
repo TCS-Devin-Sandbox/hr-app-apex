@@ -17,16 +17,37 @@ const targets = new Map();
 const sourceLines = new Map();
 const usedUnits = new Set();
 const cited = new Map();
-for (const [directory, extension] of [['frontend/src/app', '.ts'], ['backend/src/main/java', '.java']]) {
+const ranges = [];
+const lineCounts = new Map();
+const lineCount = (path) => {
+  if (!lineCounts.has(path)) lineCounts.set(path, read(path).trimEnd().split(/\r?\n/).length);
+  return lineCounts.get(path);
+};
+const citation = /((?:export\/f\d+\/[\w/.-]*\/)?)([\w-]+\.(?:yaml|sql)):(\d+(?:\s*[–-]\s*\d+)?(?:\s*,\s*\d+(?:\s*[–-]\s*\d+)?)*)/g;
+const comment = /^\s*(?:\/\/|\/\*|\*|--)/;
+const sourceFiles = [['frontend/src/app', '.ts'], ['backend/src/main/java', '.java'],
+  ['backend/src/main/resources/db/migration', '.sql']];
+for (const [directory, extension] of sourceFiles) {
   for (const file of readdirSync(resolve(root, directory), { recursive: true })) {
     if (!file.endsWith(extension) || file.endsWith('.spec.ts')) continue;
     const path = `${directory}/${file}`;
-    for (const line of read(path).split('\n').filter((line) => /(?:\/\/|\*)\s*APEX:/.test(line))) {
-      for (const [, source, locations] of line.matchAll(/(export\/f\d+\/[\w/.-]+\.yaml):(\d+(?:,\d+)*)/g)) {
+    let base = '';
+    for (const text of read(path).split('\n')) {
+      if (!comment.test(text)) { base = ''; continue; }
+      for (const [, dir, name, locations] of text.matchAll(citation)) {
+        if (dir) base = dir;
+        else if (!base) continue;
+        const source = `${base}${name}`;
+        if (!source.startsWith('export/') || !statSync(resolve(root, source), { throwIfNoEntry: false })?.isFile()) continue;
         for (const location of locations.split(',')) {
-          const key = `${source}:${location}`;
-          if (!cited.has(key)) cited.set(key, new Set());
-          cited.get(key).add(path);
+          const [from, to = from] = location.split(/[–-]/).map((value) => Number(value.trim()));
+          if (from === to && from !== 1) {
+            const key = `${source}:${from}`;
+            if (!cited.has(key)) cited.set(key, new Set());
+            cited.get(key).add(path);
+          } else {
+            ranges.push({ source, from, to: from === to ? lineCount(source) : to, path });
+          }
         }
       }
     }
@@ -75,19 +96,19 @@ const direct = (row) => entries.filter(({ unit, ui }) =>
     .some((source) => match(source, row)));
 
 function details(matches, layer = 'all') {
-  const files = new Set();
+  const paths = new Set();
   const notes = new Set();
   for (const { unit, ui } of matches) {
     usedUnits.add(unit.id);
-    if (layer === 'all') unit.javaTargets.forEach((path) => files.add(path));
-    (ui?.angularTargets ?? []).forEach((path) => files.add(path));
+    if (layer === 'all') unit.javaTargets.forEach((path) => paths.add(path));
+    (ui?.angularTargets ?? []).forEach((path) => paths.add(path));
     if (layer === 'all') {
       unit.openQuestions.forEach((id) => notes.add(id));
       unit.unresolved.forEach((text) => notes.add(text));
       if (ui?.notes) notes.add(ui.notes);
     }
   }
-  return { files: [...files].map(target).join(', ') || '—', note: [...notes].join('; ') };
+  return { paths: [...paths], note: [...notes].join('; ') };
 }
 
 function exportRows(app) {
@@ -127,43 +148,111 @@ function exportRows(app) {
   return { rows, details };
 }
 
-function mapping(row, pages, recent) {
-  const matches = direct(row);
-  if (row.app === 'f102') {
-    const { files } = details(matches);
-    return [files, 'Reference only', files === '—' ? 'Not baseline (A1).' :
-      'Target is the f101 implementation (A1).'];
+const short = (source) => source.replace(/^export\/f\d+\/readable\/application\//, '');
+const blockRows = new Map();
+const exactCitations = (row) => {
+  const paths = new Set(cited.get(`${row.file}:${row.line}`) ?? []);
+  if (row.sqlLine) (cited.get(`export/${row.app}/${row.app}.sql:${row.sqlLine}`) ?? []).forEach((path) => paths.add(path));
+  (blockRows.get(row) ?? []).forEach((path) => paths.add(path));
+  return [...paths];
+};
+const rangeCitations = (row) => ranges.filter(({ source, from, to }) => source === row.file && from <= row.line && row.line <= to);
+
+function indexBlocks(rows) {
+  // A citation of an attribute line inside a component's YAML block names the innermost enclosing component.
+  const byFile = Map.groupBy(rows, (row) => row.file);
+  for (const [key, paths] of cited) {
+    const [, file, line] = /^(.*):(\d+)$/.exec(key);
+    const fileRows = byFile.get(file);
+    if (!fileRows || fileRows.some((row) => row.line === Number(line))) continue;
+    const lines = read(file).split(/\r?\n/);
+    const indent = (text) => /^\s*/.exec(text)[0].length;
+    const depth = indent(lines[Number(line) - 1] ?? '');
+    const owner = fileRows.filter((row) => row.line < Number(line) && indent(lines[row.line - 1]) < depth)
+      .sort((x, y) => y.line - x.line)[0];
+    if (!owner) continue;
+    if (!blockRows.has(owner)) blockRows.set(owner, new Set());
+    paths.forEach((path) => blockRows.get(owner).add(path));
   }
-  if (matches.length) {
-    const { files, note } = details(matches);
-    const status = matches.some(({ ui }) => ui?.status === 'blocked') ? 'Blocked' :
-      files !== '—' ? 'Mapped' : 'Reference only';
-    return [files, status, note || 'No deviation recorded on the matched manifest unit.'];
-  }
-  if (row.kind.startsWith('theme.')) {
-    const files = ['frontend/src/styles.scss', 'frontend/src/styles/_variables.scss'].map(target);
-    return [files.join(', '), 'Theme context', 'No one-for-one Universal Theme port (A39).'];
-  }
-  const citedFiles = cited.get(`${row.file}:${row.line}`);
-  if (citedFiles) {
-    return [[...citedFiles].map(target).join(', '), 'Source cited', 'Direct code citation; parity not asserted.'];
-  }
-  if (row.page) {
-    const { files } = details(pages.get(row.page) ?? [], 'ui');
-    return [files, files === '—' ? 'Unmapped' : 'Page context',
-      'Owning page only; no independent target attested.'];
-  }
-  const parent = recent.get(row.parent);
-  const related = parent ? direct(parent) : [];
-  if (related.length) {
-    const { files } = details(related);
-    return [files, files === '—' ? 'Reference only' : 'Parent context',
-      'Owning shared component only; no independent replacement attested.'];
-  }
-  return ['—', 'Unmapped', 'No direct target recorded in either manifest.'];
 }
 
+function ancestors(row, recent) {
+  const chain = [];
+  const seen = new Set();
+  for (let parent = recent.get(row.parent); parent && !seen.has(parent); parent = recent.get(parent.parent)) {
+    seen.add(parent);
+    chain.push(parent);
+  }
+  return chain;
+}
+
+function roleSchemes(row, rows) {
+  if (row.kind !== 'acl-role') return [];
+  return rows.filter((scheme) => scheme.kind === 'authorization' && scheme.app === row.app && !scheme.page
+    && (scheme.attrs ?? []).some(({ key, value }) => key === 'settings.name(s)'
+      && String(value).split(',').map((name) => name.trim()).includes(row.name)));
+}
+
+function mapping(row, pages, recent, rows) {
+  const matches = direct(row);
+  if (row.app === 'f102') {
+    const { paths } = details(matches);
+    return [paths, 'Reference only', paths.length ? 'Target is the f101 implementation (A1).' : 'Not baseline (A1).'];
+  }
+  const exact = exactCitations(row);
+  const schemes = roleSchemes(row, rows);
+  if (schemes.length) {
+    const paths = new Set(exact);
+    rangeCitations(row).forEach(({ path }) => paths.add(path));
+    const notes = new Set();
+    for (const scheme of schemes) {
+      const { paths: schemePaths, note } = details(direct(scheme));
+      [...schemePaths, ...exactCitations(scheme)].forEach((path) => paths.add(path));
+      if (note) notes.add(note);
+    }
+    const names = schemes.map((scheme) => `${scheme.name} (${short(scheme.file)}:${scheme.line})`).join(', ');
+    return [[...paths], 'Mapped', `Enforced through ${names}, which name this role. ${[...notes].join('; ')}`.trim()];
+  }
+  if (matches.length) {
+    const { paths, note } = details(matches);
+    const all = [...new Set([...paths, ...exact])];
+    const status = matches.some(({ ui }) => ui?.status === 'blocked') ? 'Blocked' :
+      all.length ? 'Mapped' : 'Reference only';
+    return [all, status, note || 'No deviation recorded on the matched manifest unit.'];
+  }
+  if (row.kind.startsWith('theme.')) {
+    return [['frontend/src/styles.scss', 'frontend/src/styles/_variables.scss', ...exact], 'Theme context',
+      'No one-for-one Universal Theme port (A39).'];
+  }
+  if (exact.length) return [exact, 'Source cited', 'Direct code citation; parity not asserted.'];
+  const chain = ancestors(row, recent);
+  const owner = chain.findIndex((parent) => direct(parent).length);
+  const citedParent = chain.slice(0, owner < 0 ? chain.length : owner).find((parent) => exactCitations(parent).length);
+  const covering = rangeCitations(row);
+  if (covering.length || citedParent) {
+    const paths = new Set(covering.map(({ path }) => path));
+    if (citedParent) exactCitations(citedParent).forEach((path) => paths.add(path));
+    const reasons = [...new Set(covering.map(({ source, from, to }) => `${short(source)}:${from}–${to}`))]
+      .map((text) => `Within cited range ${text}`);
+    if (citedParent) reasons.push(`Owning component ${citedParent.kind} ${citedParent.name} (L${citedParent.line}) is cited`);
+    return [[...paths], covering.length ? 'Range cited' : 'Parent cited', `${reasons.join('; ')}; parity not asserted.`];
+  }
+  if (row.page) {
+    const { paths } = details(pages.get(row.page) ?? [], 'ui');
+    return [paths, paths.length ? 'Page context' : 'Unmapped', 'Owning page only; no independent target attested.'];
+  }
+  const parent = owner < 0 ? undefined : chain[owner];
+  if (parent) {
+    const { paths, note } = details(direct(parent));
+    return [paths, paths.length ? 'Parent context' : 'Reference only',
+      owner > 0 && note ? note : 'Owning shared component only; no independent replacement attested.'];
+  }
+  return [[], 'Unmapped', 'No direct target recorded in either manifest.'];
+}
+
+const mapped = [];
 function render(rows) {
+  indexBlocks(rows);
   const pages = new Map(rows.filter((row) => row.kind === 'page').map((row) => [row.page, direct(row)]));
   const groups = Map.groupBy(rows, (row) => row.page ? `P${row.page} — ${row.pageName}` : 'Shared and application components');
   const tables = [];
@@ -172,7 +261,9 @@ function render(rows) {
     tables.push(`#### ${cell(title)}`, '', '| Source | Kind / component | Replacement | Status | Deviation or scope |',
       '|---|---|---|---|---|');
     for (const row of group) {
-      const [files, status, deviation] = mapping(row, pages, recent);
+      const [paths, status, deviation] = mapping(row, pages, recent, rows);
+      mapped.push({ row, paths, status, recent: new Map(recent) });
+      const files = paths.map(target).join(', ') || '—';
       const parent = row.parent && !row.page ? ` (${row.parent})` : '';
       tables.push(`| ${link(`L${row.line}`, row.file, row.line)} | ${cell(row.kind)}: ${cell(row.name || row.type || basename(row.file))}${cell(parent)} | ${files} | ${status} | ${cell(deviation)} |`);
       if (row.name) recent.set(`${row.kind}:${row.name}`, row);
@@ -182,6 +273,20 @@ function render(rows) {
   return tables.join('\n');
 }
 
+function verifyCitations() {
+  // Every f101 construct whose source line is cited by target code must name that code and not be Unmapped.
+  const problems = [];
+  for (const { row, paths, status, recent } of mapped) {
+    if (row.app !== 'f101') continue;
+    const missing = exactCitations(row).filter((path) => !paths.includes(path));
+    if (missing.length) problems.push(`${row.file}:${row.line} ${row.kind} ${row.name}: cited by ${missing.join(', ')} but not mapped to it`);
+    const covered = rangeCitations(row).length || ancestors(row, recent).some((parent) => exactCitations(parent).length);
+    if (status === 'Unmapped' && covered) problems.push(`${row.file}:${row.line} ${row.kind} ${row.name}: cited but Unmapped`);
+  }
+  if (problems.length) throw new Error(`Citation coverage failed:\n${problems.join('\n')}`);
+  return mapped.filter(({ row, status }) => row.app === 'f101' && status === 'Unmapped').length;
+}
+
 const apps = ['f101', 'f102'].map((app) => ({ app, ...exportRows(app) }));
 const job = { kind: 'job', name: 'Purge tasks', file: 'sql/purge_tasks.sql', line: 1 };
 const sections = apps.map(({ app, rows }) => `### ${app}\n\n${rows.length} export rows.\n\n${render(rows)}`);
@@ -189,8 +294,9 @@ sections.push(`### Oracle maintenance script\n\n${render([job]).replace('Shared 
 const remaining = entries.filter(({ unit }) => !usedUnits.has(unit.id));
 if (remaining.length) {
   const table = remaining.map(({ unit, ui }) => {
-    const { files, note } = details([{ unit, ui }]);
-    const status = ui?.status === 'blocked' ? 'Blocked' : files === '—' ? 'Reference only' : 'Mapped';
+    const { paths, note } = details([{ unit, ui }]);
+    const files = paths.map(target).join(', ') || '—';
+    const status = ui?.status === 'blocked' ? 'Blocked' : paths.length ? 'Mapped' : 'Reference only';
     return `| ${link(`L${unit.source.line}`, unit.source.file, unit.source.line)} | ${cell(unit.id)} | ${files} | ${status} | ${cell(note)} |`;
   });
   sections.push(['### Additional manifest citations', '',
@@ -210,6 +316,7 @@ const appendix = ['# Component mapping — nested template and plug-in metadata'
   'Generated by `node tools/build-migration-map.mjs`. See the [main component mapping](../MIGRATION.md#component-mapping).',
   '', ...appendixTables, appendixRefs, ''].join('\n');
 targets.keys().forEach((path) => verifiedTargets.add(path));
+const unmapped = verifyCitations();
 const start = migration.indexOf(marker);
 const finish = migration.indexOf(end);
 if (start < 0 || finish < start) throw new Error('Missing component mapping markers');
@@ -226,4 +333,5 @@ if (process.argv.includes('--check')) {
   writeFileSync(resolve(root, appendixPath), appendix);
 }
 console.log(`Phase 4 mapping: ${apps.map(({ app, rows, details }) => `${app} ${rows.length + details.length}`).join(', ')}; 1 purge script; ${usedUnits.size}/${backend.length} manifest units indexed.`);
+console.log(`Citations: ${cited.size} lines, ${ranges.length} ranges/files; every cited f101 construct names its citing code; ${unmapped} uncited f101 rows Unmapped.`);
 console.log(`Verified ${verifiedTargets.size} target files and declarations where applicable; ${mainLinks + linkDefinitions.size} source/target links.`);
