@@ -1,0 +1,18 @@
+flowchart LR
+  P15[p15 Requests] --> P16[p16 Request Form]
+  P17[p17 Calendar] -- SELECT --> REQ
+  P16 -- Process Form DML --> REQ[(REQUESTS)]
+  P16 -- Workflow Start --> WF{{Request Workflow}}
+  WF -- UPDATE status --> REQ
+  WF -- Manual Approval --> TASK[[Request Approval task]]
+  TASK -- details page --> P7[p7 Task Details]
+  P21[p21 Tasks] --> P7
+  P7 -- apex_approval --> TASK
+  P18[p18 Workflows] --> P19[p19 Workflow Details]
+  P19 -- apex_workflow --> WF
+  PURGE[sql/purge_tasks.sql] -- remove_development_instances --> WF
+  PURGE -- delete --> REQ
+  P2[p2 Employees] --> P3[p3 Employee Form] -- DML --> EMP[(EMPLOYEES)]
+  P22[p22 Quick Edit grid] -- DML --> EMP
+  P6[p6 Departments] --> P13[p13 Department Form] -- DML --> DEP[(DEPARTMENTS)]
+  P11[p11 Locations map] --> P14[p14 Location Form] -- DML --> LOC[(LOCATIONS)]

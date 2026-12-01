@@ -1,0 +1,44 @@
+flowchart LR
+  P1["1 Home"]
+  P2["2 Employees"]
+  P3["3 Employee Form"]
+  P4["4 Employee Hierarchy"]
+  P5["5 Employee Details"]
+  P6["6 Departments"]
+  P7["7 Task Details"]
+  P8["8 Job Titles"]
+  P9["9 Charts"]
+  P10["10 Employee Drill Down"]
+  P11["11 Locations"]
+  P13["13 Department Form"]
+  P14["14 Location Form"]
+  P15["15 Requests"]
+  P16["16 Request Form"]
+  P17["17 Calendar"]
+  P18["18 Workflows"]
+  P19["19 Workflow Form"]
+  P21["21 Tasks"]
+  P22["22 Quick Edit"]
+  P9999["9999 Login Page"]
+  MENU(["Navigation Menu"])
+  P1 --> P10
+  P2 --> P5
+  P2 --> P3
+  P4 --> P5
+  P5 --> P2
+  P6 --> P13
+  P11 --> P14
+  P15 --> P16
+  P18 --> P19
+  MENU --> P9
+  MENU --> P8
+  MENU --> P11
+  MENU --> P15
+  MENU --> P17
+  MENU --> P22
+  MENU --> P1
+  MENU --> P2
+  MENU --> P4
+  MENU --> P6
+  MENU --> P18
+  MENU --> P21
