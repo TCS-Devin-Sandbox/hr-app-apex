@@ -72,8 +72,8 @@ and deletes where specified.
 | POST | /api/requests | Request input, query submit (default false) | 201 Request | EMPLOYEE | P16 Save Only / Submit Request / P16.process-form, P16.request-workflow |
 | PUT | /api/requests/{id} | Request input, rowVersion, query submit (default false) | Request | EMPLOYEE | P16 Save Only / Submit Request / P16.process-form, P16.request-workflow |
 | DELETE | /api/requests/{id} | query rowVersion | 204 | EMPLOYEE | P16 Delete / P16.process-form |
-| GET | /api/tasks | page, size, sort, search, state, priority, outcome, initiator, actualOwner, requestId, createdFrom, createdTo | page of Task; empty for EMPLOYEE | EMPLOYEE | P21 Unified Task List / P21.page |
-| GET | /api/tasks/{id} | — | task, parameters (staticId, label, value) | MANAGER | P7 details / P7.page |
+| GET | /api/tasks | page, size, sort, search, state, priority, outcome, initiator, actualOwner, requestId, createdFrom, createdTo | page of Task; EMPLOYEE sees only tasks awaiting their information | EMPLOYEE | P21 Unified Task List / P21.page |
+| GET | /api/tasks/{id} | — | task, parameters and updatableParameters (staticId, label, value) | MANAGER or initiator while awaiting their information | P7 details / P7.page |
 | POST | /api/tasks/{id}/claim | — | message, task | MANAGER | P7 Claim / P7.claim |
 | POST | /api/tasks/{id}/release | — | message, task | MANAGER | P7 Release / P7.release |
 | POST | /api/tasks/{id}/approve | — | message, task | MANAGER | P7 Approve / P7.approve |
@@ -82,10 +82,20 @@ and deletes where specified.
 | POST | /api/tasks/{id}/priority | priority (1–5) | message, task | ADMIN | P7 Change Priority / P7.change-priority |
 | POST | /api/tasks/{id}/due-date | dueOn (null clears) | message, task | ADMIN | P7 Change Due Date / P7.change-due-date |
 | POST | /api/tasks/{id}/cancel | — | message, task | ADMIN | P7 Cancel Task / P7.cancel-task |
-| GET | /api/tasks/{id}/comments | — | commentId, taskId, text, createdBy, createdOn | MANAGER | P7 Comments / P7.page |
+| POST | /api/tasks/{id}/request-information | optional text (max 4000) | Information requested; task | task owner | P7 Request Information |
+| POST | /api/tasks/{id}/submit-information | optional text (max 4000) | Information submitted; task | task initiator | P7 Submit Information |
+| POST | /api/tasks/{id}/invite-participant | newPotentialOwner | Participant {newPotentialOwner} added to task as potential owner; task | ADMIN | P7 Invite Participant |
+| POST | /api/tasks/{id}/remove-participant | potentialOwner | Participant {potentialOwner} removed from task.; task | ADMIN | P7 Remove Participant |
+| POST | /api/tasks/{id}/update-parameter | parameter (static ID), newValue (max 100) | Parameter updated; task | ADMIN or task owner | P7 Update Parameter |
+| GET | /api/tasks/{id}/comments | — | commentId, taskId, text, createdBy, createdOn | MANAGER or initiator while awaiting their information | P7 Comments / P7.page |
 | POST | /api/tasks/{id}/comments | text | 201 commentId, taskId, text, createdBy, createdOn | MANAGER | P7 Comments / P7.page |
 | GET | /api/tasks/{id}/history | — | TaskHistory | MANAGER | P7 History / P7.page |
 | GET | /api/tasks/{id}/delegates | — | display, value | MANAGER | P7 Delegate LOV / P7.delegate |
+
+Request Information pauses approval in `INFORMATION_REQUESTED` without changing the request status or actual owner.
+Submit Information returns the task to `ASSIGNED`. Nonblank information text is trimmed and stored as a task comment.
+Participant edits change only the task's potential-owner set, not its actual owner. Only parameters marked updatable can
+be changed; none in the exported Request Approval task is updatable. Renew Task is pending (A12).
 | GET | /api/workflows | page, size, sort, search, state, initiator, type, requestId, createdFrom, createdTo | page of Workflow | ADMIN | P18 Workflow Console / P18.page |
 | GET | /api/workflows/{id} | — | workflow, activities, variables, parameters, history | ADMIN | P19 Workflow Form / P19.page |
 | GET | /api/workflows/{id}/activities/{activityId}/audit | — | Audit | ADMIN | P19 Activity Audit / P19.page |

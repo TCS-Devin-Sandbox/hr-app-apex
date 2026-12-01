@@ -24,13 +24,13 @@ The f101 baseline and outstanding decisions are documented in DISCOVERY.md. A pa
 | P7.delegate | export/f101/readable/application/pages/p00007.yaml:4191 | ✅ | Backend behavior available; rendering stays in the frontend. |
 | P7.change-priority | export/f101/readable/application/pages/p00007.yaml:4218 | ✅ | Backend behavior available; rendering stays in the frontend. |
 | P7.change-due-date | export/f101/readable/application/pages/p00007.yaml:4245 | ✅ | Backend behavior available; rendering stays in the frontend. |
-| P7.request-information | export/f101/readable/application/pages/p00007.yaml:4272 | ❌ | Not ported; legacy operation needs owner confirmation (A12). |
-| P7.submit-information | export/f101/readable/application/pages/p00007.yaml:4299 | ❌ | Not ported; legacy operation needs owner confirmation (A12). |
-| P7.invite-participant | export/f101/readable/application/pages/p00007.yaml:4326 | ❌ | Not ported; legacy operation needs owner confirmation (A12). |
-| P7.remove-participant | export/f101/readable/application/pages/p00007.yaml:4353 | ❌ | Not ported; legacy operation needs owner confirmation (A12). |
+| P7.request-information | export/f101/readable/application/pages/p00007.yaml:4272 | ⚠️ | Exported operation with application-side guards and persistence; no APEX runtime (A12). |
+| P7.submit-information | export/f101/readable/application/pages/p00007.yaml:4299 | ⚠️ | Exported operation with application-side guards and persistence; no APEX runtime (A12). |
+| P7.invite-participant | export/f101/readable/application/pages/p00007.yaml:4326 | ⚠️ | Exported operation with application-side guards and persistence; no APEX runtime (A12). |
+| P7.remove-participant | export/f101/readable/application/pages/p00007.yaml:4353 | ⚠️ | Exported operation with application-side guards and persistence; no APEX runtime (A12). |
 | P7.cancel-task | export/f101/readable/application/pages/p00007.yaml:4380 | ✅ | Backend behavior available; rendering stays in the frontend. |
-| P7.renew-task | export/f101/readable/application/pages/p00007.yaml:4406 | ❌ | Not ported; legacy operation needs owner confirmation (A12). |
-| P7.update-parameter | export/f101/readable/application/pages/p00007.yaml:4433 | ❌ | Not ported; legacy operation needs owner confirmation (A12). |
+| P7.renew-task | export/f101/readable/application/pages/p00007.yaml:4406 | ❌ | Pending: no Expired/Errored task lifecycle or renewal deadline in the active definition (A12). |
+| P7.update-parameter | export/f101/readable/application/pages/p00007.yaml:4433 | ⚠️ | Exported operation with application-side guards and persistence; no APEX runtime (A12). |
 | P7.set-success-message | export/f101/readable/application/pages/p00007.yaml:4461 | ➖ | Frontend presentation / APEX session UI only. |
 | P7.close-dialog | export/f101/readable/application/pages/p00007.yaml:4482 | ➖ | Frontend presentation / APEX session UI only. |
 | P8.page | export/f101/readable/application/pages/p00008.yaml:3 | ⚠️ | Uses the proposed reconstructed view (A5). |
@@ -341,13 +341,13 @@ The f101 baseline and outstanding decisions are documented in DISCOVERY.md. A pa
 | export/f101/readable/application/pages/p00007.yaml:4191 | process | Delegate | P7.delegate | ✅ | Backend behavior available; rendering stays in the frontend. |
 | export/f101/readable/application/pages/p00007.yaml:4218 | process | Change Priority | P7.change-priority | ✅ | Backend behavior available; rendering stays in the frontend. |
 | export/f101/readable/application/pages/p00007.yaml:4245 | process | Change Due Date | P7.change-due-date | ✅ | Backend behavior available; rendering stays in the frontend. |
-| export/f101/readable/application/pages/p00007.yaml:4272 | process | Request Information | P7.request-information | ❌ | Not ported; legacy operation needs owner confirmation (A12). |
-| export/f101/readable/application/pages/p00007.yaml:4299 | process | Submit Information | P7.submit-information | ❌ | Not ported; legacy operation needs owner confirmation (A12). |
-| export/f101/readable/application/pages/p00007.yaml:4326 | process | Invite Participant | P7.invite-participant | ❌ | Not ported; legacy operation needs owner confirmation (A12). |
-| export/f101/readable/application/pages/p00007.yaml:4353 | process | Remove Participant | P7.remove-participant | ❌ | Not ported; legacy operation needs owner confirmation (A12). |
+| export/f101/readable/application/pages/p00007.yaml:4272 | process | Request Information | P7.request-information | ⚠️ | Exported operation with application-side guards and persistence; no APEX runtime (A12). |
+| export/f101/readable/application/pages/p00007.yaml:4299 | process | Submit Information | P7.submit-information | ⚠️ | Exported operation with application-side guards and persistence; no APEX runtime (A12). |
+| export/f101/readable/application/pages/p00007.yaml:4326 | process | Invite Participant | P7.invite-participant | ⚠️ | Exported operation with application-side guards and persistence; no APEX runtime (A12). |
+| export/f101/readable/application/pages/p00007.yaml:4353 | process | Remove Participant | P7.remove-participant | ⚠️ | Exported operation with application-side guards and persistence; no APEX runtime (A12). |
 | export/f101/readable/application/pages/p00007.yaml:4380 | process | Cancel Task | P7.cancel-task | ✅ | Backend behavior available; rendering stays in the frontend. |
-| export/f101/readable/application/pages/p00007.yaml:4406 | process | Renew Task | P7.renew-task | ❌ | Not ported; legacy operation needs owner confirmation (A12). |
-| export/f101/readable/application/pages/p00007.yaml:4433 | process | Update Parameter | P7.update-parameter | ❌ | Not ported; legacy operation needs owner confirmation (A12). |
+| export/f101/readable/application/pages/p00007.yaml:4406 | process | Renew Task | P7.renew-task | ❌ | Pending: no Expired/Errored task lifecycle or renewal deadline in the active definition (A12). |
+| export/f101/readable/application/pages/p00007.yaml:4433 | process | Update Parameter | P7.update-parameter | ⚠️ | Exported operation with application-side guards and persistence; no APEX runtime (A12). |
 | export/f101/readable/application/pages/p00007.yaml:4461 | process | Set Success Message | P7.set-success-message | ➖ | Frontend presentation / APEX session UI only. |
 | export/f101/readable/application/pages/p00007.yaml:4482 | process | Close Dialog | P7.close-dialog | ➖ | Frontend presentation / APEX session UI only. |
 | export/f101/readable/application/pages/p00007.yaml:4508 | branch | Reload Dialog | P7.page | — | See parent unit; no independent backend target verified. |
@@ -1281,13 +1281,13 @@ The f101 baseline and outstanding decisions are documented in DISCOVERY.md. A pa
 | export/f102/readable/application/pages/p00007.yaml:4191 | process | Delegate | P7.delegate | ✅ | Backend behavior available; rendering stays in the frontend. |
 | export/f102/readable/application/pages/p00007.yaml:4218 | process | Change Priority | P7.change-priority | ✅ | Backend behavior available; rendering stays in the frontend. |
 | export/f102/readable/application/pages/p00007.yaml:4245 | process | Change Due Date | P7.change-due-date | ✅ | Backend behavior available; rendering stays in the frontend. |
-| export/f102/readable/application/pages/p00007.yaml:4272 | process | Request Information | P7.request-information | ❌ | Not ported; legacy operation needs owner confirmation (A12). |
-| export/f102/readable/application/pages/p00007.yaml:4299 | process | Submit Information | P7.submit-information | ❌ | Not ported; legacy operation needs owner confirmation (A12). |
-| export/f102/readable/application/pages/p00007.yaml:4326 | process | Invite Participant | P7.invite-participant | ❌ | Not ported; legacy operation needs owner confirmation (A12). |
-| export/f102/readable/application/pages/p00007.yaml:4353 | process | Remove Participant | P7.remove-participant | ❌ | Not ported; legacy operation needs owner confirmation (A12). |
+| export/f102/readable/application/pages/p00007.yaml:4272 | process | Request Information | P7.request-information | ⚠️ | Exported operation with application-side guards and persistence; no APEX runtime (A12). |
+| export/f102/readable/application/pages/p00007.yaml:4299 | process | Submit Information | P7.submit-information | ⚠️ | Exported operation with application-side guards and persistence; no APEX runtime (A12). |
+| export/f102/readable/application/pages/p00007.yaml:4326 | process | Invite Participant | P7.invite-participant | ⚠️ | Exported operation with application-side guards and persistence; no APEX runtime (A12). |
+| export/f102/readable/application/pages/p00007.yaml:4353 | process | Remove Participant | P7.remove-participant | ⚠️ | Exported operation with application-side guards and persistence; no APEX runtime (A12). |
 | export/f102/readable/application/pages/p00007.yaml:4380 | process | Cancel Task | P7.cancel-task | ✅ | Backend behavior available; rendering stays in the frontend. |
-| export/f102/readable/application/pages/p00007.yaml:4406 | process | Renew Task | P7.renew-task | ❌ | Not ported; legacy operation needs owner confirmation (A12). |
-| export/f102/readable/application/pages/p00007.yaml:4433 | process | Update Parameter | P7.update-parameter | ❌ | Not ported; legacy operation needs owner confirmation (A12). |
+| export/f102/readable/application/pages/p00007.yaml:4406 | process | Renew Task | P7.renew-task | ❌ | Pending: no Expired/Errored task lifecycle or renewal deadline in the active definition (A12). |
+| export/f102/readable/application/pages/p00007.yaml:4433 | process | Update Parameter | P7.update-parameter | ⚠️ | Exported operation with application-side guards and persistence; no APEX runtime (A12). |
 | export/f102/readable/application/pages/p00007.yaml:4461 | process | Set Success Message | P7.set-success-message | ➖ | Frontend presentation / APEX session UI only. |
 | export/f102/readable/application/pages/p00007.yaml:4482 | process | Close Dialog | P7.close-dialog | ➖ | Frontend presentation / APEX session UI only. |
 | export/f102/readable/application/pages/p00007.yaml:4508 | branch | Reload Dialog | P7.page | — | Comparison source; no independent f102 port (A1). |

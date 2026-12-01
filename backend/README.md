@@ -24,7 +24,7 @@ mvn -f backend/pom.xml spring-boot:run
   `HR_ADMIN` (ADMIN), `ALICE` and `HR_DEV` (MANAGER), `EMPLOYEE` (EMPLOYEE).
   `HR_DEV` uses `DEV_HR_DEV_PASSWORD`. Do not activate the dev profile in production.
 - For an empty database, leave `SPRING_FLYWAY_BASELINE_ON_MIGRATE` unset to apply
-  both V1 and V2. Never baseline an unverified schema.
+  all migrations. Never baseline an unverified schema.
 
 ### Configuration (environment variables)
 
@@ -104,7 +104,7 @@ The feature slices add their endpoints below (one section per slice, each slice 
 
 ### dashboard-reporting
 
-Read-only; every authenticated role (DISCOVERY 5.3: pages 1, 9, 10, 17 are open to all). Package `com.hrapp.dashboard`.
+Read-only (DISCOVERY 5.3: pages 1, 9, 10, 17 are open to all).
 Chart endpoints return a plain JSON array (they are complete result sets, not lists to page through).
 
 | Method | Path | Legacy origin | Response |
@@ -155,7 +155,7 @@ Assumptions of this slice:
 
 All routes need a Bearer token and are open to every role (ADMIN, MANAGER, EMPLOYEE): DISCOVERY 5.3 gives
 all authenticated users read and write access to employees, departments and locations, so no route
-answers 403. Package `com.hrapp.hr`.
+answers 403.
 
 | Method and path | Legacy page | Notes |
 |---|---|---|
@@ -207,7 +207,7 @@ Assumptions (hr-crud), referencing `DISCOVERY.md`:
 ### requests-workflow
 
 All paths follow DISCOVERY 12.4; roles follow the permission matrix of DISCOVERY 5.3. Code and tests
-live in `com.hrapp.requests`.
+are organized by layer under `com.tcs.hr`.
 
 **Requests** (pages 15, 16) — every authenticated role, all requests, no owner filter (S2, S8)
 
@@ -288,36 +288,10 @@ Assumptions of this slice (R = requests-workflow):
 
 ## Conventions for feature slices (CONTRIBUTING)
 
-Three slices are built in parallel on top of the scaffold. Everything is discovered by component
-scanning; there is no central list to register a controller, a service or a scheduled job in.
-
-### Layout and ownership
-
-```
-src/main/java/com/hrapp/
-  HrApplication.java        scaffold  - do not edit
-  auth/                     scaffold  - login, /api/auth/me
-  common/                   scaffold  - security, error, paging, config, util
-  domain/                   scaffold  - entity/ (one per table and view), repository/, RequestStatus
-  dashboard/                slice dashboard-reporting
-  hr/                       slice hr-crud
-  requests/                 slice requests-workflow
-src/test/java/com/hrapp/
-  support/                  scaffold  - AbstractIntegrationTest, TestDatabase
-  dashboard/ | hr/ | requests/   tests of the slice, same package names as main
-```
-
-- Work only inside your slice package (sub-packages are fine), in main and in test.
-- Do not edit `common/`, `auth/`, `domain/`, `support/`, `pom.xml` or `SecurityConfig`. If something
-  is missing, add it in your own package (for example a repository interface with extra query
-  methods, or a projection) instead of changing a shared file. If a shared file really has to
-  change, keep the change additive and say so in your hand-over notes.
-- `application.yml` has one pre-registered block per slice (`hr.dashboard`, `hr.crud`, `hr.purge`);
-  add keys only inside your block and bind them with a `@ConfigurationProperties` record in your
-  package (`@ConfigurationPropertiesScan` is on).
-- In this README, edit only your own subsection under "Endpoints". Assumptions go in a section
-  "Assumptions" of your hand-over notes, referencing `DISCOVERY.md`.
-- Never add DDL, Flyway/Liquibase or `ddl-auto` changes; never edit `ddl/`, `export/` or `sql/`.
+Source lives under `backend/src/main/java/com/tcs/hr/`, with tests under
+`backend/src/test/java/com/tcs/hr/`. See [backend conventions](CONVENTIONS.md)
+for package responsibilities and [the API contract](../docs/api-contract.md) for
+the supported endpoints.
 
 ### Adding an endpoint
 
@@ -357,7 +331,7 @@ src/test/java/com/hrapp/
 
 | Need | Use |
 |---|---|
-| Tables and views | `com.hrapp.domain.entity.*` and `com.hrapp.domain.repository.*` (`JpaRepository` + `JpaSpecificationExecutor`). Foreign keys are plain id fields (`departmentId`), with a read-only lazy association next to them (`department`) for joins, sorting and filtering |
+| Tables and views | `com.tcs.hr.domain.*` and `com.tcs.hr.repository.*` (`JpaRepository` + `JpaSpecificationExecutor`). Foreign keys are plain id fields (`departmentId`), with a read-only lazy association next to them (`department`) for joins, sorting and filtering |
 | Request status | `RequestStatus` (`dbValue()` is the legacy spelling stored in `requests.status`, e.g. `Under Review`); transitions are rows of `request_status_transitions` |
 | Database time | `DbClock.now()` / `today()` (the legacy code uses `SYSDATE` / `LOCALTIMESTAMP`) |
 | Lost-update check of APEX forms | `RowVersion.of(values...)` returned to the client and `RowVersion.check(sent, current)` (409) |

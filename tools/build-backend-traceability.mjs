@@ -30,7 +30,7 @@ const pages = {
   22: ['EmployeeController EmployeeGridRow', 'EmployeeBatchIT EmployeeIT', 'A19 A20 A21'],
   9999: ['AuthController', 'AuthIT', 'A2'],
 };
-const omitted = /request-information|submit-information|invite-participant|remove-participant|renew-task|update-parameter/;
+const taskOperations = /^P7\.(request-information|submit-information|invite-participant|remove-participant|remove-participaint|update-parameter)$/;
 const uiOnly = /close-dialog|set-success-message|username-cookie|clear-page-s-cache|^THEME/;
 const workflow = ['WorkflowService TransitionTable', 'RequestIT TaskIT WorkflowRulesTest TransitionTableTest', 'A1 A8 A17 A20'];
 const lov = ['LookupController', 'LookupIT', 'A13'];
@@ -45,7 +45,9 @@ const deviation = {
 function classify(u) {
   const page = u.id.match(/^P(\d+)\./)?.[1];
   if (uiOnly.test(u.id) || page === '0') return [null, 'Frontend presentation / APEX session UI only.'];
-  if (omitted.test(u.id)) return [null, 'Not ported; legacy operation needs owner confirmation (A12).'];
+  if (u.id === 'P7.renew-task') return [null, 'Pending: no Expired/Errored task lifecycle or renewal deadline in the active definition (A12).'];
+  if (taskOperations.test(u.id)) return [['TaskController TaskService TaskPolicy', 'TaskIT', 'A2 A10 A12 A20'],
+    'Exported operation with application-side guards and persistence; no APEX runtime (A12).'];
   if (u.id.startsWith('WF.') && /version-(1-4|1-2|1-1)$/.test(u.id)) {
     return [null, 'Not ported: f101 active 1.3 is the baseline (A1/A8).'];
   }
@@ -72,7 +74,7 @@ const rows = [];
 const esc = text => String(text ?? '').replaceAll('|', '\\|').replaceAll('\n', ' ');
 for (const u of manifest.units) {
   const [targets, note] = classify(u);
-  const mark = targets ? (note ? '⚠️' : '✅') : (omitted.test(u.id) || u.id.startsWith('WF.') ? '❌' : '➖');
+  const mark = targets ? (note ? '⚠️' : '✅') : (u.id === 'P7.renew-task' || u.id.startsWith('WF.') ? '❌' : '➖');
   const detail = note ?? 'Backend behavior available; rendering stays in the frontend.';
   if (targets) {
     const [java, tests, ids = ''] = targets;

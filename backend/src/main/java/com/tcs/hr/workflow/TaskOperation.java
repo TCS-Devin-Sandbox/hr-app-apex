@@ -1,0 +1,7 @@
+package com.tcs.hr.workflow;
+
+/** Operations of pages 21 and 7 that are ported. */
+public enum TaskOperation {
+    CLAIM, RELEASE, APPROVE, REJECT, DELEGATE, SET_PRIORITY, SET_DUE_DATE, CANCEL, COMMENT,
+    REQUEST_INFORMATION, SUBMIT_INFORMATION, INVITE_PARTICIPANT, REMOVE_PARTICIPANT, UPDATE_PARAMETER
+}

@@ -1,0 +1,396 @@
+package com.tcs.hr.service;
+
+import com.tcs.hr.domain.AppUser;
+import com.tcs.hr.domain.Task;
+import com.tcs.hr.domain.TaskComment;
+import com.tcs.hr.domain.TaskHistory;
+import com.tcs.hr.domain.TaskParameter;
+import com.tcs.hr.domain.WorkflowInstance;
+import com.tcs.hr.dto.PageQuery;
+import com.tcs.hr.dto.PageResponse;
+import com.tcs.hr.dto.TaskDtos.CommentDto;
+import com.tcs.hr.dto.TaskDtos.DelegateDto;
+import com.tcs.hr.dto.TaskDtos.HistoryDto;
+import com.tcs.hr.dto.TaskDtos.ParameterDto;
+import com.tcs.hr.dto.TaskDtos.TaskActionResult;
+import com.tcs.hr.dto.TaskDtos.TaskDetailDto;
+import com.tcs.hr.dto.TaskDtos.TaskDto;
+import com.tcs.hr.exception.BadRequestException;
+import com.tcs.hr.exception.ConflictException;
+import com.tcs.hr.exception.NotFoundException;
+import com.tcs.hr.repository.AppUserRepository;
+import com.tcs.hr.repository.TaskCommentRepository;
+import com.tcs.hr.repository.TaskHistoryRepository;
+import com.tcs.hr.repository.TaskParameterRepository;
+import com.tcs.hr.repository.TaskRepository;
+import com.tcs.hr.repository.WorkflowInstanceRepository;
+import com.tcs.hr.security.AuthenticatedUser;
+import com.tcs.hr.security.Role;
+import com.tcs.hr.support.SortSpec;
+import com.tcs.hr.support.Specs;
+import com.tcs.hr.workflow.RequestWorkflowEngine;
+import com.tcs.hr.workflow.TaskOperation;
+import com.tcs.hr.workflow.TaskPolicy;
+import com.tcs.hr.workflow.WorkflowRules;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Pages 21 (Tasks) and 7 (Task Details): the approval task "Request Approval".
+ * Life cycle: UNASSIGNED -> (claim) ASSIGNED -> (approve / reject) COMPLETED; release returns to
+ * UNASSIGNED; cancel ends as CANCELLED (DISCOVERY 4.4).
+ */
+@Service
+public class TaskService {
+
+    /** P21_SORT_BY default DUE_ON = "priority asc, due_on asc nulls last"; CREATED_ON = sort=createdOn,desc. */
+    static final SortSpec SORT = SortSpec.of("taskId", "subject", "state", "priority", "dueOn", "createdOn",
+            "lastUpdatedOn", "initiator", "actualOwner", "outcome").defaultSort("priority,asc", "dueOn,asc", "taskId,asc");
+
+    private static final List<String> PARAMETER_ORDER = List.of("EMPLOYEE", "REASON", "START_DATE", "END_DATE");
+    // APEX: task_definitions.yaml:97–150. ASSUMPTION: A2, A10. Named default owners; invites must map to enabled approver accounts.
+    private static final Set<String> DEFAULT_POTENTIAL_OWNERS = Set.of("ALICE", "HR_DEV", "HR_ADMIN");
+
+    private final TaskRepository tasks;
+    private final TaskParameterRepository parameters;
+    private final TaskCommentRepository comments;
+    private final TaskHistoryRepository history;
+    private final WorkflowInstanceRepository instances;
+    private final AppUserRepository users;
+    private final RequestWorkflowEngine workflow;
+    private final JdbcTemplate jdbc;
+
+    public TaskService(TaskRepository tasks, TaskParameterRepository parameters, TaskCommentRepository comments,
+            TaskHistoryRepository history, WorkflowInstanceRepository instances, AppUserRepository users,
+            RequestWorkflowEngine workflow, JdbcTemplate jdbc) {
+        this.tasks = tasks;
+        this.parameters = parameters;
+        this.comments = comments;
+        this.history = history;
+        this.instances = instances;
+        this.users = users;
+        this.workflow = workflow;
+        this.jdbc = jdbc;
+    }
+
+    /** Managers and admins see the console; an Employee sees tasks awaiting their information (A12). */
+    @Transactional(readOnly = true)
+    public PageResponse<TaskDto> list(PageQuery query, AuthenticatedUser user, List<String> state,
+            List<Integer> priority, List<String> outcome, List<String> initiator, List<String> type,
+            List<String> category, String actualOwner, Long requestId, LocalDateTime createdFrom,
+            LocalDateTime createdTo, LocalDateTime dueFrom, LocalDateTime dueTo) {
+        Sort sort = query.toSort(SORT);
+        Specification<Task> spec = Specs.<Task>in("state", state)
+                .and(Specs.in("priority", priority))
+                .and(Specs.in("outcome", outcome))
+                .and(Specs.in("initiator", initiator))
+                .and(Specs.in("taskType", type))
+                .and(Specs.in("taskDefName", category))
+                .and(Specs.eq("actualOwner", actualOwner == null ? null : actualOwner.toUpperCase()))
+                .and(Specs.eq("requestId", requestId))
+                .and(Specs.between("createdOn", createdFrom, createdTo))
+                .and(Specs.between("dueOn", dueFrom, dueTo))
+                .and(Specs.contains(query.searchText(), "subject", "taskDefName", "initiator", "actualOwner", "state",
+                        "outcome"));
+        if (!user.role().includes(Role.MANAGER)) {
+            spec = spec.and(Specs.eq("initiator", user.username()))
+                    .and(Specs.eq("state", TaskPolicy.INFORMATION_REQUESTED));
+        }
+        Page<Task> page = tasks.findAll(spec, org.springframework.data.domain.PageRequest.of(query.pageIndex(),
+                query.pageSize(), sort));
+        Map<Long, String> workflowStates = instances.findAllById(page.getContent().stream().map(Task::getWorkflowId)
+                        .filter(Objects::nonNull).collect(Collectors.toSet())).stream()
+                .collect(Collectors.toMap(WorkflowInstance::getWorkflowId, WorkflowInstance::getState));
+        return PageResponse.of(page, t -> TaskDto.from(t, allowed(t, user, workflowStates.get(t.getWorkflowId()))));
+    }
+
+    @Transactional(readOnly = true)
+    public TaskDetailDto get(Long id, AuthenticatedUser user) {
+        Task task = readableTask(id, user);
+        List<TaskParameter> taskParams = parameters.findAll(Specs.eq("taskId", id));
+        List<ParameterDto> params = taskParams.stream()
+                .filter(TaskParameter::isVisible)
+                .sorted(java.util.Comparator.comparingInt((TaskParameter p) -> {
+                    int i = PARAMETER_ORDER.indexOf(p.getParamStaticId());
+                    return i < 0 ? PARAMETER_ORDER.size() : i;
+                }).thenComparing(TaskParameter::getParamStaticId))
+                .map(ParameterDto::from).toList();
+        TaskDto taskDto = dto(task, user);
+        List<ParameterDto> updatable = taskDto.allowedOperations().contains(TaskOperation.UPDATE_PARAMETER)
+                ? taskParams.stream().filter(TaskParameter::isUpdatable)
+                        .sorted(java.util.Comparator.comparing(TaskParameter::getParamStaticId)).map(ParameterDto::from).toList()
+                : List.of();
+        return new TaskDetailDto(taskDto, params, updatable);
+    }
+
+    @Transactional(readOnly = true)
+    public List<CommentDto> comments(Long id, AuthenticatedUser user) {
+        readableTask(id, user);
+        return comments.findAll(Specs.<TaskComment>eq("taskId", id), Sort.by("createdOn", "commentId")).stream()
+                .map(CommentDto::from).toList();
+    }
+
+    private Task readableTask(Long id, AuthenticatedUser user) {
+        return user.role().includes(Role.MANAGER) ? find(id)
+                : tasks.findById(id).filter(t -> user.username().equalsIgnoreCase(t.getInitiator())
+                        && TaskPolicy.INFORMATION_REQUESTED.equals(t.getState()))
+                        .orElseThrow(() -> new AccessDeniedException("Access denied"));
+    }
+
+    @Transactional(readOnly = true)
+    public List<HistoryDto> history(Long id) {
+        find(id);
+        return history.findAll(Specs.<TaskHistory>eq("taskId", id), Sort.by("eventTimestamp", "historyId")).stream()
+                .map(HistoryDto::from).toList();
+    }
+
+    /** {@code apex_approval.get_task_delegates}: the other potential owners, i.e. enabled MANAGER and ADMIN users. */
+    @Transactional(readOnly = true)
+    public List<DelegateDto> delegates(Long id) {
+        return delegatesOf(find(id));
+    }
+
+    @Transactional
+    public TaskActionResult claim(Long id, AuthenticatedUser user) {
+        Task task = lock(id);
+        require(task, user, TaskOperation.CLAIM);
+        assign(task, user.username());
+        event(task, "CLAIM", "Task claimed by " + user.username(), user);
+        return result("Task claimed", task, user);
+    }
+
+    @Transactional
+    public TaskActionResult release(Long id, AuthenticatedUser user) {
+        Task task = lock(id);
+        require(task, user, TaskOperation.RELEASE);
+        task.setActualOwner(null);
+        task.setState(TaskPolicy.UNASSIGNED);
+        event(task, "RELEASE", "Task released by " + user.username(), user);
+        return result("Task released - can now be claimed by others", task, user);
+    }
+
+    @Transactional
+    public TaskActionResult approve(Long id, AuthenticatedUser user) {
+        return complete(id, user, TaskOperation.APPROVE, WorkflowRules.OUTCOME_APPROVED, "Task approved");
+    }
+
+    @Transactional
+    public TaskActionResult reject(Long id, AuthenticatedUser user) {
+        return complete(id, user, TaskOperation.REJECT, WorkflowRules.OUTCOME_REJECTED, "Task rejected");
+    }
+
+    @Transactional
+    public TaskActionResult delegate(Long id, String newOwner, AuthenticatedUser user) {
+        Task task = lock(id);
+        require(task, user, TaskOperation.DELEGATE);
+        String owner = newOwner.trim().toUpperCase();
+        if (delegatesOf(task).stream().noneMatch(d -> d.value().equals(owner))) {
+            throw BadRequestException.field("newOwner", owner + " is not a potential owner of this task");
+        }
+        assign(task, owner);
+        event(task, "DELEGATE", "Task delegated to " + owner + " by " + user.username(), user);
+        return result("Task delegated to " + owner, task, user);
+    }
+
+    @Transactional
+    public TaskActionResult setPriority(Long id, int priority, AuthenticatedUser user) {
+        Task task = lock(id);
+        require(task, user, TaskOperation.SET_PRIORITY);
+        int old = task.getPriority();
+        task.setPriority(priority);
+        event(task, "SET_PRIORITY", "Task priority changed from " + old + " to " + priority, user);
+        return result("Task priority changed", task, user);
+    }
+
+    @Transactional
+    public TaskActionResult setDueDate(Long id, LocalDateTime dueOn, AuthenticatedUser user) {
+        Task task = lock(id);
+        require(task, user, TaskOperation.SET_DUE_DATE);
+        task.setDueOn(dueOn);
+        event(task, "SET_DUE_DATE", dueOn == null ? "Task due date removed" : "Task due date set to " + dueOn, user);
+        return result("Task due date updated", task, user);
+    }
+
+    /** The task ends as CANCELLED; the workflow stays ACTIVE at "Manual Approval" and the request stays Under Review (W6). */
+    @Transactional
+    public TaskActionResult cancel(Long id, AuthenticatedUser user) {
+        Task task = lock(id);
+        require(task, user, TaskOperation.CANCEL);
+        task.setState(TaskPolicy.CANCELLED);
+        event(task, "CANCEL", "Task canceled by " + user.username(), user);
+        return result("Task canceled", task, user);
+    }
+
+    // APEX: export/f101/readable/application/pages/p00007.yaml:2173–2268,4272–4324
+    @Transactional
+    public TaskActionResult requestInformation(Long id, String message, AuthenticatedUser user) {
+        Task task = lock(id);
+        require(task, user, TaskOperation.REQUEST_INFORMATION);
+        return information(task, message, TaskPolicy.INFORMATION_REQUESTED, TaskOperation.REQUEST_INFORMATION,
+                "Information requested", user);
+    }
+
+    @Transactional
+    public TaskActionResult submitInformation(Long id, String message, AuthenticatedUser user) {
+        Task task = lock(id);
+        if (!user.username().equalsIgnoreCase(task.getInitiator())) {
+            throw new AccessDeniedException("Access denied");
+        }
+        require(task, user, TaskOperation.SUBMIT_INFORMATION);
+        return information(task, message, TaskPolicy.ASSIGNED, TaskOperation.SUBMIT_INFORMATION,
+                "Information submitted", user);
+    }
+
+    private TaskActionResult information(Task task, String message, String state, TaskOperation operation,
+            String success, AuthenticatedUser user) {
+        task.setState(state);
+        if (message != null && !message.isBlank()) {
+            storeComment(task, message.strip(), user);
+        }
+        event(task, operation.name(), success, user);
+        return result(success, task, user);
+    }
+
+    // APEX: export/f101/readable/application/pages/p00007.yaml:2987,3026,4326–4378
+    @Transactional
+    public TaskActionResult changeParticipant(Long id, String participant, boolean invite, AuthenticatedUser user) {
+        Task task = lock(id);
+        TaskOperation operation = invite ? TaskOperation.INVITE_PARTICIPANT : TaskOperation.REMOVE_PARTICIPANT;
+        require(task, user, operation);
+        String name = participant == null ? "" : participant.strip().toUpperCase(Locale.ROOT);
+        if (invite && users.findByUsername(name).filter(a -> a.isEnabled() && a.getRole().includes(Role.MANAGER)).isEmpty()) {
+            throw new ConflictException("Unknown or ineligible approver: " + name);
+        }
+        if (invite ? potentialOwner(task, name)
+                : !potentialOwner(task, name) || name.equalsIgnoreCase(task.getActualOwner())) {
+            throw new ConflictException(invite ? "Already a potential owner: " + name : "Not a removable potential owner: " + name);
+        }
+        task.getPotentialOwnerOverrides().put(name, invite);
+        String message = "Participant " + name + (invite ? " added to task as potential owner" : " removed from task.");
+        event(task, operation.name(), message, user);
+        return result(message, task, user);
+    }
+
+    // APEX: export/f101/readable/application/pages/p00007.yaml:2410–2456,4067–4087,4433–4459
+    @Transactional
+    public TaskActionResult updateParameter(Long id, String parameter, String value, AuthenticatedUser user) {
+        Task task = lock(id);
+        require(task, user, TaskOperation.UPDATE_PARAMETER);
+        TaskParameter row = (parameter == null ? java.util.Optional.<TaskParameter>empty()
+                : parameters.findById(new TaskParameter.Key(id, parameter)))
+                .filter(TaskParameter::isUpdatable)
+                .orElseThrow(() -> new ConflictException("Parameter is not updatable: " + parameter));
+        row.setParamValue(value.strip());
+        event(task, "UPDATE_PARAMETER", "Parameter updated", user);
+        return result("Parameter updated", task, user);
+    }
+
+    @Transactional
+    public CommentDto addComment(Long id, String text, AuthenticatedUser user) {
+        Task task = find(id);
+        TaskComment comment = storeComment(task, text, user);
+        event(task, "COMMENT", "Comment added by " + user.username(), user);
+        return CommentDto.from(comment);
+    }
+
+    private TaskComment storeComment(Task task, String text, AuthenticatedUser user) {
+        TaskComment comment = new TaskComment();
+        comment.setTaskId(task.getTaskId());
+        comment.setText(text);
+        comment.setCreatedBy(user.username());
+        return comments.saveAndFlush(comment);
+    }
+
+    private TaskActionResult complete(Long id, AuthenticatedUser user, TaskOperation operation, String outcome,
+            String message) {
+        Task task = lock(id);
+        require(task, user, operation);
+        if (TaskPolicy.UNASSIGNED.equals(task.getState())) {
+            assign(task, user.username());
+            event(task, "CLAIM", "Task claimed by " + user.username(), user);
+        }
+        task.setState(TaskPolicy.COMPLETED);
+        task.setOutcome(outcome);
+        task = tasks.saveAndFlush(task);
+        event(task, operation.name(), "Task " + outcome.toLowerCase() + " by " + user.username(), user);
+        workflow.taskCompleted(task, outcome, user, null);
+        return result(message, task, user);
+    }
+
+    private void assign(Task task, String owner) {
+        task.setActualOwner(owner);
+        task.setState(TaskPolicy.ASSIGNED);
+    }
+
+    private List<DelegateDto> delegatesOf(Task task) {
+        return users.findAll(Specs.<AppUser>in("role", List.of(Role.ADMIN, Role.MANAGER))
+                        .and(Specs.eq("enabled", true)), Sort.by("username")).stream()
+                .map(AppUser::getUsername)
+                .filter(name -> potentialOwner(task, name))
+                .filter(name -> !name.equalsIgnoreCase(task.getActualOwner()))
+                .map(name -> new DelegateDto(name, name)).toList();
+    }
+
+    private boolean potentialOwner(Task task, String username) {
+        return task.getPotentialOwnerOverrides().getOrDefault(username, DEFAULT_POTENTIAL_OWNERS.contains(username));
+    }
+
+    /** 409 when the operation is not allowed in the current state of the task (the engine error of the legacy page). */
+    private void require(Task task, AuthenticatedUser user, TaskOperation operation) {
+        if (!allowed(task, user).contains(operation)) {
+            String owner = task.getActualOwner() == null ? "" : ", owner " + task.getActualOwner();
+            throw new ConflictException("Operation " + operation + " is not allowed for " + user.username()
+                    + " on task " + task.getTaskId() + " (state " + task.getState() + owner + ")");
+        }
+    }
+
+    private Set<TaskOperation> allowed(Task task, AuthenticatedUser user) {
+        String workflowState = task.getWorkflowId() == null ? null
+                : instances.findById(task.getWorkflowId()).map(WorkflowInstance::getState).orElse(null);
+        return allowed(task, user, workflowState);
+    }
+
+    private Set<TaskOperation> allowed(Task task, AuthenticatedUser user, String workflowState) {
+        return TaskPolicy.allowed(user.role(), user.username(), task.getState(), task.getActualOwner(), workflowState,
+                task.getInitiator(), potentialOwner(task, user.username()));
+    }
+
+    private void event(Task task, String type, String message, AuthenticatedUser user) {
+        TaskHistory row = new TaskHistory();
+        row.setTaskId(task.getTaskId());
+        row.setEventType(type);
+        row.setDisplayMsg(message);
+        row.setEventCreator(user.username());
+        history.save(row);
+    }
+
+    private TaskActionResult result(String message, Task task, AuthenticatedUser user) {
+        return new TaskActionResult(message, dto(tasks.saveAndFlush(task), user));
+    }
+
+    private TaskDto dto(Task task, AuthenticatedUser user) {
+        return TaskDto.from(task, allowed(task, user));
+    }
+
+    private Task find(Long id) {
+        return tasks.findById(id).orElseThrow(() -> NotFoundException.of("Task", id));
+    }
+
+    /** Serializes concurrent actions on one task: the first user who acts decides (W8). */
+    private Task lock(Long id) {
+        jdbc.queryForList("select task_id from tasks where task_id = ? for update", Long.class, id);
+        return find(id);
+    }
+}
